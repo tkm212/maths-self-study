@@ -315,6 +315,17 @@
       <p>Forming \(X^\top X\) is itself a numerical decision. The Gram matrix squares the condition number, because its singular values are the squares of those of \(X\). A QR factorisation of \(X\), or the SVD route through \(X^+\), solves the same problem without forming that square. The normal equations are the right way to see the minimiser. They are not always the right way to compute it.</p>
       <p>This is the last closed form in Part I. The next chapter keeps the same loss, drops the assumption that we can touch every example at once, and replaces the inverse by a step along a random estimate of the gradient.</p>
 
+      <div class="remark">
+        <p class="box-label">Closed book</p>
+        <h3>Redo these without the page</h3>
+        <ul>
+          <li>Derive \(\kappa_2(A) = \sigma_{\max}/\sigma_{\min}\) from the SVD, and the relative-error bound for \(Ax = b\) under a perturbation of \(b\). Then explain why forming \(X^\top X\) squares \(\kappa\).</li>
+          <li>Show that an interior minimum of a differentiable function has gradient zero, and give a descent direction when the gradient is not zero. A critical point with a negative Hessian eigenvalue is not a minimum.</li>
+          <li>Carry out the Newton cancellation on \(L(w) = \lVert Xw - y \rVert_2^2\) and land on the normal equations. The cancellation uses a positive definite, constant Hessian. An indefinite Hessian can send the step uphill.</li>
+          <li>Shift a log-sum-exp by the largest summand and say which term becomes \(1\). Without the shift the exponential overflows before the logarithm can save it.</li>
+        </ul>
+      </div>
+
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 4, <a href="https://www.deeplearningbook.org/contents/numerical.html">deeplearningbook.org/contents/numerical.html</a>.</p>
       <nav class="pager" aria-label="Chapter">
         <a href="ch03.html">← Chapter 3</a>

@@ -383,7 +383,7 @@
         </ol>
         </div>
       </details>
-      <p>The algorithm needs a step length. A constant \(\eta\) small enough for a smooth strongly convex loss converges to a neighbourhood whose radius scales with \(\eta\) and with the gradient noise. A schedule \(\eta_t \to 0\) with \(\sum_t \eta_t = \infty\) and \(\sum_t \eta_t^2 &lt; \infty\) is the classical sufficient condition for convergence to the minimiser in the convex case. Deep learning practice uses weaker schedules — a constant rate, or a rate that drops a few times — because the loss is not convex and because the noise is sometimes helpful at saddles. The unbiasedness proof does not require convexity. Convergence proofs do.</p>
+      <p>The algorithm needs a step length. A constant \(\eta\) small enough for a smooth strongly convex loss settles into a neighbourhood whose mean squared radius is proportional to \(\eta\) and to the gradient noise. A schedule \(\eta_t \to 0\) with \(\sum_t \eta_t = \infty\) and \(\sum_t \eta_t^2 &lt; \infty\) is the classical sufficient condition for convergence to the minimiser in the convex case. Deep learning practice uses weaker schedules — a constant rate, or a rate that drops a few times — because the loss is not convex and because the noise is sometimes helpful at saddles. The unbiasedness proof does not require convexity. Convergence proofs do.</p>
 
       <h2 id="sec-recipe"><span class="sec-num">5.10</span> Building a machine learning algorithm</h2>
       <p>The pieces in this chapter assemble in a fixed order. Almost every method in the rest of the book is this list with a particular choice filled in.</p>
@@ -398,6 +398,11 @@
 
       <h2 id="sec-challenges"><span class="sec-num">5.11</span> Challenges that motivate depth</h2>
       <p>The curse of dimensionality is a statement about volume. The volume of a cube of side 1 in \(\mathbb{R}^d\) stays 1, while the volume of an inscribed ball collapses toward 0, and the fraction of the cube within distance \(\varepsilon\) of any one training point collapses with it. A method that predicts by looking at nearby examples — local averaging, \(k\)-nearest neighbours, a histogram — needs a number of examples that grows exponentially with \(d\) to keep a neighbour nearby. Smoothness assumptions replace “nearby points have similar labels” with “the function does not change faster than a Lipschitz constant,” and the same exponential remains, because a Lipschitz function on a high-dimensional domain still has many almost-independent regions.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>A grid that does not fit in the universe</h3>
+        <p>Partition the unit cube \([0, 1]^d\) into cells of side \(\varepsilon\). There are \(\varepsilon^{-d}\) of them. For \(\varepsilon = 1/10\) and \(d = 10\) that is \(10^{10}\) cells. For \(d = 20\) it is \(10^{20}\). One training point per cell, so that every test point has a neighbour in its own cell, is already an absurd sample. Most cells of a real sample are empty, and the typical distance from a fresh point to the nearest training point does not go to zero as the sample grows at any practical rate. A Lipschitz bound \(L\) does not remove the count: the function can still change by \(L\varepsilon\) from cell to cell, and the cells remain independent as far as the bound is concerned. The escape is a family that refuses most of those functions — a linear map, a composition of local maps, a function constant along most of the cube — and then a validation set that checks whether the refused functions were the ones the task needed.</p>
+      </div>
       <p>A linear model escapes the exponential by refusing most functions. It also refuses functions that real tasks seem to require. The <a href="ch01.html#remark-depth-collapses">composition remark</a> says a stack of linear maps is one linear map, so adding linear layers does not enlarge the family. Parity, a spiral, and a decision that depends on a conjunction of many raw coordinates are awkward for a single hyperplane and natural for a composition of simple nonlinear tests. Depth is a bet that the functions we care about factor this way: each layer builds a feature that makes the next layer’s job shorter.</p>
       <div class="definition" id="def-manifold">
         <p class="box-label">Definition</p>
@@ -406,6 +411,18 @@
       </div>
       <p>The hypothesis, when it is true, is why a high-dimensional input is not automatically a curse. The relevant distances are distances along the set, not through the empty ambient volume. A local method still suffers if it uses ambient distance. A representation that straightens the set — the job claimed for hidden layers — converts the problem into one whose dimension is closer to \(k\). PCA is the linear special case, and it fails when \(g\) bends. That failure is a precise reason to leave the linear algebra of Chapter 2 without leaving the geometry it introduced.</p>
       <p>None of this proves that a deep family will generalise. It says why a shallow local family and a purely linear family are the wrong capacity bets for the tasks deep learning is used on, and it points at the two controls that remain: the data have to cover the manifold, and the validation set has to be the thing that tells you the bet paid off.</p>
+
+      <div class="remark">
+        <p class="box-label">Closed book</p>
+        <h3>Redo these without the page</h3>
+        <ul>
+          <li>Decompose expected squared error into bias squared, variance, and irreducible noise. Say which term a larger family can increase.</li>
+          <li>Maximise a univariate Gaussian likelihood and recover the sample mean and the biased variance \(n^{-1}\sum (x_i - \hat\mu)^2\). Then show conditional Gaussian maximum likelihood is least squares.</li>
+          <li>Write the gap between \(\mathbb{E}_{x \sim \hat p}[\log \hat p(x)]\) and \(\mathbb{E}_{x \sim \hat p}[\log p_{\mathrm{model}}(x)]\) as a KL divergence, up to the entropy of \(\hat p\), which does not depend on the parameters.</li>
+          <li>Count the cells of side \(1/10\) in the unit cube of dimension \(10\) and of dimension \(20\). A Lipschitz constant does not reduce that count.</li>
+          <li>Show a uniformly drawn example has the full gradient as its expectation. A batch that always drops the same class does not.</li>
+        </ul>
+      </div>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 5, <a href="https://www.deeplearningbook.org/contents/ml.html">deeplearningbook.org/contents/ml.html</a>.</p>
       <nav class="pager" aria-label="Chapter">
