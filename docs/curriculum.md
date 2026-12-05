@@ -41,7 +41,7 @@ Goodfellow, Bengio, and Courville, *Deep Learning*: foundations, practical archi
 
 | Chapter | Topic |
 |---------|-------|
-| 1–20 | Static reader — [`textbooks/deep-learning/reader/`](../textbooks/deep-learning/reader/index.html), with cross-linked proofs |
+| 1–20 | Static reader — [`textbooks/deep-learning/reader/`](../textbooks/deep-learning/reader/), with cross-linked proofs |
 | 2 | Linear algebra — vectors, norms, eigendecomposition, SVD, PCA |
 | 3 | Probability and information theory — random variables, Bayes' rule, entropy, KL divergence, graphical models |
 | 4 | Numerical computation — stable softmax, conditioning, gradient descent, Newton's method, least squares |
