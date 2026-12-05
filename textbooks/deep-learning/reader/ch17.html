@@ -95,6 +95,28 @@
         </div>
       </details>
       <p>When \(p\) is known only up to a constant, the weights are normalised by their sum inside the sample. That self-normalised estimator is biased for finite \(n\) and consistent as \(n\) grows. Partition-function estimates in Chapter 18 use both forms. The bias of the self-normalised ratio is the reason a small sample of huge weights looks more certain than it is.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>One weight that is the whole average</h3>
+        <p>Estimate \(\mathbb{E}_p[f]\) with \(f = 1\) on a rare set \(A\) of probability \(10^{-3}\) under \(p\), and \(0\) elsewhere, so the answer is \(10^{-3}\). The proposal \(q\) puts probability \(10^{-4}\) on \(A\). A sample of \(n = 1000\) draws from \(q\) contains no point of \(A\) about \(e^{-0.1} \approx 0.90\) of the time, and the estimate is \(0\). When one point lands in \(A\), its weight is \(p/q = 10\), and the average jumps by \(10/1000 = 0.01\), ten times the truth. The estimator is unbiased because those rare jumps have the right mean. A histogram of the estimate is a spike at zero and a long tail. Reporting the estimate from one run, with a variance computed as if the summands were typical, understates the error by roughly the factor that the missing hits would have contributed. A useful \(q\) puts mass on \(A\) comparable to \(p(A)\), or larger. A convenient \(q\) that merely has the same support does not.</p>
+      </div>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 120" role="img" aria-label="Most importance weights are tiny. One sample carries almost all the mass.">
+          <g class="fill-accent accent">
+            <rect x="40" y="70" width="28" height="16"/>
+            <rect x="76" y="74" width="28" height="12"/>
+            <rect x="112" y="78" width="28" height="8"/>
+            <rect x="148" y="76" width="28" height="10"/>
+            <rect x="184" y="72" width="28" height="14"/>
+            <rect x="220" y="78" width="28" height="8"/>
+            <rect x="256" y="74" width="28" height="12"/>
+          </g>
+          <rect class="fill-proof proof" x="320" y="24" width="28" height="62"/>
+          <text x="150" y="108" text-anchor="middle" font-size="13">typical weights</text>
+          <text x="334" y="16" text-anchor="middle" font-size="13">one hit</text>
+        </svg>
+        <figcaption>Self-normalising divides by the sum of the weights, so this one bar becomes nearly the entire estimate. The other draws might as well not have been taken.</figcaption>
+      </figure>
 
       <h2 id="sec-mcmc"><span class="sec-num">17.3</span> Markov chain Monte Carlo methods</h2>
       <p>A Markov chain on the configuration space has transitions \(q(x' \mid x)\). If the chain has the target \(p\) as its stationary distribution, then a long run produces dependent samples whose average still estimates expectations under \(p\), after one discards a burn-in and remembers that the variance formula for independent draws is too optimistic. The design problem is to choose transitions one can sample that leave \(p\) stationary.</p>
@@ -143,6 +165,22 @@
         </div>
       </details>
       <p>Gibbs is the natural sampler when the model was specified by convenient conditionals, as a restricted Boltzmann machine is. It is unavailable when a conditional is as hard as the joint. A block Gibbs update resamples a whole clique together when that conditional is tractable and the single-site conditional is not the expensive part.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 110" role="img" aria-label="Gibbs replaces one coordinate from its conditional and leaves the others fixed">
+          <g class="fill-soft accent" stroke-width="1.4">
+            <rect x="40" y="36" width="44" height="32" rx="6"/>
+            <rect x="100" y="36" width="44" height="32" rx="6"/>
+            <rect x="160" y="36" width="44" height="32" rx="6"/>
+            <rect x="220" y="36" width="44" height="32" rx="6"/>
+          </g>
+          <rect class="fill-proof proof" x="100" y="36" width="44" height="32" rx="6" stroke-width="1.8"/>
+          <path class="proof" fill="none" stroke-width="1.4" d="M122 36 V16 H250"/>
+          <text x="300" y="20" font-size="13">redraw this one given the rest</text>
+          <text x="152" y="92" text-anchor="middle" font-size="13">state, four coordinates</text>
+        </svg>
+        <figcaption>A sweep visits every coordinate. Consecutive states differ in one place, so they are not independent draws, even though each full sweep leaves the joint stationary.</figcaption>
+      </figure>
+      <p>Metropolis–Hastings is the alternative when the conditional is unavailable and the joint is available up to \(Z\). Propose \(x'\) from any kernel \(q(x' \mid x)\) one can sample, and accept with probability \(\min(1, p(x') q(x \mid x') / (p(x) q(x' \mid x)))\). The unknown \(Z\) cancels in the ratio \(p(x')/p(x)\). A rejected proposal repeats the current state, which is why a proposal that is usually rejected wastes the step and also why the chain can look stuck for reasons that have nothing to do with separated modes. A symmetric random-walk proposal simplifies the acceptance probability to \(\min(1, p(x')/p(x))\): uphill moves are always accepted, downhill moves are accepted in proportion to how far the density fell. The step size of the walk is a hyperparameter of the sampler. Too short, and the chain explores one mode slowly. Too long, and almost every proposal is rejected.</p>
 
       <h2 id="sec-mixing"><span class="sec-num">17.5</span> The challenge of mixing between separated modes</h2>
       <details class="proof" id="proof-mixing">
@@ -165,6 +203,20 @@
         </div>
       </details>
       <p>Mixing failure is easy to miss because a chain stuck in one mode produces a stable average and a small apparent variance. The variance across independent chains, started far apart, is the diagnostic the single chain will not compute for itself. Energy-based models in Chapter 20 inherit this problem whenever their sampler is local and their density has separated modes.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 120" role="img" aria-label="Two modes separated by a low-density gap. A short proposal cannot cross in one step.">
+          <g class="fill-soft accent" stroke-width="1.4">
+            <ellipse cx="140" cy="58" rx="70" ry="28"/>
+            <ellipse cx="460" cy="58" rx="70" ry="28"/>
+          </g>
+          <path class="lemma" fill="none" stroke-width="1.5" stroke-dasharray="4 3" d="M210 58 H390"/>
+          <circle class="fill-accent accent" cx="120" cy="58" r="5"/>
+          <text x="140" y="108" text-anchor="middle" font-size="13">mode A</text>
+          <text x="460" y="108" text-anchor="middle" font-size="13">mode B</text>
+          <text x="300" y="48" text-anchor="middle" font-size="13">gap, density ≤ ε</text>
+        </svg>
+        <figcaption>A proposal shorter than the gap must land in the middle, where acceptance is on the order of \(\varepsilon\). A long run that started in A estimates expectations under A, and its own trace will not say so.</figcaption>
+      </figure>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 17, <a href="https://www.deeplearningbook.org/contents/monte_carlo.html">deeplearningbook.org/contents/monte_carlo.html</a>.</p>
       <nav class="pager" aria-label="Chapter">

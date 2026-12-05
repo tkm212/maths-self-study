@@ -82,6 +82,11 @@
 
       <h2 id="sec-bm"><span class="sec-num">20.1</span> Boltzmann machines</h2>
       <p>A Boltzmann machine puts an energy on a vector of binary units, \(E(x) = -x^\top W x - b^\top x\), with \(W\) symmetric and usually zero on the diagonal, and sets \(p(x) \propto e^{-E(x)}\). Every unit may interact with every other unit. The conditional of one unit given the rest is a sigmoid of a linear function of its neighbours, which makes a Gibbs update easy and the partition function hard. The likelihood gradient is the difference of two moments of \(x x^\top\): the data’s pairwise statistics minus the model’s. Estimating the model’s moments is the negative phase, and on a fully connected machine it is an MCMC problem with no extra independence to exploit.</p>
+      <p>Write \(E(x) = -\tfrac12 x^\top W x - b^\top x\) with \(W\) symmetric and zero on the diagonal. The terms that contain unit \(i\) are \(-x_i (b_i + \sum_{j \neq i} W_{ij} x_j)\). The difference \(E(x_i = 0) - E(x_i = 1)\) is exactly that neighbour sum, so</p>
+      \[
+        p(x_i = 1 \mid x_{-i}) = \sigma\Big(b_i + \sum_{j \neq i} W_{ij} x_j\Big).
+      \]
+      <p>Gibbs sampling is then available one coordinate at a time, and it mixes badly: a fully connected energy can encode a constraint that is only satisfied by a few joint configurations, and the chain has to pass through the configurations that violate it. The gradient of the log likelihood in \(W\) is \(\mathbb{E}_{\mathrm{data}}[x x^\top] - \mathbb{E}_{p}[x x^\top]\), up to the factor of \(1/2\) absorbed into the convention for \(W\). The first matrix counts which units are co-active in the data. The second is the same count under the model, and a short chain gets it wrong whenever it has not visited the model’s other modes.</p>
 
       <h2 id="sec-rbm"><span class="sec-num">20.2</span> Restricted Boltzmann machines</h2>
       <p>A restricted Boltzmann machine splits the units into visible \(v\) and hidden \(h\), and allows edges only between the two sides. The energy is \(E(v, h) = -v^\top W h - b^\top v - c^\top h\). The bipartite graph is what makes one Gibbs sweep a pair of matrix multiplies.</p>
@@ -103,9 +108,36 @@
         </ol>
         </div>
       </details>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 140" role="img" aria-label="Visible units connect only to hidden units. There are no edges inside either side.">
+          <g class="fill-soft accent" stroke-width="1.4">
+            <circle cx="80" cy="100" r="12"/>
+            <circle cx="150" cy="100" r="12"/>
+            <circle cx="220" cy="100" r="12"/>
+            <circle cx="290" cy="100" r="12"/>
+          </g>
+          <g class="fill-soft proof" stroke-width="1.4">
+            <circle cx="80" cy="36" r="12"/>
+            <circle cx="150" cy="36" r="12"/>
+            <circle cx="220" cy="36" r="12"/>
+          </g>
+          <g class="faint" fill="none" stroke-width="1">
+            <path d="M80 88 V48 M80 88 L150 48 M80 88 L220 48"/>
+            <path d="M150 88 V48 M150 88 L80 48 M150 88 L220 48"/>
+            <path d="M220 88 V48 M220 88 L80 48 M220 88 L150 48"/>
+            <path d="M290 88 L80 48 M290 88 L150 48 M290 88 L220 48"/>
+          </g>
+          <text x="185" y="128" text-anchor="middle" font-size="13">visible \(v\)</text>
+          <text x="360" y="42" font-size="13">hidden \(h\)</text>
+          <text x="400" y="88" font-size="14">no edges within a row</text>
+        </svg>
+        <figcaption>Given \(v\), every hidden unit is an independent sigmoid of \(W^\top v + c\). Given \(h\), every visible unit is an independent sigmoid of \(W h + b\). One Gibbs sweep is two matrix multiplies and two sets of independent draws.</figcaption>
+      </figure>
+      <p>Training an RBM is the two-phase gradient of Chapter 18 applied to this energy. The positive phase is \(\mathbb{E}[v h^\top]\) with \(h\) drawn from \(p(h \mid v)\) at a data vector \(v\), which is exact and parallel. The negative phase is the same moment at a fantasy pair \((v', h')\) drawn from the model. Contrastive divergence starts the fantasy at the data and takes one or a few Gibbs sweeps. A persistent chain keeps the fantasy between updates. The visible biases learn the mean of the data coordinates. The filters, the columns of \(W\), learn patterns that co-occur beyond what the biases explain. A filter that is never on in the negative phase keeps growing and eventually dominates the energy, which is the positive phase running without a matching negative sample. Watching the fantasy particles — whether they look like data or like noise — is the practical check that the negative phase is visiting the right place.</p>
 
       <h2 id="sec-dbn"><span class="sec-num">20.3</span> Deep belief networks</h2>
       <p>A deep belief network stacks directed layers and puts an RBM at the top. The top two layers are undirected and the lower layers are sigmoid belief layers, each conditional on the layer above. Greedy pretraining treats each adjacent pair as an RBM, then discards the upward weights of all but the top pair and uses the downward weights as the directed conditionals. Fine-tuning can follow, often as a variational bound or as a wake-sleep update, because the true posterior of a lower layer depends on the layers below it and is no longer the RBM’s conditional. The stack is a way to build a deep directed model with an initialisation that already knows something about \(p(v)\).</p>
+      <p>Sampling from a trained deep belief net starts in the top RBM. Alternate Gibbs steps there until the top hidden layer is a sample from the RBM’s marginal, then sample each lower layer from its directed conditional given the layer above, down to the visibles. That is ancestral sampling once the top pair has been drawn, and it is the procedure whose samples one should look at. The upward weights that were discarded are not part of this generative pass. They remain a guess at the posterior, and they are a biased guess: the RBM conditional \(p(h \mid v)\) was correct for a two-layer model and is not the posterior of the directed stack, because in the stack a hidden unit also has to explain the layer below it. Wake-sleep fits a separate recognition network to samples from the generative model (the sleep phase) and updates the generative conditionals on data using the recognition network (the wake phase). It is not expectation maximisation. The sleep phase trains the inference model on the model’s own distribution, not on the data, so a recognition net can be confident about fantasies and clumsy on real \(v\).</p>
 
       <h2 id="sec-dbm"><span class="sec-num">20.4</span> Deep Boltzmann machines</h2>
       <p>A deep Boltzmann machine keeps every layer undirected. Hidden layers interact with the layers above and below, and there is no directed shortcut. The conditionals of a single layer given its neighbours still factor, so Gibbs sampling remains a sweep. Mean-field inference has to account for both directions at once, which the greedy RBM initialisation does not do: an RBM trained on data doubled the bottom-up input relative to a deep machine in which the same units also receive a message from above. The usual correction initialises the deep machine from RBMs with the first and last upward weights halved. The model can in principle capture interactions that a single RBM cannot. Training it still faces a negative phase for a joint whose modes are harder to mix than the shallow one’s.</p>
@@ -146,6 +178,27 @@
         </ol>
         </div>
       </details>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 120" role="img" aria-label="Noise from a fixed Gaussian is shifted and scaled into the code that the decoder sees">
+          <g class="fill-none proof" stroke-width="1.4">
+            <circle cx="90" cy="58" r="8"/>
+            <circle cx="120" cy="40" r="8"/>
+            <circle cx="130" cy="70" r="8"/>
+            <circle cx="70" cy="74" r="8"/>
+          </g>
+          <path class="accent" fill="none" stroke-width="1.5" d="M160 58 H250"/>
+          <text x="205" y="48" text-anchor="middle" font-size="13">\(\mu + \sigma \odot \varepsilon\)</text>
+          <g class="fill-soft accent" stroke-width="1.4">
+            <circle cx="300" cy="58" r="10"/>
+            <circle cx="350" cy="30" r="10"/>
+            <circle cx="370" cy="78" r="10"/>
+            <circle cx="280" cy="86" r="10"/>
+          </g>
+          <text x="110" y="108" text-anchor="middle" font-size="13">\(\varepsilon\) fixed law</text>
+          <text x="330" y="108" text-anchor="middle" font-size="13">\(z\) depends on \(\mu, \sigma\)</text>
+        </svg>
+        <figcaption>The randomness sits in \(\varepsilon\), which does not depend on the encoder. The encoder only chooses where the cloud is placed and how wide it is, and both of those are differentiable.</figcaption>
+      </figure>
 
       <h2 id="sec-directed"><span class="sec-num">20.10</span> Directed generative nets</h2>
       <p>A directed generative net samples ancestors first. A variational autoencoder samples \(h\) from a prior, usually a standard normal, and decodes \(x\) from \(h\) with a neural likelihood. A sigmoid belief net does the same with binary layers. An autoregressive net has no latent variables at all: it factorises \(p(x) = \prod_i p(x_i \mid x_{&lt;i})\) and lets a network compute each conditional. Autoregressive models have a tractable likelihood and an ancestral sample that costs one step per coordinate. Latent-variable models have a cheaper sample and an intractable likelihood, which is why they train on a bound.</p>
@@ -223,6 +276,26 @@
       <h2 id="sec-eval"><span class="sec-num">20.14</span> Evaluating generative models</h2>
       <p>A low negative log-likelihood means the model assigns mass to the test points. It does not mean samples look right: a model can smear mass over the test points and over a great deal of nonsense, and the likelihood will reward the coverage. A sharp sample can come from a model that ignores most modes, and a visual inspection will not see the missing modes. Parzen-window estimates of a likelihood from samples are sensitive to the window width and can rank a memorised training set above a model that generalises. A sample quality score that was itself fit on a classifier trained on the same data can be exploited by a generator that matches the classifier’s features and not the data.</p>
       <p>The evaluation that matches the use is the one to report. Likelihood, when it is tractable or when the estimator of \(Z\) is identified, measures compression and coverage. Samples drawn with a fixed, published procedure measure what the sampler actually produces. A downstream task — a classifier trained on generated data and tested on real data — measures whether the missing modes mattered. Reporting one of these as if it were the others is how generative papers disagree while quoting numbers.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 130" role="img" aria-label="One model covers both modes and the gap. Another covers a single mode sharply.">
+          <g class="fill-none faint" stroke-width="1.4">
+            <ellipse cx="120" cy="48" rx="40" ry="18"/>
+            <ellipse cx="210" cy="48" rx="40" ry="18"/>
+            <ellipse cx="430" cy="48" rx="40" ry="18"/>
+            <ellipse cx="520" cy="48" rx="40" ry="18"/>
+          </g>
+          <ellipse class="fill-soft accent" cx="165" cy="48" rx="100" ry="28" stroke-width="1.5"/>
+          <ellipse class="fill-soft proof" cx="430" cy="48" rx="28" ry="16" stroke-width="1.6"/>
+          <text x="165" y="100" text-anchor="middle" font-size="13">high likelihood, blurry samples</text>
+          <text x="490" y="100" text-anchor="middle" font-size="13">sharp samples, a missing mode</text>
+        </svg>
+        <figcaption>The faint ellipses are the data. A model that spreads mass over both modes and the gap between them scores the test points and also scores nonsense. A model that matches one mode produces samples one would keep, and assigns almost no probability to the other half of the test set.</figcaption>
+      </figure>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Two numbers that rank opposite models</h3>
+        <p>The data are an equal mixture of two well-separated blobs in the plane. Model A is a single Gaussian fitted to both, with variance large enough to cover them. Model B is a Gaussian fitted to one blob only. The average log density of test points under A is higher, because B assigns near-zero density to half the test set and the log of a near-zero number dominates the average. Samples from B land on a blob and look like data. Samples from A mostly land between the blobs and look like nothing in the training set. A classifier trained on samples from B and tested on real data fails on the missing blob. A classifier trained on samples from A fails because the samples are not on either blob. Neither number, alone, is the quality of a generative model. The use decides which failure matters, and the report has to say which use was measured.</p>
+      </div>
 
       <h2 id="sec-conclusion"><span class="sec-num">20.15</span> Conclusion</h2>
       <p>The book’s arc runs from the linear algebra and probability that make a gradient meaningful, through the feedforward, convolutional, and recurrent families one trains with that gradient, to models that describe a joint distribution rather than a conditional. The joint models are more honest about uncertainty and harder to fit. The hardness is specific: a sum over configurations, a posterior over latents, or a sample through a discrete choice. Each of Chapters 17 to 19 removed one of those obstacles by an approximation with a proof one can check, and each approximation fails in a way the proof names. A new generative architecture is a proposal about which obstacle one would rather have.</p>
