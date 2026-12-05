@@ -119,6 +119,7 @@
 
       <h2 id="sec-reg-ae"><span class="sec-num">14.2</span> Regularised autoencoders</h2>
       <p>An overcomplete code, with dimension at least that of \(x\), can achieve zero reconstruction loss by copying. A penalty on the code or on the derivatives of \(f\) and \(g\) refuses most of those copies. Sparsity on \(h\), a contractive penalty on the Jacobian of \(f\), or noise in the input are three such refusals. Each one prefers a different geometry. Sparsity prefers codes that use few coordinates per example. A contractive penalty prefers an encoder that is locally constant. Denoising prefers a reconstruction that maps a neighbourhood back to the data. They can be combined, and they can fight each other. The validation question is whether the downstream task wanted that geometry.</p>
+      <p>Write the three penalties next to the same reconstruction so the difference is only the extra term. Sparsity adds \(\lambda \lVert h \rVert_1\) with \(h = f(x)\), the same \(L^1\) term as sparse coding, except that \(h\) is now the output of a network rather than the solution of an inner optimisation. The contractive penalty adds \(\lambda \lVert J_f(x) \rVert_F^2\). Denoising changes the input of \(f\) and leaves the target as the clean \(x\), so there is no explicit penalty on \(h\) at all. A model can include two of them. A strong contractive penalty and a demand for a code that separates fine classes will fight: the Jacobian term wants nearby inputs to share a code, and the classes may be exactly those nearby inputs. The reconstruction loss will not adjudicate. The downstream metric will.</p>
 
       <h2 id="sec-ae-power"><span class="sec-num">14.3</span> Representational power, layer size and depth</h2>
       <p>Depth in an autoencoder is the same bet as depth in a classifier. A deep encoder can build the code as a composition, and a deep decoder can unfold a curved manifold with a stack of simple maps. A shallow wide autoencoder has the universal-approximation excuse and the usual practical failure: the functions it can represent include the ones one wants and a great many lookups that reconstruct the training set and invent nonsense between the points. Regularisation, not depth alone, is what prefers the manifold. Depth makes the preferred functions easier to write down with few parameters.</p>
@@ -128,15 +129,50 @@
 
       <h2 id="sec-dae"><span class="sec-num">14.5</span> Denoising autoencoders</h2>
       <p>Corrupt \(x\) into \(\tilde x\) by a known noise process, and train \(g(f(\tilde x))\) to reconstruct \(x\), not \(\tilde x\). The identity function is no longer a solution, even when the code is wide, because the input the encoder sees is not the target. For small Gaussian noise the optimal reconstruction is related to the score \(\nabla_x \log p(x)\) of the data density: the denoiser points from the corrupted point back toward the manifold where \(p\) concentrates. That connection is why a denoiser can be used as a generative model later, and why the noise distribution is not a neutral hyperparameter. Noise that kicks points off the manifold teaches the direction one wanted. Noise that stays on the manifold teaches a blur along it.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 130" role="img" aria-label="A corrupted point sits off a curve. The denoiser sends it back onto the curve.">
+          <path class="accent" fill="none" stroke-width="2" d="M40 90 C140 90, 180 36, 280 36 C380 36, 420 90, 520 90"/>
+          <circle class="fill-accent accent" cx="250" cy="48" r="5"/>
+          <circle class="fill-proof proof" cx="300" cy="28" r="5"/>
+          <path class="proof" fill="none" stroke-width="1.6" d="M294 32 L258 46"/>
+          <text x="312" y="24" font-size="13">corrupted</text>
+          <text x="180" y="112" font-size="13">data manifold</text>
+        </svg>
+        <figcaption>The training pair is \((\tilde x, x)\), not \((\tilde x, \tilde x)\). The vector from the corrupted point back to the curve is what a small-noise denoiser learns, and it is the direction of the score of the smoothed density.</figcaption>
+      </figure>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Gaussian noise and the score</h3>
+        <p>Corrupt \(x\) by \(\tilde x = x + \sigma \varepsilon\) with \(\varepsilon\) standard normal. For small \(\sigma\), the conditional expectation \(\mathbb{E}[x \mid \tilde x]\) that a squared-error denoiser estimates sits approximately at \(\tilde x + \sigma^2 \nabla \log p_{\sigma}(\tilde x)\), where \(p_{\sigma}\) is the data density convolved with the noise. Rearranged, the denoiser’s output minus \(\tilde x\), divided by \(\sigma^2\), estimates the score of the smoothed density. A network trained only to fill in missing pixels is estimating that vector field, whether or not the loss was written as a score. The step length \(\sigma\) chooses the scale of structure the field describes. A \(\sigma\) smaller than the gaps between training points mostly memorizes those points. A \(\sigma\) larger than the manifold’s thickness points toward the cloud as a whole and washes out the coordinates one hoped to keep.</p>
+      </div>
 
       <h2 id="sec-ae-manifold"><span class="sec-num">14.6</span> Learning manifolds with autoencoders</h2>
       <p>Suppose the data lie near a \(k\)-dimensional surface in \(\mathbb{R}^n\). An autoencoder with a \(k\)-dimensional code can, if it succeeds, use the code as coordinates on that surface and the decoder as the chart that embeds them back. Two failures are easy to diagnose. If nearby points on the surface receive very different codes, the encoder has torn the surface. If far points receive the same code, the encoder has collapsed a direction the loss could not see. Walking in a straight line in code space and decoding the path is the picture that shows which failure one has. A smooth walk that stays on the data is the geometric success condition, stronger than a small reconstruction error on the training points alone.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 130" role="img" aria-label="A straight path in code space decodes to a smooth walk along the curve, or to a jump off it.">
+          <line class="faint" x1="40" y1="40" x2="250" y2="40" stroke-width="1.4"/>
+          <circle class="fill-accent accent" cx="60" cy="40" r="4"/>
+          <circle class="fill-accent accent" cx="150" cy="40" r="4"/>
+          <circle class="fill-accent accent" cx="230" cy="40" r="4"/>
+          <text x="145" y="24" text-anchor="middle" font-size="13">code line</text>
+          <path class="accent" fill="none" stroke-width="1.8" d="M360 96 C420 96, 450 40, 520 40 C580 40, 590 70, 600 78"/>
+          <path class="proof" fill="none" stroke-width="1.6" stroke-dasharray="4 3" d="M380 90 L470 28 L560 88"/>
+          <text x="470" y="116" text-anchor="middle" font-size="13">decoded paths</text>
+        </svg>
+        <figcaption>The solid curve stays on the data as the code moves. The dashed path jumps, which is a tear: neighbouring codes do not land on neighbouring data. Reconstruction error on the training points can be small in both cases.</figcaption>
+      </figure>
 
       <h2 id="sec-cae"><span class="sec-num">14.7</span> Contractive autoencoders</h2>
       <p>A contractive penalty adds \(\lVert J_f(x) \rVert_F^2\), the squared Frobenius norm of the encoder Jacobian, to the reconstruction loss. The encoder is asked to be locally constant, while the reconstruction loss asks it not to be globally constant. The compromise is an encoder whose derivative is small in the directions that leave the data manifold — there, reconstruction does not need sensitivity — and whose derivative remains large along the manifold, where collapsing would raise the reconstruction loss. The penalty is expensive because the Jacobian has a row per code coordinate and a column per input coordinate. It makes the intended geometry explicit, which a denoising loss only implies through the noise process.</p>
+      <p>The Frobenius norm squared is the sum of squares of every partial derivative \(\partial h_i / \partial x_j\). For a one-hidden-layer encoder \(h = s(Wx + b)\) the Jacobian is \(\operatorname{diag}(s'(Wx+b))\, W\), so the penalty is a weighted penalty on the rows of \(W\), the weights being the squared slopes of the hidden units at that input. Units that are saturated contribute nothing and are free to have large weights. Units in their linear region are pushed toward small weights. The reconstruction term pushes back wherever a small Jacobian would map two different training points to the same code. The equilibrium is not “a small Jacobian”. It is a Jacobian whose large singular direction lies along the data and whose other singular values are small. Computing it costs a backward-mode pass per code coordinate, or a forward-mode pass per input coordinate, which is why the penalty is often replaced in practice by the denoising loss that only needs one backward pass.</p>
 
       <h2 id="sec-psd"><span class="sec-num">14.8</span> Predictive sparse decomposition</h2>
       <p>Sparse coding infers \(h\) by an iterative optimisation for every \(x\). Predictive sparse decomposition trains a parametric encoder to predict that sparse code, and it keeps the sparse reconstruction loss so the encoder does not drift toward dense codes that are easier to predict and worse as a representation. The training objective has two reconstructions: the decoder applied to the optimised code, and the decoder applied to the encoder’s prediction, plus a term pulling the prediction toward the optimised code. At test time one runs the encoder once. The iterative inference is a teacher that is allowed to be slow because it is not in the deployed path.</p>
+      <p>One step of training, for a minibatch of \(x\), looks like this. Infer \(h^\star(x) = \arg\min_h \lVert x - W h \rVert_2^2 + \lambda \lVert h \rVert_1\) with \(W\) held fixed. Predict \(\hat h = f(x)\) from the encoder. Descend on</p>
+      \[
+        \lVert x - W h^\star \rVert_2^2 + \lVert x - W \hat h \rVert_2^2 + \lVert h^\star - \hat h \rVert_2^2
+      \]
+      <p>in the encoder parameters and in \(W\). The first term trains the dictionary against the codes sparse coding actually found. The second refuses a dictionary that only works for those slow codes and not for the encoder. The third refuses an encoder that reconstructs well with a dense \(\hat h\) unlike \(h^\star\). Drop the third term and the encoder can ignore the teacher. Drop the first and the dictionary drifts toward whatever the encoder currently emits, which may not be sparse. At test time \(h^\star\) is never computed. If the third term was large on the validation set, the deployed code is not the sparse code the dictionary was trained for, and the shortcut has failed even though training loss fell.</p>
 
       <h2 id="sec-ae-apps"><span class="sec-num">14.9</span> Applications of autoencoders</h2>
       <p>A code can be the input to a classifier when labels are scarce, the initialisation of a deeper supervised net, a compression of a vector for storage or retrieval, or a denoiser left in place at test time. In each use the reconstruction loss is a proxy. A code that reconstructs pixel intensities and throws away the label is a successful autoencoder and a bad initialisation. The check is the downstream metric on a validation set, with a baseline that did not go through the autoencoder. Dimensionality reduction for its own sake is the one application where the reconstruction, together with a walk in code space, is the metric.</p>

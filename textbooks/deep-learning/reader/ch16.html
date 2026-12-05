@@ -138,6 +138,27 @@
 
       <h2 id="sec-sample-gm"><span class="sec-num">16.3</span> Sampling from graphical models</h2>
       <p>A directed model samples in topological order. Draw the roots from their priors, then each node from its conditional given the parents already drawn. The cost is one conditional sample per variable, and there is no partition function to estimate. An undirected model does not offer that order. Ancestral sampling is unavailable because the factors are not conditionals. One uses Markov-chain methods from Chapter 17, or a restricted graph — a chain, a tree, a bipartite restricted Boltzmann machine — whose conditionals are cheap even though the joint is not.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 120" role="img" aria-label="Sample the root first, then each child given the parents already drawn">
+          <circle class="fill-soft accent" cx="80" cy="28" r="16" stroke-width="1.5"/>
+          <circle class="fill-soft accent" cx="200" cy="78" r="16" stroke-width="1.5"/>
+          <circle class="fill-soft proof" cx="340" cy="78" r="16" stroke-width="1.5"/>
+          <text x="80" y="33" text-anchor="middle" font-size="14">A</text>
+          <text x="200" y="83" text-anchor="middle" font-size="14">B</text>
+          <text x="340" y="83" text-anchor="middle" font-size="14">C</text>
+          <path class="accent" fill="none" stroke-width="1.4" d="M92 38 L184 70"/>
+          <path class="accent" fill="none" stroke-width="1.4" d="M216 78 H324"/>
+          <text x="460" y="40" font-size="14">1. draw A</text>
+          <text x="460" y="66" font-size="14">2. draw B given A</text>
+          <text x="460" y="92" font-size="14">3. draw C given B</text>
+        </svg>
+        <figcaption>Ancestral sampling follows a topological order. There is nothing to normalise at the end, because each conditional was already a distribution. An undirected factorisation has no such order.</figcaption>
+      </figure>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>A marginal that a chain computes in one pass</h3>
+        <p>Let \(X \to Y \to Z\) be binary, with \(p(X=1) = 0.2\), \(p(Y=1 \mid X) = 0.9\) if \(X=1\) and \(0.1\) if \(X=0\), and \(p(Z=1 \mid Y)\) the same numbers with \(Y\) in place of \(X\). The marginal \(p(Z=1)\) is \(\sum_{x,y} p(x)\,p(y \mid x)\,p(z=1 \mid y)\). Summing \(x\) first gives \(p(Y=1) = 0.9 \cdot 0.2 + 0.1 \cdot 0.8 = 0.26\), and then \(p(Z=1) = 0.9 \cdot 0.26 + 0.1 \cdot 0.74 = 0.308\). Two sums of two terms. The unstructured table over \((X, Y, Z)\) has eight entries and the same marginal sums four of them, but those eight numbers were never the representation. On a chain of \(d\) binary variables the same elimination is \(O(d)\). On a complete graph it is \(O(2^{d})\). The graph is a claim about which sums factor.</p>
+      </div>
 
       <h2 id="sec-structured-adv"><span class="sec-num">16.4</span> Advantages of structured modelling</h2>
       <p>Factorisation is what makes a model writable. It is also what makes some computations local. A marginal over one variable in a chain can be obtained by passing messages, summing one variable at a time, at a cost linear in the length of the chain and in the size of a single variable. The same marginal in an unstructured table is a sum over the other \(2^{d-1}\) states. Parameter counting follows the factors: a conditional probability table grows with the parents of one node, not with the full set of variables. The sample complexity of learning follows the parameter count when the factorisation is correct, and it does not rescue a factorisation that omitted an edge the data use.</p>
@@ -150,6 +171,7 @@
 
       <h2 id="sec-dl-gm"><span class="sec-num">16.7</span> The deep learning approach to structured probabilistic models</h2>
       <p>Classical graphical models often use a large graph of simple, discrete, loosely tied factors. Deep models often use a small graph — a chain of layers, a bipartite restricted Boltzmann machine — whose factors are themselves neural networks, heavily tied and continuous. The graph contributes conditional independencies and a sampling order. The network contributes a flexible function inside each factor. The partition function and the posterior remain hard for the same reasons as before, and they are harder in the sense that a table lookup no longer implements the factor. Chapters 18, 19, and 20 are the consequences: how to train against an unknown normaliser, how to approximate a posterior, and which generative graphs have been worth the trouble.</p>
+      <p>A conditional probability table for a binary node with \(k\) parents has \(2^{k}\) free numbers. A neural factor for the same conditional has however many weights the network has, shared across the patterns of the parents, and it can take real-valued parents without discretising them. The sharing is the same bet as a distributed representation: a parent pattern that was never seen can still produce a sensible conditional if it is near a pattern that was. The cost is that the conditional is no longer a lookup one can sum in closed form. Inference that used to be a sum over a table becomes a sum over a network, which is why the next chapters spend their time on Monte Carlo and on bounds rather than on belief propagation.</p>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 16, <a href="https://www.deeplearningbook.org/contents/graphical_models.html">deeplearningbook.org/contents/graphical_models.html</a>.</p>
       <nav class="pager" aria-label="Chapter">

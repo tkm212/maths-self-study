@@ -74,10 +74,46 @@
       <h2 id="sec-pretrain"><span class="sec-num">15.1</span> Greedy layer-wise unsupervised pretraining</h2>
       <p>Greedy pretraining fits one layer at a time. The first layer is an autoencoder, a sparse coder, or a restricted Boltzmann machine on \(x\). Its codes become the training set of the next layer. Each layer is asked only to model its input, not to improve the final loss. After the stack is built, a supervised head is attached and the whole network can be fine-tuned.</p>
       <p>The procedure was a practical answer to optimisation that stalled in deep sigmoid nets. As a regulariser it still has a reading: the unsupervised layers prefer features that describe \(x\), and fine-tuning is not allowed to wander arbitrarily far if one keeps a penalty toward the pretrained weights. As an optimiser it is less necessary once rectifiers, better initialisation, and batch normalisation let a supervised loss train the same depth from a random start. It remains a reasonable initialisation when labels are scarce and unlabelled \(x\) are not.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 120" role="img" aria-label="Each layer is trained to reconstruct its own input, then its codes become the next layer’s data">
+          <g class="fill-soft accent" stroke-width="1.4">
+            <rect x="30" y="40" width="70" height="32" rx="7"/>
+            <rect x="160" y="40" width="70" height="32" rx="7"/>
+            <rect x="290" y="40" width="70" height="32" rx="7"/>
+            <rect x="420" y="40" width="90" height="32" rx="7"/>
+          </g>
+          <path class="accent" fill="none" stroke-width="1.4" d="M100 56 H160 M230 56 H290 M360 56 H420"/>
+          <text x="65" y="60" text-anchor="middle" font-size="13">x</text>
+          <text x="195" y="60" text-anchor="middle" font-size="13">layer 1</text>
+          <text x="325" y="60" text-anchor="middle" font-size="13">layer 2</text>
+          <text x="465" y="60" text-anchor="middle" font-size="13">label head</text>
+          <text x="195" y="96" text-anchor="middle" font-size="12">fit on x</text>
+          <text x="325" y="96" text-anchor="middle" font-size="12">fit on codes</text>
+        </svg>
+        <figcaption>Greedy pretraining never shows layer 2 the raw \(x\), and it never shows layer 1 the label. The supervised loss arrives only after the stack exists, and it may then move every layer.</figcaption>
+      </figure>
+      <p>The greediness is that layer \(\ell\) is frozen, or at least not trained jointly, while layer \(\ell+1\) is fit. A joint unsupervised loss on the whole stack could ask layer 1 for features that layer 2 can model. The greedy procedure does not. What it does ask is that each layer’s input be describable by the next map, which is a weaker and cheaper demand. Fine-tuning minimises the supervised loss from that initialisation. If the labels are few, a large learning rate on the early layers will overwrite the only information the unlabelled data contributed. The practical control is a smaller learning rate on the pretrained layers than on the new head, which is a hyperparameter scored on the labelled validation set.</p>
 
       <h2 id="sec-transfer"><span class="sec-num">15.2</span> Transfer learning and domain adaptation</h2>
       <p>Transfer learning trains on a source task and reuses part of the network on a target task. The usual cut is to keep the early layers, which are hoped to be generic features, and retrain the head. Fine-tuning some of the reused layers is a compromise controlled by the learning rate and by how much target data one has. A very small target set should move the head and leave the features. A large target set can move everything, and the pretrained weights are then only an initialisation.</p>
       <p>Domain adaptation is the case where the task is the same and \(p(x)\) changes. A representation that still predicts \(y\) and has become indistinguishable across the two domains is the goal of adversarial domain classifiers and of penalties that match feature distributions. The failure mode is a representation that throws away the domain by throwing away the signal that happened to be correlated with the domain. The target validation set, not the source accuracy, is the number that notices.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 110" role="img" aria-label="Early layers stay fixed. A new head is trained on the target labels.">
+          <g class="fill-soft accent" stroke-width="1.4">
+            <rect x="36" y="36" width="100" height="36" rx="8"/>
+            <rect x="180" y="36" width="100" height="36" rx="8"/>
+            <rect x="324" y="36" width="100" height="36" rx="8"/>
+          </g>
+          <rect class="fill-soft proof" x="468" y="36" width="120" height="36" rx="8" stroke-width="1.4"/>
+          <path class="accent" fill="none" stroke-width="1.3" d="M136 54 H180 M280 54 H324 M424 54 H468"/>
+          <text x="86" y="58" text-anchor="middle" font-size="13">input</text>
+          <text x="230" y="58" text-anchor="middle" font-size="13">frozen</text>
+          <text x="374" y="58" text-anchor="middle" font-size="13">frozen</text>
+          <text x="528" y="58" text-anchor="middle" font-size="13">new head</text>
+        </svg>
+        <figcaption>With a handful of target labels the early features stay at their source-task values. With many target labels the same picture is only an initialisation, and the frozen boxes are allowed to move.</figcaption>
+      </figure>
+      <p>Whether the early layers are generic is an empirical claim about the two tasks, not a theorem. Edges transfer between photographic datasets. A feature that detects a watermark in the source does not transfer, and freezing it forces the head to work around a coordinate that is constant, or nonsense, on the target. The diagnostic is the same as Chapter 11: if the head cannot fit the target training set, the frozen features are the bottleneck and some of them should be released. If the head fits and the target validation error is high, the features transfer and the target sample is the bottleneck.</p>
 
       <h2 id="sec-causal"><span class="sec-num">15.3</span> Semi-supervised disentangling of causal factors</h2>
       <p>Suppose the observation \(x\) is produced by several causes, one of which is the label \(y\) and the others of which are nuisances. A representation that isolates \(y\) from the nuisances lets a simple classifier read \(y\) off, and it lets the model ignore a nuisance it has not been asked about. Semi-supervised data help when the nuisances vary in the unlabelled mass and the label is constant on regions the unlabelled data reveal. They do not help when the label and the nuisance are entangled in every observation one can collect.</p>
@@ -103,6 +139,32 @@
         </ol>
         </div>
       </details>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 120" role="img" aria-label="Three prototypes name three regions. Three binary features name eight patterns.">
+          <g class="fill-soft accent" stroke-width="1.4">
+            <circle cx="70" cy="48" r="16"/>
+            <circle cx="130" cy="48" r="16"/>
+            <circle cx="190" cy="48" r="16"/>
+          </g>
+          <text x="130" y="90" text-anchor="middle" font-size="13">3 prototypes, 3 regions</text>
+          <g class="fill-none proof" stroke-width="1.5">
+            <rect x="340" y="28" width="22" height="22"/>
+            <rect x="368" y="28" width="22" height="22"/>
+            <rect x="396" y="28" width="22" height="22"/>
+            <rect x="340" y="56" width="22" height="22"/>
+            <rect x="368" y="56" width="22" height="22"/>
+            <rect x="396" y="56" width="22" height="22"/>
+          </g>
+          <g class="fill-proof proof">
+            <rect x="340" y="28" width="22" height="22"/>
+            <rect x="396" y="28" width="22" height="22"/>
+            <rect x="368" y="56" width="22" height="22"/>
+          </g>
+          <text x="430" y="90" font-size="13">3 bits, 8 patterns</text>
+        </svg>
+        <figcaption>A filled cell is a bit that is on in one pattern. The picture shows one of the eight, not a prototype that owns a region by itself. Proof 15.1 is this count.</figcaption>
+      </figure>
+      <p>The count is sharpest on Boolean features and still the right comparison for real vectors. A softmax over \(n\) prototypes partitions the space into \(n\) cells. A layer of \(n\) sigmoids can, if the downstream weights are free, treat each of the \(2^n\) orthants of its output as a different case. Most of those orthants will not contain data. The capacity that matters is the number of regions that do, and whether the features were learned so that “same label” lines up with “same pattern”. A one-hot code cannot represent a situation it did not allocate a coordinate to. A distributed code can represent a new combination of old features, which is generalisation only when that combination is one the task actually uses.</p>
 
       <h2 id="sec-depth-gain"><span class="sec-num">15.5</span> Exponential gains from depth</h2>
       <p>Distributed features still have to be computed from \(x\). A shallow network can compute some of them and not others, except by becoming very wide. Depth is a way to reuse a feature inside a larger feature.</p>
@@ -130,6 +192,11 @@
       <h2 id="sec-clues"><span class="sec-num">15.6</span> Providing clues to discover underlying causes</h2>
       <p>Unsupervised learning does not discover “the” causes of \(x\) from \(x\) alone. Many latent-variable models are consistent with the same observations. What one can provide are clues that rule some of them out: a slowness penalty if the causes move slowly, a sparsity penalty if few causes are active, a known group of observations that share a cause, a pair of inputs that differ by one cause, an intervention that changes one factor on purpose. Each clue is an extra term or an extra observed variable. None of them is implied by maximum likelihood of \(p(x)\).</p>
       <p>The practical reading is modest. Pretraining, transfer, and disentangling work when the clue matches the target task’s nuisance. A representation trained to reconstruct images preserves ink and also preserves the nuisance the classifier then has to unlearn. The chapters on graphical models and inference are the language in which those clues become a joint distribution rather than a pile of penalties.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>A clue that matches, and one that does not</h3>
+        <p>Handwritten digits differ by identity and by slant. A penalty that consecutive frames of a writer’s pen move slowly will track the stroke, which is almost the identity, and will treat slant as the fast residual. That clue matches a classifier of digit identity. The same penalty on a dataset where the label is the slant — forensic pen angle, say — treats the thing one cares about as the nuisance and keeps the digit. Unlabelled data do not say which factor was the label. The clue does. A pair of images known to be the same object under a changed light is a different clue: the representation is asked to match across the pair and may vary everywhere else. Maximum likelihood of \(p(x)\) accepts both representations, and many others. The pair, or the slowness penalty, is what rules one of them out.</p>
+      </div>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 15, <a href="https://www.deeplearningbook.org/contents/representation.html">deeplearningbook.org/contents/representation.html</a>.</p>
       <nav class="pager" aria-label="Chapter">
