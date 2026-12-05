@@ -6,7 +6,7 @@ Chapter-by-chapter interactive material organised by textbook. Each folder name 
 textbooks/
 ├── financial-machine-learning/          # López de Prado — Advances in Financial ML (Dash)
 ├── elements-of-statistical-learning/  # Hastie, Tibshirani & Friedman — ESL (Dash Ch. 2–18)
-└── deep-learning/                       # Goodfellow, Bengio & Courville — Deep Learning (Dash + Part I reader)
+└── deep-learning/                       # Goodfellow, Bengio & Courville — Deep Learning (Dash + reader, Ch. 1–10)
 ```
 
 ## Running ESL Ch. 2–18 (Dash)
@@ -24,9 +24,9 @@ uv run python scripts/download_atpwta_tennis_data.py
 uv run python scripts/download_tmdb_movie_metadata.py
 ```
 
-## Deep Learning, Part I (HTML)
+## Deep Learning (HTML)
 
-Chapters 1–5 are also a static reader: original notes following the book’s chapter plan, with light and dark mode and cross-linked proofs. Open [`textbooks/deep-learning/reader/index.html`](deep-learning/reader/index.html) in a browser. The dashboards under `textbooks/deep-learning/` remain the interactive plots for the same material.
+Chapters 1–10 are also a static reader: original notes following the book’s chapter plan, with light and dark mode and cross-linked proofs. Open [`textbooks/deep-learning/reader/index.html`](deep-learning/reader/index.html) in a browser. The dashboards under `textbooks/deep-learning/` remain the interactive plots for the same material.
 
 ## Conventions
 

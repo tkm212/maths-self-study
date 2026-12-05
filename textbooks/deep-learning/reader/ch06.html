@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 6. Deep feedforward networks — Deep Learning</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("dl-theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560&family=Literata:ital,opsz,wght@0,7..72,460;0,7..72,650;1,7..72,460&family=Outfit:wght@450;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>
+  <script defer src="assets/reader.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html">Deep Learning</a>
+    <nav class="crumbs" aria-label="Chapters">
+      <a href="index.html">Contents</a>
+      <span class="crumb-part">I</span>
+      <a href="ch01.html">1</a>
+      <a href="ch02.html">2</a>
+      <a href="ch03.html">3</a>
+      <a href="ch04.html">4</a>
+      <a href="ch05.html">5</a>
+      <span class="crumb-part">II</span>
+      <a href="ch06.html" aria-current="page">6</a>
+      <a href="ch07.html">7</a>
+      <a href="ch08.html">8</a>
+      <a href="ch09.html">9</a>
+      <a href="ch10.html">10</a>
+      <button id="theme-toggle" type="button">Dark mode</button>
+    </nav>
+  </header>
+  <div class="layout">
+    <nav class="toc" aria-label="On this page">
+      <p>Chapter 6</p>
+      <ol>
+        <li><a href="#sec-xor">6.1 Learning XOR</a></li>
+        <li><a href="#sec-gradient-learning">6.2 Gradient-based learning</a></li>
+        <li><a href="#sec-cost">6.2.1 Cost functions</a></li>
+        <li><a href="#sec-output">6.2.2 Output units</a></li>
+        <li><a href="#sec-hidden">6.3 Hidden units</a></li>
+        <li><a href="#sec-architecture">6.4 Architecture design</a></li>
+        <li><a href="#sec-universal">6.4.1 Approximation and depth</a></li>
+        <li><a href="#sec-other-arch">6.4.2 Other choices</a></li>
+        <li><a href="#sec-backprop">6.5 Back-propagation</a></li>
+        <li><a href="#sec-history">6.6 Historical notes</a></li>
+      </ol>
+    </nav>
+    <main id="content">
+      <p class="kicker">Chapter 6</p>
+      <h1>Deep feedforward networks</h1>
+      <p class="lede">A feedforward network is a function built by composing simple maps. This chapter says which maps, which loss makes the output mean something, and how the gradient of that loss is computed without writing a derivative by hand for every architecture.</p>
+
+      <h2 id="sec-xor"><span class="sec-num">6.1</span> Example: learning XOR</h2>
+      <p>XOR is the smallest function that shows why a hidden layer exists. The four points \((0,0),\ (0,1),\ (1,0),\ (1,1)\) should be labelled \(0, 1, 1, 0\). A linear score \(w_1 x_1 + w_2 x_2 + b\) cannot put the two positive points on one side of a threshold and the two negative points on the other. The positive class is not a half-space.</p>
+      <div class="definition" id="def-feedforward">
+        <p class="box-label">Definition</p>
+        <h3>Feedforward network</h3>
+        <p>A feedforward network is a map \(f(x; \theta) = f^{(L)}(\cdots f^{(1)}(x)\cdots)\) in which layer \(\ell\) is an affine map followed by a nonlinearity, \(h^{(\ell)} = g^{(\ell)}(W^{(\ell)} h^{(\ell-1)} + b^{(\ell)})\), with \(h^{(0)} = x\). Information moves from the input to the output and does not return. The parameters \(\theta\) are the weights and biases. There is no feedback inside one evaluation of \(f\).</p>
+      </div>
+      <details class="proof" id="proof-xor">
+        <summary>
+          <span class="box-label">Proof 6.1</span>
+          <span class="proof-name">XOR needs a hidden layer, and two hinges suffice</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">See</span>
+            <a rel="see" href="#proof-relu-pwl">piecewise linear ReLU maps</a>
+          </p>
+        </div>
+        <p>Write the labels as a vector on the four corners, in the order \((0,0),\ (1,0),\ (0,1),\ (1,1)\): the target is \((0, 1, 1, 0)\).</p>
+        <ol class="steps">
+          <li>Suppose \(y = \mathbf{1}\{w_1 x_1 + w_2 x_2 + b &gt; 0\}\). The three inequalities \(b \le 0\), \(w_1 + b &gt; 0\), \(w_2 + b &gt; 0\) and \(w_1 + w_2 + b \le 0\) cannot hold together: adding the two strict inequalities gives \(w_1 + w_2 + 2b &gt; 0\), and subtracting \(b \le 0\) from the last inequality gives \(w_1 + w_2 + b \le -b \le 0\), so \(w_1 + w_2 + 2b \le 0\). A linear threshold cannot compute XOR. The same contradiction appears if the decision is the sign of an affine function of \(x\) alone.</li>
+          <li>Let \(h_1 = \operatorname{ReLU}(x_1 + x_2)\) and \(h_2 = \operatorname{ReLU}(x_1 + x_2 - 1)\). On the four corners, \(h_1\) is \(0, 1, 1, 2\) and \(h_2\) is \(0, 0, 0, 1\).</li>
+          <li>The output \(h_1 - 2 h_2\) is \(0, 1, 1, 0\). Those are the XOR labels, obtained by an affine map of two hidden units. The hidden layer folded the input so that the positive class became linearly separable in \(h\).</li>
+        </ol>
+        </div>
+      </details>
+      <p>The construction is a solution, not a training run. Gradient descent on a larger random initialisation usually finds some solution of the same shape, and sometimes a solution that uses the two hidden units differently. The example’s job is to show that the family without a hidden layer does not contain the target, which is the underfitting half of <a href="ch05.html#sec-capacity">capacity</a>.</p>
+
+      <h2 id="sec-gradient-learning"><span class="sec-num">6.2</span> Gradient-based learning</h2>
+      <p>Once the family is large enough to contain useful functions, the design problem moves from “can this family represent the target?” to “which parameter does the training procedure actually return?”. Feedforward networks are trained by following a gradient of a scalar cost. The cost is chosen so that a small value means the network’s output is a good prediction, in the sense of Chapter 5: usually a negative log-likelihood.</p>
+      <p>The procedure is the one already used for logistic regression and for least squares. Compute \(\nabla_\theta J(\theta)\) on a batch, step \(\theta \leftarrow \theta - \eta g\). What changes is that \(J\) is no longer convex in \(\theta\). A hidden layer’s weights are multiplied by a later layer’s weights, so the cost has saddle points and flat regions. Chapter 8 is about living with that. This chapter only needs the cost to be differentiable almost everywhere, which ReLU is: the kink at zero is a single point and does not stop a subgradient step.</p>
+
+      <h2 id="sec-cost"><span class="sec-num">6.2.1</span> Cost functions</h2>
+      <p>The default cost is the conditional log-likelihood. If the network outputs the parameters of \(p(y \mid x; \theta)\), training minimises</p>
+      \[
+        J(\theta) = -\mathbb{E}_{x, y \sim \hat p_{\mathrm{data}}} \log p(y \mid x; \theta).
+      \]
+      <p>That is maximum likelihood on the conditional, and <a href="ch05.html#proof-mle-kl">Proof 5.4</a> still says it is minimising a KL divergence from the data’s conditional to the model’s. The network does not have to learn \(p(x)\). For a prediction task that is the right omission: inputs are observed at test time, and spending capacity on them is a different problem, taken up in Chapters 14 and 20.</p>
+      <p>Squared error is the conditional log-likelihood when \(p(y \mid x)\) is Gaussian with fixed variance and a mean equal to the network output. It is a poor cost when the output is a probability squeezed through a sigmoid, because the gradient of \((\sigma(z) - y)^2\) carries a factor \(\sigma'(z)\) that vanishes for large \(|z|\), even when the prediction is confidently wrong. Cross-entropy cancels that factor. The next subsection computes the cancellation.</p>
+
+      <h2 id="sec-output"><span class="sec-num">6.2.2</span> Output units</h2>
+      <div class="definition" id="def-output-units">
+        <p class="box-label">Definition</p>
+        <h3>Linear, sigmoid, and softmax outputs</h3>
+        <p>A <strong>linear</strong> output is an affine function of the last hidden layer. It matches a Gaussian mean, or any real target trained with squared error. A <strong>sigmoid</strong> output \(\sigma(w^\top h + b)\) matches a Bernoulli mean. A <strong>softmax</strong> output matches a categorical distribution over \(k\) classes. The layer that produces the vector \(z\) before the sigmoid or softmax is the logit layer. The loss is applied to the probabilities, and the gradient that training sees is simplest as a gradient with respect to \(z\).</p>
+      </div>
+      <details class="proof" id="proof-softmax-grad">
+        <summary>
+          <span class="box-label">Proof 6.2</span>
+          <span class="proof-name">Cross-entropy through a softmax has gradient \(\hat y - y\)</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="ch05.html#proof-softmax">softmax</a>
+          </p>
+          <p><span class="link-label">Used by</span>
+            <a rel="used-by" href="#proof-backprop">back-propagation</a>
+          </p>
+        </div>
+        <p>Let \(\hat y = \operatorname{softmax}(z)\) and let \(y\) be a one-hot label. The cost on one example is \(J = -\sum_i y_i \log \hat y_i\).</p>
+        <ol class="steps">
+          <li>By <a href="ch05.html#proof-softmax">Proof 5.5</a>, \(\hat y_i = e^{z_i} / \sum_j e^{z_j}\). Differentiating with respect to \(z_k\) gives \(\partial \hat y_i / \partial z_k = \hat y_i(\mathbf{1}\{i = k\} - \hat y_k)\).</li>
+          <li>Then \(\partial J / \partial z_k = -\sum_i y_i \hat y_i^{-1} \partial \hat y_i / \partial z_k = -\sum_i y_i (\mathbf{1}\{i = k\} - \hat y_k)\).</li>
+          <li>The one-hot vector sums to 1, so \(\sum_i y_i = 1\) and \(\sum_i y_i \mathbf{1}\{i = k\} = y_k\). The expression collapses to \(\hat y_k - y_k\).</li>
+          <li>The Jacobian of the softmax, which shrinks when \(\hat y\) is saturated, is exactly cancelled by the derivative of the logarithm. A confidently wrong class still produces a gradient of size about 1 in the logit of the true class. Squared error on \(\hat y\) does not cancel that Jacobian.</li>
+        </ol>
+        </div>
+      </details>
+      <p>The Bernoulli case is the same arithmetic with two classes tied together: if \(\hat y = \sigma(z)\) and \(J = -y \log \hat y - (1-y)\log(1-\hat y)\), then \(dJ/dz = \hat y - y\). A linear output trained with squared error has gradient \(\hat y - y\) as well, with \(\hat y\) the linear prediction. The three standard output layers all hand the hidden layers a residual. That is why back-propagation starts from a simple vector.</p>
+
+      <h2 id="sec-hidden"><span class="sec-num">6.3</span> Hidden units</h2>
+      <p>A hidden unit applies a scalar nonlinearity \(g\) elementwise to an affine image of the previous layer. The choice of \(g\) decides where the gradient vanishes and what functions a shallow network can bend into.</p>
+      <div class="definition" id="def-hidden">
+        <p class="box-label">Definition</p>
+        <h3>Rectifier, sigmoid, hyperbolic tangent</h3>
+        <p>\(\operatorname{ReLU}(z) = \max(z, 0)\). The logistic sigmoid is \(\sigma(z) = (1 + e^{-z})^{-1}\), and \(\tanh(z) = 2\sigma(2z) - 1\). On the positive ray the rectifier has derivative 1. The sigmoid and the hyperbolic tangent have derivatives that tend to 0 as \(|z|\) grows, so a unit driven to a large pre-activation stops learning. A <strong>maxout</strong> unit takes the maximum of several affine functions of the same input. A rectifier is the maxout unit whose second affine function is identically zero.</p>
+      </div>
+      <p>Rectifiers are the default because a typical initialisation puts about half the units on the positive side, where the local gradient is 1, and because the positive side does not saturate. Units that land on the negative side for every training point stay at zero and receive no gradient. That is a dead unit, and it is an initialisation and learning-rate problem, treated in Chapter 8, rather than a reason to prefer a saturating nonlinearity. The smooth cousin \(\operatorname{softplus}(z) = \log(1 + e^z)\) has the same large-\(z\) behaviour and a non-zero derivative everywhere. In practice the kink of the rectifier is cheap and the smooth version is rarely worth the extra exponential.</p>
+      <p>Sigmoids remain the right nonlinearity at a Bernoulli output. Using one in every hidden layer is a different choice, and it is the choice that made very deep sigmoid networks hard to train: each layer multiplies the backward signal by a number at most \(1/4\). Chapter 10 meets the same product again, over time instead of over layers.</p>
+
+      <h2 id="sec-architecture"><span class="sec-num">6.4</span> Architecture design</h2>
+      <p>Architecture means anything about \(f\) that is chosen before the training loop writes into \(\theta\): depth, width, which layers connect to which, and which parameters are tied. The loss and the optimiser then search inside that family. A wider layer can represent more functions of its input. A deeper stack can represent some functions with far fewer units than a wide shallow stack, and it can also be harder to optimise. Both effects are real. The approximation effect is the subject of the next subsection. The optimisation effect is Chapter 8.</p>
+
+      <h2 id="sec-universal"><span class="sec-num">6.4.1</span> Universal approximation and depth</h2>
+      <p>A single hidden layer is already dense in the continuous functions on a compact set, for the usual nonlinearities. Density is an existence statement. It does not bound the width, it does not say gradient descent will find the approximating network, and it does not say a deep network is unnecessary. It says the reason to add a second hidden layer is not “the family was missing some continuous function.”</p>
+      <details class="proof" id="proof-relu-pwl">
+        <summary>
+          <span class="box-label">Proof 6.3</span>
+          <span class="proof-name">One hidden ReLU layer matches any piecewise-linear function on a line</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">See</span>
+            <a rel="see" href="#proof-xor">XOR with two hinges</a>
+          </p>
+        </div>
+        <p>Let \(f^\star: \mathbb{R} \to \mathbb{R}\) be continuous and piecewise linear, with knots \(t_1 &lt; \cdots &lt; t_m\) and slopes \(s_0, s_1, \ldots, s_m\) on the successive pieces, and with \(f^\star(t_1) = c\).</p>
+        <ol class="steps">
+          <li>A single rectifier \(\operatorname{ReLU}(x - t)\) has slope 0 to the left of \(t\) and slope 1 to the right. A coefficient \(\alpha\) in front of it adds \(\alpha\) to the slope of every piece to the right of \(t\), and adds nothing to the left.</li>
+          <li>Set \(\alpha_0 = s_0\) as the slope of a bare linear term \(\alpha_0 x\), and set \(\alpha_i = s_i - s_{i-1}\) at knot \(t_i\). Define \(f(x) = b + \alpha_0 x + \sum_{i=1}^m \alpha_i \operatorname{ReLU}(x - t_i)\).</li>
+          <li>To the right of \(t_k\) and to the left of \(t_{k+1}\), the slope of \(f\) is \(\alpha_0 + \sum_{i=1}^k \alpha_i = s_k\). Choose \(b\) so that \(f(t_1) = c\). Then \(f\) and \(f^\star\) share slopes and a value, so they agree everywhere.</li>
+          <li>The XOR solution in <a href="#proof-xor">Proof 6.1</a> is this construction in two dimensions, with hinges along the diagonal \(x_1 + x_2 = 1\). The same bookkeeping, with hinges along hyperplanes, builds continuous piecewise-linear functions on \(\mathbb{R}^d\). A sigmoid hidden layer can approximate those functions uniformly on a compact set by replacing each sharp hinge with a steep smooth step. That is the content of the one-hidden-layer universal approximation theorem: existence of some width, not a claim about the width one can afford.</li>
+        </ol>
+        </div>
+      </details>
+      <p>Depth earns its place on functions that factor. A map that is a composition of \(L\) simple pieces can be written with \(L\) layers of modest width. Unfolding it into a single hidden layer pays for every combination of those pieces. The XOR network is the smallest picture. A parity function on \(d\) bits, or a function that sums \(d\) distant local features, has the same shape: shallow representations exist and are exponentially large, deep representations follow the composition. Chapter 15 makes the counting argument. Nothing here says the deep representation is the one gradient descent finds.</p>
+
+      <h2 id="sec-other-arch"><span class="sec-num">6.4.2</span> Other architectural considerations</h2>
+      <p>A few choices sit beside depth and width. Layers need not be fully connected: a convolutional layer, Chapter 9, connects each unit to a local window and ties those weights across windows. A layer may read an earlier layer as well as the one before it, which is a skip. The output type fixes the last nonlinearity, as in 6.2.2, and it should not be chosen to match a hidden-unit fashion. Memory decides width more often than approximation theory does. A layer of width \(n\) stored as activations for a batch, and a matrix of shape \(n \times n\) between two such layers, are the quantities that have to fit on the device.</p>
+      <p>Multiple outputs can share hidden layers. That is the architecture behind the multitask penalty in Chapter 7: the shared layers are pressured by every task’s loss, which is useful when the tasks really do share features and harmful when they do not. The architecture cannot discover that sharing was a mistake except by making the joint loss worse than separate networks.</p>
+
+      <h2 id="sec-backprop"><span class="sec-num">6.5</span> Back-propagation and other differentiation algorithms</h2>
+      <p>Back-propagation is the chain rule, applied to a scalar cost and organised so that each operation is visited twice: once forward, to store the values the local derivative needs, and once backward, to multiply an incoming gradient by that local derivative. It is not a training algorithm. Gradient descent, or any method in Chapter 8, consumes the gradient that back-propagation computes.</p>
+      <div class="definition" id="def-graph">
+        <p class="box-label">Definition</p>
+        <h3>Computational graph</h3>
+        <p>A computational graph is a directed acyclic graph whose nodes are operations and whose edges carry tensors. The network evaluation is a topological walk that writes a value on every node. Reverse-mode differentiation walks the reverse topological order and writes on each node the gradient of the scalar cost with respect to that node’s value. The gradient with respect to a parameter is the gradient on the node where that parameter entered.</p>
+      </div>
+      <details class="proof" id="proof-backprop">
+        <summary>
+          <span class="box-label">Proof 6.4</span>
+          <span class="proof-name">The backward recurrence for a feedforward layer</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="#proof-softmax-grad">softmax cross-entropy gradient</a>
+          </p>
+        </div>
+        <p>Let \(z^{(\ell)} = W^{(\ell)} h^{(\ell-1)} + b^{(\ell)}\) and \(h^{(\ell)} = g(z^{(\ell)})\), with \(g\) applied elementwise, and let \(J\) be a scalar. Write \(\delta^{(\ell)} = \nabla_{z^{(\ell)}} J\).</p>
+        <ol class="steps">
+          <li>At a softmax output trained with cross-entropy, <a href="#proof-softmax-grad">Proof 6.2</a> gives \(\delta^{(L)} = \hat y - y\). At a linear output trained with squared error, \(\delta^{(L)} = \hat y - y\) as well. At a sigmoid Bernoulli output the same residual is \(\delta^{(L)}\).</li>
+          <li>The map from \(z^{(\ell)}\) to \(z^{(\ell+1)}\) is \(z^{(\ell+1)} = W^{(\ell+1)} g(z^{(\ell)}) + b^{(\ell+1)}\). Differentiating a scalar through a matrix product, \(\delta^{(\ell)} = g'(z^{(\ell)}) \odot \big(W^{(\ell+1)\top} \delta^{(\ell+1)}\big)\). The transpose sends the next residual back along the weights that carried the forward value. The elementwise factor \(g'\) is the local slope of the nonlinearity, 0 or 1 for a rectifier.</li>
+          <li>The parameter gradients at that layer are outer products of the residual with the stored input: \(\nabla_{W^{(\ell)}} J = \delta^{(\ell)} (h^{(\ell-1)})^\top\) and \(\nabla_{b^{(\ell)}} J = \delta^{(\ell)}\). Each example in a batch adds one such outer product.</li>
+          <li>The cost of the backward walk is the same order as the forward walk. Forward-mode differentiation, which carries derivatives from the inputs forward, costs an extra forward-sized sweep per input coordinate. A network has one scalar cost and a very wide parameter vector, so reverse mode is the sweep that matches the shape of the problem. Finite differences need two forward evaluations per coordinate and lose digits to cancellation. They remain the right check on a new layer, on one coordinate, against the analytic backward step.</li>
+        </ol>
+        </div>
+      </details>
+      <p>The recurrence is the whole algorithm. Frameworks implement it by attaching a local vector-Jacobian product to each operation, then calling those products in reverse order. A new layer is correct when its local product agrees with a finite difference and when the global gradient on a tiny network agrees with a derivative written by hand. The product rule for two branches that both read the same tensor is addition of the two incoming gradients. That is the only extra bookkeeping a skip connection needs.</p>
+
+      <h2 id="sec-history"><span class="sec-num">6.6</span> Historical notes</h2>
+      <p>The early linear threshold units could represent half-spaces and could be trained by a mistake-driven rule when the data were separable. XOR, and the observation that a stack of linear units is still one linear unit, ended the claim that those devices were a general learning machine. Hidden layers answered the representation objection and removed the simple training rule: the internal targets that a mistake-driven rule would have needed are not observed.</p>
+      <p>Reverse-mode differentiation of a layered network was written down several times and became a standard training method in the 1980s, usually with sigmoid hidden units and squared error or cross-entropy. The method then sat in a difficult regime: narrow data, saturating units, and optimisation that stalled. The later return to the same architecture is mostly a change in those three conditions — rectifiers, larger datasets, and the tricks in Chapters 7 and 8 — rather than a different theorem about what a hidden layer can represent. The representation theorem was already the one in 6.4.1.</p>
+
+      <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 6, <a href="https://www.deeplearningbook.org/contents/mlp.html">deeplearningbook.org/contents/mlp.html</a>.</p>
+      <nav class="pager" aria-label="Chapter">
+        <a href="ch05.html">← Chapter 5</a>
+        <a href="ch07.html">Chapter 7 →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>

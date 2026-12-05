@@ -41,7 +41,7 @@ Foundations for the deep learning track: linear algebra, probability, informatio
 
 | Chapter | Topic |
 |---------|-------|
-| 1–5 | Static reader — [`textbooks/deep-learning/reader/`](../textbooks/deep-learning/reader/), with cross-linked proofs |
+| 1–10 | Static reader — [`textbooks/deep-learning/reader/`](../textbooks/deep-learning/reader/), with cross-linked proofs |
 | 2 | Linear algebra — vectors, norms, eigendecomposition, SVD, PCA |
 | 3 | Probability and information theory — random variables, Bayes' rule, entropy, KL divergence, graphical models |
 | 4 | Numerical computation — stable softmax, conditioning, gradient descent, Newton's method, least squares |

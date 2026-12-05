@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 8. Optimisation for training deep models — Deep Learning</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("dl-theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560&family=Literata:ital,opsz,wght@0,7..72,460;0,7..72,650;1,7..72,460&family=Outfit:wght@450;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>
+  <script defer src="assets/reader.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html">Deep Learning</a>
+    <nav class="crumbs" aria-label="Chapters">
+      <a href="index.html">Contents</a>
+      <span class="crumb-part">I</span>
+      <a href="ch01.html">1</a>
+      <a href="ch02.html">2</a>
+      <a href="ch03.html">3</a>
+      <a href="ch04.html">4</a>
+      <a href="ch05.html">5</a>
+      <span class="crumb-part">II</span>
+      <a href="ch06.html">6</a>
+      <a href="ch07.html">7</a>
+      <a href="ch08.html" aria-current="page">8</a>
+      <a href="ch09.html">9</a>
+      <a href="ch10.html">10</a>
+      <button id="theme-toggle" type="button">Dark mode</button>
+    </nav>
+  </header>
+  <div class="layout">
+    <nav class="toc" aria-label="On this page">
+      <p>Chapter 8</p>
+      <ol>
+        <li><a href="#sec-differs">8.1 Learning is not pure optimisation</a></li>
+        <li><a href="#sec-challenges">8.2 Challenges</a></li>
+        <li><a href="#sec-basic">8.3 Basic algorithms</a></li>
+        <li><a href="#sec-init">8.4 Initialisation</a></li>
+        <li><a href="#sec-adaptive">8.5 Adaptive learning rates</a></li>
+        <li><a href="#sec-second">8.6 Approximate second-order methods</a></li>
+        <li><a href="#sec-meta">8.7 Strategies and meta-algorithms</a></li>
+      </ol>
+    </nav>
+    <main id="content">
+      <p class="kicker">Chapter 8</p>
+      <h1>Optimisation for training deep models</h1>
+      <p class="lede">Training minimises a surrogate on a finite sample. The surrogate is not the quantity one cares about, the minimum one finds is not global, and the gradient one steps along is a noisy estimate. This chapter is the catalogue of what still works.</p>
+
+      <h2 id="sec-differs"><span class="sec-num">8.1</span> How learning differs from pure optimisation</h2>
+      <p>Pure optimisation wants a minimiser of a known function \(J(\theta)\). Learning wants a predictor that is good on new draws from the same process. The function one can differentiate is an empirical cost \(J(\theta) = \tfrac{1}{m}\sum_i L(f(x^{(i)}; \theta), y^{(i)})\), sometimes plus a regulariser. A minimiser of \(J\) can be a poor predictor, which is overfitting. An algorithm that stops short of that minimiser can be a better predictor, which is why early stopping is rational and also why “did the optimiser converge?” is the wrong success test.</p>
+      <p>A second gap is the batch. The gradient of \(J\) costs a pass over the training set. <a href="ch05.html#proof-sgd-unbiased">Proof 5.7</a> says a mini-batch gradient is unbiased for the full gradient when the batch is drawn uniformly and the current parameters do not depend on that batch. Unbiasedness is enough to aim the step. It does not make the step small in variance, and it does not make \(J\) convex.</p>
+      <div class="definition" id="def-surrogate">
+        <p class="box-label">Definition</p>
+        <h3>Empirical risk and surrogate loss</h3>
+        <p>The <strong>empirical risk</strong> is the average of a per-example loss on the training sample. A <strong>surrogate</strong> replaces a performance measure one cannot differentiate — classification error, a quantile, a BLEU score — by a function that is differentiable and that still pushes probability mass toward the correct output. Cross-entropy is the surrogate for 0–1 error. A step that reduces the surrogate need not reduce the error on that batch, and a step that reduces training error need not reduce test error.</p>
+      </div>
+
+      <h2 id="sec-challenges"><span class="sec-num">8.2</span> Challenges in neural network optimisation</h2>
+      <p>The loss surfaces that arise in practice are not the textbook bowls of Chapter 4. Several obstacles show up often enough to have names.</p>
+      <p><strong>Ill-conditioning.</strong> If the Hessian has eigenvalues spread over many orders of magnitude, gradient descent oscillates in the sharp directions long before it has moved in the flat ones. The condition number is the ratio <a href="ch04.html#proof-condition">Proof 4.2</a> identified for a linear map. Momentum and adaptive methods are attempts to take longer steps in the flat directions without diverging in the sharp ones.</p>
+      <p><strong>Local minima.</strong> A critical point where every eigenvalue of the Hessian is positive is a local minimum. In a deep network many critical points are saddles instead: the Hessian has both signs. A local minimum that is only slightly worse than the global one is not, by itself, a failure. A local minimum that memorizes the training set and predicts badly is a generalisation failure, not an optimisation failure.</p>
+      <p><strong>Plateaus, cliffs, and exploding products.</strong> Long flat regions make the gradient tiny. Recurrent networks multiply Jacobians over time and can also produce cliffs, where the gradient is enormous on one step and tiny on the next. Gradient clipping replaces an oversized step by a step of fixed length in the same direction. It does not fix a vanishing gradient.</p>
+      <p><strong>Inexact gradients.</strong> A mini-batch, a stochastic regulariser such as dropout, or a model whose forward pass samples latent variables, all return a random vector whose mean is the gradient one wanted, or an approximation of it. The theory that needs an exact line search does not apply. The algorithms below assume only that the noise is not systematically uphill.</p>
+
+      <h2 id="sec-basic"><span class="sec-num">8.3</span> Basic algorithms</h2>
+      <p>Stochastic gradient descent updates \(\theta \leftarrow \theta - \eta_t g_t\) with \(g_t\) a mini-batch gradient. The learning rate \(\eta_t\) is the only knob. A schedule that decays \(\eta_t\) is the classical condition for convergence on a convex average of losses. In deep learning a rate that is constant for a long time, then dropped, is the usual schedule, because one is not converging to a minimiser of a fixed convex \(J\). One is tracking a moving, noisy estimate.</p>
+      <details class="proof" id="proof-momentum">
+        <summary>
+          <span class="box-label">Proof 8.1</span>
+          <span class="proof-name">Momentum is an exponential moving average of past gradients</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">See</span>
+            <a rel="see" href="ch05.html#proof-sgd-unbiased">unbiased mini-batch gradients</a>
+          </p>
+          <p><span class="link-label">Used by</span>
+            <a rel="used-by" href="#proof-adam-bias">Adam’s bias correction</a>
+          </p>
+        </div>
+        <p>The heavy-ball update with velocity decay \(\rho \in [0, 1)\) is \(v_t = \rho v_{t-1} - \eta g_t\) and \(\theta_t = \theta_{t-1} + v_t\), with \(v_0 = 0\).</p>
+        <ol class="steps">
+          <li>Unrolling the recurrence gives \(v_t = -\eta \sum_{s=1}^t \rho^{t-s} g_s\).</li>
+          <li>The weights on the gradients form a geometric series. The most recent gradient has weight 1 inside the sum, and the gradient from \(k\) steps ago has weight \(\rho^k\). The velocity is an exponential moving average, up to the factor \(-\eta\), of the gradients seen so far.</li>
+          <li>If the gradients were a constant vector \(g\), the velocity would converge to \(-\eta g / (1 - \rho)\). Momentum multiplies the effective step by \(1/(1-\rho)\) in a direction that persists, and it cancels, rather than amplifies, a direction whose gradient oscillates in sign. The mini-batch noise of <a href="ch05.html#proof-sgd-unbiased">Proof 5.7</a> is exactly the kind of oscillation the average suppresses, provided the noise is not itself biased.</li>
+        </ol>
+        </div>
+      </details>
+      <p>Nesterov momentum evaluates the gradient at the point where the current velocity would land, then corrects. The algebra is a small change to the same average. It is the version with the cleaner convex convergence proof. On nonconvex network losses the two are close, and the implementation difference is easy to get wrong in the presence of batch normalisation, which is a reason to prefer whichever form a codebase has actually tested.</p>
+
+      <h2 id="sec-init"><span class="sec-num">8.4</span> Parameter initialisation strategies</h2>
+      <p>Initialisation chooses the point where the first gradient is evaluated. Zero weights make every hidden unit in a layer identical, and identical units receive identical gradients, so the symmetry never breaks. Random weights break it. The scale of the randomness decides whether the forward activations explode or vanish before any learning happens, which is the same product of Jacobians that Chapter 10 studies over time.</p>
+      <details class="proof" id="proof-xavier">
+        <summary>
+          <span class="box-label">Proof 8.2</span>
+          <span class="proof-name">Preserving variance through a linear layer fixes the initial scale</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="ch03.html#proof-variance">variance identity</a>
+          </p>
+        </div>
+        <p>Let \(z = \sum_{i=1}^{n} W_i h_i\), with the \(W_i\) independent, mean zero, variance \(v\), and the \(h_i\) independent of \(W\), mean zero, variance \(\sigma^2\), and \(n\) the fan-in.</p>
+        <ol class="steps">
+          <li>\(\mathbb{E}[z] = 0\). The <a href="ch03.html#proof-variance">variance identity</a> then says \(\operatorname{Var}(z) = \mathbb{E}[z^2]\). Independence of each \(W_i\) from \(h_i\), and independence across \(i\), splits the square into \(n\) terms: \(\mathbb{E}[z^2] = n\, v\, \sigma^2\).</li>
+          <li>Asking \(\operatorname{Var}(z) = \operatorname{Var}(h_i)\) forces \(v = 1/n\). Drawing \(W_i\) from a Gaussian or a uniform distribution with that variance keeps the forward variance stable across layers, at this linearised, centred calculation.</li>
+          <li>The backward signal is a product with the transpose, whose fan-in is the forward fan-out. Preserving backward variance wants \(v = 1/n_{\mathrm{out}}\). The compromise \(v = 2/(n_{\mathrm{in}} + n_{\mathrm{out}})\) is the Glorot scale. A rectifier zeros half the linearised units, so the forward factor \(n\) is replaced by \(n/2\) and the forward-only scale becomes \(v = 2/n_{\mathrm{in}}\), the He scale.</li>
+        </ol>
+        </div>
+      </details>
+      <p>Biases can start at zero. A positive bias on a rectifier is sometimes used to keep units in the active side early in training. Batch normalisation, which recentres and rescales a layer’s pre-activations, makes the initial scale less delicate and does not remove the need for a non-zero random start: symmetry breaking is still required before the normaliser has statistics worth using.</p>
+
+      <h2 id="sec-adaptive"><span class="sec-num">8.5</span> Algorithms with adaptive learning rates</h2>
+      <p>A single \(\eta\) is a blunt instrument when different parameters have different curvatures and different gradient scales. Adaptive methods give each coordinate a step length built from the history of gradients in that coordinate.</p>
+      <p>AdaGrad accumulates the sum of squared gradients and divides the step by the square root of that sum. Coordinates that have already moved a lot, or that are noisy, take shorter steps. The sum never forgets, so the rate tends to die on a long run. RMSProp replaces the sum by an exponential moving average of squared gradients, with decay \(\rho\). The rate can shrink and recover.</p>
+      <details class="proof" id="proof-adam-bias">
+        <summary>
+          <span class="box-label">Proof 8.3</span>
+          <span class="proof-name">Adam’s moment estimates are biased at the start, and the correction removes the bias</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="#proof-momentum">momentum as a moving average</a>
+          </p>
+        </div>
+        <p>Let \(m_t = \beta_1 m_{t-1} + (1-\beta_1) g_t\) and \(s_t = \beta_2 s_{t-1} + (1-\beta_2) g_t^{\odot 2}\), with \(m_0 = s_0 = 0\) and \(\beta_1, \beta_2 \in [0, 1)\). The squares are elementwise.</p>
+        <ol class="steps">
+          <li>The same unrolling as in <a href="#proof-momentum">Proof 8.1</a> gives \(m_t = (1-\beta_1)\sum_{k=1}^t \beta_1^{t-k} g_k\). If every \(g_k\) had the same mean \(\mu\), then \(\mathbb{E}[m_t] = \mu\,(1 - \beta_1^t)\). The factor in front of the geometric series sums to \(1 - \beta_1^t\), not to 1.</li>
+          <li>Therefore \(m_t\) estimates \(\mu\) scaled by \(1 - \beta_1^t\). Dividing by that factor, \(\hat m_t = m_t / (1 - \beta_1^t)\), is unbiased for \(\mu\) under the constant-mean assumption. The same arithmetic with \(\beta_2\) corrects \(s_t\).</li>
+          <li>Adam steps \(-\eta\, \hat m_t / (\sqrt{\hat s_t} + \varepsilon)\). Early in training the uncorrected \(m_t\) and \(s_t\) are shrunk toward zero because they started at zero. The correction inflates them back. Later, \(\beta^t\) is negligible and the correction is almost 1. The \(\varepsilon\) in the denominator only matters in coordinates that have never seen a gradient.</li>
+        </ol>
+        </div>
+      </details>
+      <p>Adaptive methods are not uniformly more reliable than well-tuned momentum SGD. They move quickly when gradient scales differ across layers, and they can generalise worse on some vision losses if the effective regularisation of a large constant learning rate is part of what made SGD succeed. The learning rate \(\eta\) is still a hyperparameter. Adaptivity rescales coordinates; it does not choose the overall pace.</p>
+
+      <h2 id="sec-second"><span class="sec-num">8.6</span> Approximate second-order methods</h2>
+      <p>Newton’s method multiplies the gradient by the inverse Hessian. On the quadratic of <a href="ch04.html#proof-newton">Proof 4.6</a> one step is enough, and the inverse automatically takes a long step in a flat direction. A deep network’s Hessian is the size of \(\theta\) by \(\theta\). Forming it is impossible, and it is not positive definite at saddles, so the raw Newton step can point uphill.</p>
+      <p>Conjugate gradients and the linear conjugate-gradient solution of a Hessian-vector system avoid the matrix and still use curvature, through Hessian-vector products that cost about one extra backward pass. BFGS and its limited-memory form, L-BFGS, build a low-rank picture of the inverse Hessian from the sequence of gradients. L-BFGS wants a fairly clean gradient. Mini-batch noise ruins the secant pairs, so L-BFGS is most at home on a full-batch loss or a large batch. A damping term that adds \(\alpha I\) to the Hessian, or that trusts the quadratic model only inside a small region, keeps a Newton-like step from following a negative curvature direction to infinity. Those are real algorithms for moderate models. For the widest networks, the methods of 8.5 win because each step stays at the cost of the gradient.</p>
+
+      <h2 id="sec-meta"><span class="sec-num">8.7</span> Optimisation strategies and meta-algorithms</h2>
+      <p>Several ideas sit around the update rule rather than inside it.</p>
+      <p><strong>Batch normalisation</strong> recentres and rescales the pre-activations of a layer on each batch, then applies a learned scale and shift. The weights of the previous layer can no longer change the mean and variance of what the next layer sees, which shortens the path by which an unlucky scale propagates. The batch statistics are a second input. At test time they are replaced by a running average collected during training. A batch of size 1 has no variance to estimate, so the method and the batch size have to be chosen together.</p>
+      <p><strong>Coordinate descent and layer-wise methods</strong> optimise a subset of variables while the others are held fixed. They are natural when one block has a closed form, as in some dictionary-learning updates, and awkward when every layer’s useful setting depends on the layers above it. Greedy pretraining, Chapter 15, is a layer-wise procedure used as an initialisation rather than as the final optimisation.</p>
+      <p><strong>Continuation and curriculum.</strong> A smoothed version of the loss, or an easier subset of the data, can be optimised first, and the solution used to start the harder problem. The bet is that the easy problem’s minimiser lies in the basin one wanted for the hard problem. When that is false, continuation deposits the run in a confident wrong basin. Curriculum learning — showing easier examples earlier — is the same bet about the order of the data.</p>
+      <p><strong>Averaging the weights</strong> along the trajectory, or averaging the predictions of checkpoints, reduces the jitter of a noisy optimiser. It is a cheap ensemble of the kind Chapter 7 analysed, available because SGD already visited those parameters.</p>
+
+      <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 8, <a href="https://www.deeplearningbook.org/contents/optimization.html">deeplearningbook.org/contents/optimization.html</a>.</p>
+      <nav class="pager" aria-label="Chapter">
+        <a href="ch07.html">← Chapter 7</a>
+        <a href="ch09.html">Chapter 9 →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>

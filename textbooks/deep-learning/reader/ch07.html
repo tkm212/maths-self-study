@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 7. Regularisation for deep learning — Deep Learning</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("dl-theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560&family=Literata:ital,opsz,wght@0,7..72,460;0,7..72,650;1,7..72,460&family=Outfit:wght@450;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>
+  <script defer src="assets/reader.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html">Deep Learning</a>
+    <nav class="crumbs" aria-label="Chapters">
+      <a href="index.html">Contents</a>
+      <span class="crumb-part">I</span>
+      <a href="ch01.html">1</a>
+      <a href="ch02.html">2</a>
+      <a href="ch03.html">3</a>
+      <a href="ch04.html">4</a>
+      <a href="ch05.html">5</a>
+      <span class="crumb-part">II</span>
+      <a href="ch06.html">6</a>
+      <a href="ch07.html" aria-current="page">7</a>
+      <a href="ch08.html">8</a>
+      <a href="ch09.html">9</a>
+      <a href="ch10.html">10</a>
+      <button id="theme-toggle" type="button">Dark mode</button>
+    </nav>
+  </header>
+  <div class="layout">
+    <nav class="toc" aria-label="On this page">
+      <p>Chapter 7</p>
+      <ol>
+        <li><a href="#sec-norm">7.1 Parameter norm penalties</a></li>
+        <li><a href="#sec-constrained">7.2 Penalties as constraints</a></li>
+        <li><a href="#sec-under">7.3 Under-constrained problems</a></li>
+        <li><a href="#sec-augment">7.4 Dataset augmentation</a></li>
+        <li><a href="#sec-noise">7.5 Noise robustness</a></li>
+        <li><a href="#sec-semi">7.6 Semi-supervised learning</a></li>
+        <li><a href="#sec-multitask">7.7 Multitask learning</a></li>
+        <li><a href="#sec-early">7.8 Early stopping</a></li>
+        <li><a href="#sec-tying">7.9 Parameter tying and sharing</a></li>
+        <li><a href="#sec-sparse">7.10 Sparse representations</a></li>
+        <li><a href="#sec-bagging">7.11 Bagging and ensembles</a></li>
+        <li><a href="#sec-dropout">7.12 Dropout</a></li>
+        <li><a href="#sec-adversarial">7.13 Adversarial training</a></li>
+        <li><a href="#sec-tangent">7.14 Tangent methods</a></li>
+      </ol>
+    </nav>
+    <main id="content">
+      <p class="kicker">Chapter 7</p>
+      <h1>Regularisation for deep learning</h1>
+      <p class="lede">A deep network can fit a training set and still be wrong on the next example. Regularisation is any change to the family, the data, or the stopping rule that is meant to shrink that gap, usually by preferring some functions inside a family that is already too large.</p>
+
+      <h2 id="sec-norm"><span class="sec-num">7.1</span> Parameter norm penalties</h2>
+      <p>The simplest regulariser adds a term that depends only on the weights,</p>
+      \[
+        \tilde J(\theta) = J(\theta) + \alpha\,\Omega(\theta),
+      \]
+      <p>with \(\alpha \ge 0\). The training loss \(J\) still wants to fit the labels. \(\Omega\) wants something else, and \(\alpha\) is the exchange rate. It is a hyperparameter, scored on a validation set, because a larger \(\alpha\) is not uniformly better: it can move the model from overfitting into underfitting.</p>
+      <p>The two penalties used constantly are \(\Omega(w) = \tfrac12 \lVert w \rVert_2^2\) and \(\Omega(w) = \lVert w \rVert_1\). Biases are usually left out. A bias shifts a unit and does not multiply a direction in the input, so penalising it fights the fit more than it fights a wild function. In a linear model the \(L^2\) penalty is ridge regression and the \(L^1\) penalty is the lasso. Both survive unchanged as penalties on a weight matrix: one sums squares of entries, the other sums absolute values.</p>
+      <details class="proof" id="proof-l2-map">
+        <summary>
+          <span class="box-label">Proof 7.1</span>
+          <span class="proof-name">An \(L^2\) penalty is a Gaussian prior</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="ch03.html#proof-posterior">posterior</a>
+          </p>
+          <p><span class="link-label">See</span>
+            <a rel="see" href="#proof-early-stopping-l2">early stopping in the linear case</a>
+          </p>
+        </div>
+        <p>Maximise the posterior of the weights after seeing a training set, under a spherical Gaussian prior \(p(w) \propto \exp(-\alpha \lVert w \rVert_2^2 / 2)\).</p>
+        <ol class="steps">
+          <li>By <a href="ch03.html#proof-posterior">Proof 3.7</a>, \(p(w \mid \text{data}) \propto p(\text{data} \mid w)\, p(w)\). The maximiser does not depend on the marginal of the data.</li>
+          <li>The log posterior is \(\log p(\text{data} \mid w) - \tfrac{\alpha}{2}\lVert w \rVert_2^2\), up to a constant. Minimising the negative of that expression is empirical risk plus the \(L^2\) penalty, with the same \(\alpha\).</li>
+          <li>An \(L^1\) penalty is the same argument with a Laplace prior, whose log-density is linear in \(|w_i|\). The Gaussian prior pulls every coordinate toward zero smoothly. The Laplace prior is willing to set coordinates to exactly zero and leave the others comparatively alone.</li>
+        </ol>
+        </div>
+      </details>
+      <p>At a minimum of a quadratic approximation \(J(w) \approx J(w^\star) + \tfrac12 (w - w^\star)^\top H (w - w^\star)\), the penalised solution moves \(w^\star\) by \((H + \alpha I)^{-1}\). Along an eigenvector of \(H\) with eigenvalue \(\lambda\), the coordinate is shrunk by \(\lambda / (\lambda + \alpha)\). Directions that the data determine sharply (\(\lambda \gg \alpha\)) barely move. Directions the data barely determine (\(\lambda \ll \alpha\)) are crushed toward the origin. That is why weight decay is a conditioning intervention as well as a preference for small weights: it lifts the tiny eigenvalues of the Hessian that <a href="ch04.html#sec-conditioning">poor conditioning</a> warned about.</p>
+
+      <h2 id="sec-constrained"><span class="sec-num">7.2</span> Norm penalties as constrained optimisation</h2>
+      <p>Minimising \(J(w) + \alpha \Omega(w)\) is the Lagrangian form of minimising \(J\) subject to \(\Omega(w) \le r\), for an \(r\) that depends on \(\alpha\) and on the solution. The penalty form is what training codes actually step. The constraint form explains the geometry: \(L^2\) confines the weights to a Euclidean ball, \(L^1\) confines them to a cross-polytope whose corners sit on the axes, and a solution that lands on a corner is sparse.</p>
+      <p>A hard constraint is sometimes the implementation. Renormalising a weight vector to a fixed Euclidean length after every step is projected gradient descent on that sphere. It keeps a softmax or a linear unit from growing its weights in order to sharpen a sigmoid, which is a failure mode the penalty also fights and the projection forbids outright. The Lagrange picture in <a href="ch04.html#proof-lagrange">Proof 4.4</a> is the same split between a constraint and a multiplier. Here the multiplier is \(\alpha\), chosen on the validation set rather than solved for.</p>
+
+      <h2 id="sec-under"><span class="sec-num">7.3</span> Regularisation and under-constrained problems</h2>
+      <p>Many deep models are under-determined in a precise sense: more parameters than training points, and a loss that is constant along some directions. Several different weight vectors realise the same function, because a ReLU network can rescale one layer up and the next layer down. Along those directions the data provide no curvature. A norm penalty, or a constraint on the scale of each layer, picks one representative. Without it the optimiser can wander off to huge weights that represent the same training predictions and behave badly under a small input change.</p>
+      <p>Under-determination is also why “the number of parameters is larger than the sample” does not by itself mean the model will overfit. Many of those parameters are symmetries of the representation, and many others are in directions the regulariser sets near zero. Capacity is the size of the set of functions the procedure can reach, not the length of \(\theta\). Chapter 5 already said this. Weight decay is one way the procedure refuses functions.</p>
+
+      <h2 id="sec-augment"><span class="sec-num">7.4</span> Dataset augmentation</h2>
+      <p>Augmentation invents training pairs by transforming inputs in ways that should not change the label. A translated, slightly rotated, or mildly rescaled digit is still that digit. A sentence with a synonym swapped is often still the same class. Each invented pair is a demand that the function be constant along that transformation. The demand is enforced by the loss, on extra samples, rather than by a penalty on \(\theta\).</p>
+      <p>The transformations have to be label-preserving. Vertical flips help photographs of animals and destroy photographs of digits. Noise drawn from a distribution that the test data will never see teaches the network to ignore a nuisance that is not the real nuisance. Augmentation is regularisation because it enlarges the training set in directions the designer believes are irrelevant, which shrinks the set of functions consistent with the data.</p>
+
+      <h2 id="sec-noise"><span class="sec-num">7.5</span> Noise robustness</h2>
+      <p>Noise injected into the input, the hidden units, or the weights changes the expected cost. Input noise of small variance, for squared error, is approximately the original cost plus a penalty on the squared norm of the input Jacobian. The network is asked not only to hit the labels but to have a flat prediction in a neighbourhood of each training point. That is the same geometric wish as tangent propagation, later in this chapter, bought with samples instead of an explicit derivative.</p>
+      <p>Noise on the weights is approximately a penalty that depends on the curvature of the loss: directions in which a small weight change swings the prediction are expensive. Noise on hidden units is the family that dropout belongs to, with a particular distribution — a unit is kept or zeroed — rather than a Gaussian jitter.</p>
+
+      <h2 id="sec-semi"><span class="sec-num">7.6</span> Semi-supervised learning</h2>
+      <p>A semi-supervised training set has a few labelled pairs and a large collection of inputs alone. The unlabelled inputs cannot tell the network the class. They can tell it where the data concentrate. If the label is believed to be constant on the region where the inputs actually live, then a function that changes only across the gaps between those regions is preferred to a function that wiggles inside a cluster. That belief is a regulariser. It is false when the classes interleave in the same region of input space, and no amount of unlabelled data repairs a false belief about where the label is constant.</p>
+      <p>The usual implementations attach an extra term: a reconstruction of \(x\), a prediction that two augmentations of the same \(x\) match, or a generative model of \(x\) whose features are shared with the classifier. The supervised loss remains the one in Chapter 6. The extra term is there to shape the representation when labels are scarce.</p>
+
+      <h2 id="sec-multitask"><span class="sec-num">7.7</span> Multitask learning</h2>
+      <p>Several tasks that share an input, and share some hidden layers, regularise each other when the shared layers are forced to be useful for every task at once. A feature that helps one task and hurts another is a bad compromise under the sum of losses. A feature that helps all of them is cheap, because it is paid for once. The penalty is not a formula added to \(J\). It is the architecture: parameters that would have been free to specialise are tied by being the same variable in several losses.</p>
+      <p>The gain disappears when the tasks want different features. Sharing then acts as a constraint that keeps each task away from its own minimum. A validation comparison against separate networks is the test, not a prior conviction that related-sounding tasks share a representation.</p>
+
+      <h2 id="sec-early"><span class="sec-num">7.8</span> Early stopping</h2>
+      <p>Training error tends to fall for as long as one is willing to optimise. Validation error typically falls and then rises. Early stopping returns the parameters from the iteration with the best validation error, and it stops the run when validation error has failed to improve for a fixed patience. The validation set is doing two jobs: choosing the iteration, and estimating how good that iteration is. Using it for both makes the reported validation number slightly optimistic. A final test set, touched once, is still required.</p>
+      <details class="proof" id="proof-early-stopping-l2">
+        <summary>
+          <span class="box-label">Proof 7.2</span>
+          <span class="proof-name">Early stopping on a quadratic matches a particular \(L^2\) penalty</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">See</span>
+            <a rel="see" href="#proof-l2-map">\(L^2\) as a Gaussian prior</a>
+          </p>
+        </div>
+        <p>Suppose \(J(w) = \tfrac12 (w - w^\star)^\top H (w - w^\star)\) with \(H\) symmetric positive definite, and gradient descent starts at the origin with step size \(\eta\) small enough that \(\eta \lambda_{\max}(H) &lt; 1\).</p>
+        <ol class="steps">
+          <li>In an eigenbasis of \(H\) the coordinates separate. Coordinate \(i\), with eigenvalue \(\lambda_i\) and optimum \(w^\star_i\), updates as \(w_i^{(t)} = w^\star_i \big(1 - (1 - \eta \lambda_i)^t\big)\).</li>
+          <li>After \(t\) steps the coordinate has been shrunk from \(w^\star_i\) by the factor \(1 - (1 - \eta \lambda_i)^t\). A large \(\lambda_i\) reaches the optimum in a few steps. A tiny \(\lambda_i\) is still near the origin.</li>
+          <li>The \(L^2\) path of section 7.1 shrinks coordinate \(i\) by \(\lambda_i / (\lambda_i + \alpha)\). Setting \(\alpha\) so that these factors agree on the eigenvalues one cares about makes the early-stopped weights and the weight-decay weights the same point. The correspondence is for this quadratic, started at zero. It says early stopping is weight decay whose strength falls as training continues, not a different kind of preference.</li>
+        </ol>
+        </div>
+      </details>
+      <p>The practical advantage of early stopping is that the “\(\alpha\)” is chosen automatically, by watching validation error, and that it costs one training run rather than a grid of penalties. The practical advantage of an explicit penalty is that training can then use every labelled example, with no examples held out to decide when to stop. A common compromise is to stop early, remember the number of iterations, and retrain on the full labelled set for that many iterations.</p>
+
+      <h2 id="sec-tying"><span class="sec-num">7.9</span> Parameter tying and parameter sharing</h2>
+      <p>Parameter tying sets two parameters equal. Parameter sharing uses one parameter in many places. A convolutional kernel is the second kind: the same weights are applied at every spatial position. The unconstrained model could have learned that equality from data, given enough data. Sharing imposes it, and the number of free parameters drops from one kernel per position to one kernel. Chapter 9 is that idea as an architecture. Here it is the regularisation view: sharing is a constraint that the validation set can reject by preferring an untied model.</p>
+      <p>Tying also appears as a soft penalty, \(\lVert w^{(a)} - w^{(b)} \rVert^2\), when two models should be similar but need not be identical. Domain adaptation and the early layers of a network copied from another task are in this family. The copied weights are a start, and a penalty keeps them from forgetting the source task entirely while they fit the target.</p>
+
+      <h2 id="sec-sparse"><span class="sec-num">7.10</span> Sparse representations</h2>
+      <p>An \(L^1\) penalty on the weights makes parameters sparse. A penalty on the hidden activations makes the representation sparse: many units are near zero on a given input, and which units those are depends on the input. The second kind is a statement about \(h(x)\), not about \(W\). It is useful when the hidden vector is itself the object one will inspect or feed to a linear model, and it is the penalty behind sparse coding in Chapter 13.</p>
+      <p>Sparsity of activations is not sparsity of the function in the input. A network can use a different small subset of units in every region and still implement a complicated function. The saving is interpretability and, sometimes, a cheaper downstream linear classifier. It is not an automatic reduction in generalisation error.</p>
+
+      <h2 id="sec-bagging"><span class="sec-num">7.11</span> Bagging and other ensemble methods</h2>
+      <p>An ensemble averages several predictors. Bagging builds them by training the same algorithm on bootstrap resamples of the training set. If the errors of the members are not perfectly correlated, the average has a lower variance than a typical member. The bias of the average is about the bias of the members. Bagging helps when the algorithm is unstable — neural nets with different initialisations, trees — and does little when every resample produces the same function.</p>
+      <details class="proof" id="proof-bagging-variance">
+        <summary>
+          <span class="box-label">Proof 7.3</span>
+          <span class="proof-name">Averaging \(k\) identical, uncorrelated errors cuts variance by \(k\)</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="ch03.html#proof-variance">variance identity</a>
+          </p>
+          <p><span class="link-label">See</span>
+            <a rel="see" href="#proof-dropout-scale">dropout’s weight scaling</a>
+          </p>
+        </div>
+        <p>Let \(\varepsilon_1, \ldots, \varepsilon_k\) be errors with \(\mathbb{E}[\varepsilon_i] = b\), \(\operatorname{Var}(\varepsilon_i) = v\), and \(\operatorname{Cov}(\varepsilon_i, \varepsilon_j) = 0\) for \(i \neq j\). Let \(\bar\varepsilon = k^{-1}\sum_i \varepsilon_i\).</p>
+        <ol class="steps">
+          <li>Linearity gives \(\mathbb{E}[\bar\varepsilon] = b\). Averaging does not remove bias.</li>
+          <li>By the <a href="ch03.html#proof-variance">variance identity</a> and independence of the cross terms, \(\operatorname{Var}(\bar\varepsilon) = k^{-2} \sum_i v = v/k\).</li>
+          <li>If instead \(\operatorname{Cov}(\varepsilon_i, \varepsilon_j) = \rho v\) for \(i \neq j\), the variance is \(v/k + \rho v (1 - 1/k)\). Correlation puts a floor under the gain. An ensemble of identical copies has \(\rho = 1\) and the same variance as one member.</li>
+        </ol>
+        </div>
+      </details>
+      <p>Training \(k\) deep networks is expensive. The cheap approximations are: several random initialisations of one architecture, a committee of checkpoints along one training run, and dropout, which shares one set of parameters across a combinatorial family of sub-networks and averages them at test time by a scaling rule.</p>
+
+      <h2 id="sec-dropout"><span class="sec-num">7.12</span> Dropout</h2>
+      <p>Dropout, on each training step, multiplies each hidden unit by an independent Bernoulli random variable. A unit is kept with probability \(p\) and zeroed otherwise. The network that receives the gradient is a thinned network. The next step thins it differently. One set of weights is therefore trained to be useful inside many different sub-networks, which is a parameter-sharing version of the ensemble above.</p>
+      <details class="proof" id="proof-dropout-scale">
+        <summary>
+          <span class="box-label">Proof 7.4</span>
+          <span class="proof-name">Scaling by the keep-probability matches the ensemble mean for a linear unit</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">See</span>
+            <a rel="see" href="#proof-bagging-variance">variance of an average</a>
+          </p>
+        </div>
+        <p>Let a layer compute \(a = w^\top (m \odot h)\), where \(m_i\) is 1 with probability \(p\) and 0 otherwise, independently, and \(h\) is treated as constant given the input.</p>
+        <ol class="steps">
+          <li>\(\mathbb{E}[a \mid h] = w^\top (p h) = p\, w^\top h\), because \(\mathbb{E}[m_i] = p\).</li>
+          <li>At test time one wants a single deterministic forward pass whose output equals that conditional expectation, not one random thinning. Multiplying the weights by \(p\), or multiplying the incoming activations by \(p\), produces \(p\, w^\top h\) and matches the mean.</li>
+          <li>The match is exact for a layer that is linear in \(h\). A rectifier after the sum does not commute with the expectation, so the scaled forward pass approximates the average of the thinned networks rather than equalling it. Inverted dropout, which divides the kept units by \(p\) during training, moves the same factor to training time and leaves the test-time weights untouched. The algebra is the same identity rearranged.</li>
+        </ol>
+        </div>
+      </details>
+      <p>Dropout is strongest in layers that would otherwise co-adapt: a unit can rely on a partner being present, and the partner is randomly absent. It is weak, and often omitted, in narrow convolutional layers where the spatial sharing already constrains the features, and in very large batches of modern architectures that use other regularisers. The validation set remains the reason to keep a rate or drop it.</p>
+
+      <h2 id="sec-adversarial"><span class="sec-num">7.13</span> Adversarial training</h2>
+      <p>A network can assign a confident class to an input and a different confident class to a visually indistinguishable neighbour. The neighbour is built by stepping the input, not the weights, in the direction that increases the training loss, and stopping after a small step. The resulting point is an adversarial example. It is evidence that the function has a large input-gradient somewhere near the data, even when the training loss is small.</p>
+      <p>Adversarial training adds those points to the training set with the original label, or penalises the loss at the perturbed input. The network is asked to be constant in the directions an attacker would choose. That is a stronger demand than isotropic input noise, because the direction is the worst local direction rather than a random one. It is also not a proof of robustness against an attacker who knows the defence. It is regularisation aimed at a real failure mode of the functions gradient descent tends to find.</p>
+
+      <h2 id="sec-tangent"><span class="sec-num">7.14</span> Tangent distance, tangent prop, and the manifold tangent classifier</h2>
+      <p>Many label-preserving transformations are smooth in a parameter. Rotating a digit by an angle \(\alpha\) traces a curve in pixel space. At \(\alpha = 0\) that curve has a tangent vector \(\tau(x)\). Tangent distance measures how far two images are after each is allowed to move a short distance along its own tangent. Tangent propagation penalises the derivative of the network’s output along \(\tau(x)\), so the prediction is flat in the direction of the transformation one already believes is irrelevant.</p>
+      <p>The manifold tangent classifier estimates \(\tau(x)\) from the data rather than from a known generator of rotations and shifts. It looks for directions, near \(x\), in which the input density changes slowly, and it penalises the network’s derivative in those directions. The assumption is the manifold hypothesis from <a href="ch05.html#sec-challenges">Chapter 5</a>: the label should vary across the manifold’s normal directions, where the data stop, and should be stable along the manifold. A penalty cannot fix the assumption when it is wrong. It can spend the network’s capacity on the directions that the assumption calls irrelevant.</p>
+
+      <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 7, <a href="https://www.deeplearningbook.org/contents/regularization.html">deeplearningbook.org/contents/regularization.html</a>.</p>
+      <nav class="pager" aria-label="Chapter">
+        <a href="ch06.html">← Chapter 6</a>
+        <a href="ch08.html">Chapter 8 →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>
