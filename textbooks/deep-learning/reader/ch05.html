@@ -52,6 +52,17 @@
         <li><a href="#sec-sgd">Stochastic gradients</a></li>
         <li><a href="#sec-recipe">A recipe</a></li>
         <li><a href="#sec-challenges">Why depth</a></li>
+        <li class="toc-group">Proofs
+          <ol>
+            <li><a href="#proof-bias-variance">5.1 Bias–variance</a></li>
+            <li><a href="#proof-gaussian-mle">5.2 Gaussian MLE</a></li>
+            <li><a href="#proof-linear-regression-mle">5.3 Linear regression</a></li>
+            <li><a href="#proof-mle-kl">5.4 Likelihood and KL</a></li>
+            <li><a href="#proof-softmax">5.5 Softmax</a></li>
+            <li><a href="#proof-logistic">5.6 Logistic loss</a></li>
+            <li><a href="#proof-sgd-unbiased">5.7 Mini-batch gradient</a></li>
+          </ol>
+        </li>
       </ol>
     </nav>
     <main id="content">
@@ -157,15 +168,14 @@
           \hat\sigma^2 = \frac{1}{m}\sum_{i=1}^m \bigl(x^{(i)} - \hat\mu\bigr)^2.
         \]
         <ol class="steps">
-          <li>The log-likelihood, up to an additive constant in the data, is</li>
-        </ol>
-        \[
-          \ell(\mu, \sigma^2)
-          = -\frac{m}{2}\log(2\pi)
-          - \frac{m}{2}\log \sigma^2
-          - \frac{1}{2\sigma^2}\sum_{i=1}^m (x^{(i)} - \mu)^2.
-        \]
-        <ol class="steps" start="2">
+          <li>The log-likelihood, up to an additive constant in the data, is
+            \[
+              \ell(\mu, \sigma^2)
+              = -\frac{m}{2}\log(2\pi)
+              - \frac{m}{2}\log \sigma^2
+              - \frac{1}{2\sigma^2}\sum_{i=1}^m (x^{(i)} - \mu)^2.
+            \]
+          </li>
           <li>Differentiate in \(\mu\): \(\partial \ell / \partial \mu = \sigma^{-2} \sum_i (x^{(i)} - \mu)\). <a href="ch04.html#proof-descent-direction">Proof 4.3</a> says an interior maximum has derivative zero, so \(\sum_i (x^{(i)} - \mu) = 0\), hence \(\hat\mu\) is the sample mean. The second derivative \(-m/\sigma^2\) is negative, so this critical point is a maximum in \(\mu\) for any fixed \(\sigma^2\).</li>
           <li>Substitute \(\hat\mu\) and differentiate in \(v = \sigma^2\). Set \(\partial \ell / \partial v = -m/(2v) + (1/(2v^2))\sum_i (x^{(i)}-\hat\mu)^2\) to zero. Solve to obtain \(\hat\sigma^2\). The second-derivative test, or the observation that \(\ell \to -\infty\) as \(v \to 0^+\) and as \(v \to \infty\), confirms a maximum.</li>
           <li>Dividing by \(m\) rather than by \(m-1\) is forced by the likelihood. The estimator is biased: \(\mathbb{E}[\hat\sigma^2] = ((m-1)/m)\sigma^2\). It is consistent. Unbiasedness was never the criterion.</li>
@@ -186,12 +196,11 @@
         </div>
         <p>Suppose \(y^{(i)} = w^\top x^{(i)} + \varepsilon^{(i)}\) with i.i.d. \(\varepsilon^{(i)} \sim \mathcal{N}(0, \sigma^2)\) and \(\sigma\) known. The conditional maximum likelihood estimate of \(w\) is the least-squares solution \(w^\star = X^+ y\).</p>
         <ol class="steps">
-          <li>The conditional density of \(y^{(i)}\) is Gaussian with mean \(w^\top x^{(i)}\) and variance \(\sigma^2\). The log-likelihood is the Gaussian log-likelihood from <a href="#proof-gaussian-mle">Proof 5.2</a>, with \(\mu\) replaced by a mean that depends on \(i\):</li>
-        </ol>
-        \[
-          \ell(w) = -\frac{m}{2}\log(2\pi\sigma^2) - \frac{1}{2\sigma^2}\sum_{i=1}^m \bigl(y^{(i)} - w^\top x^{(i)}\bigr)^2.
-        \]
-        <ol class="steps" start="2">
+          <li>The conditional density of \(y^{(i)}\) is Gaussian with mean \(w^\top x^{(i)}\) and variance \(\sigma^2\). The log-likelihood is the Gaussian log-likelihood from <a href="#proof-gaussian-mle">Proof 5.2</a>, with \(\mu\) replaced by a mean that depends on \(i\):
+            \[
+              \ell(w) = -\frac{m}{2}\log(2\pi\sigma^2) - \frac{1}{2\sigma^2}\sum_{i=1}^m \bigl(y^{(i)} - w^\top x^{(i)}\bigr)^2.
+            \]
+          </li>
           <li>The first term does not depend on \(w\). Maximising \(\ell(w)\) is therefore minimising \(\lVert Xw - y \rVert_2^2\).</li>
           <li>That minimiser is \(w^\star\) from the <a href="ch04.html#proof-normal-equations">normal equations</a>, with the pseudoinverse form when a unique coefficient vector is not guaranteed. One Newton step on this quadratic reaches the same point, which is why the two proofs are linked as siblings.</li>
         </ol>

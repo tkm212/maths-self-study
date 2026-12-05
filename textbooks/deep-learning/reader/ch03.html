@@ -55,6 +55,19 @@
         <li><a href="#sec-continuous">Continuous variables</a></li>
         <li><a href="#sec-information">Information</a></li>
         <li><a href="#sec-graphs">Structured models</a></li>
+        <li class="toc-group">Proofs
+          <ol>
+            <li><a href="#proof-chain-rule">3.1 Chain rule</a></li>
+            <li><a href="#proof-linearity">3.2 Linearity</a></li>
+            <li><a href="#proof-variance">3.3 Variance</a></li>
+            <li><a href="#proof-covariance-bound">3.4 Covariance</a></li>
+            <li><a href="#proof-gaussian-norm">3.5 Gaussian integral</a></li>
+            <li><a href="#proof-bayes">3.6 Bayes</a></li>
+            <li><a href="#proof-posterior">3.7 Posterior</a></li>
+            <li><a href="#proof-log-inequality">3.8 Log tangent</a></li>
+            <li><a href="#proof-gibbs">3.9 Gibbs</a></li>
+          </ol>
+        </li>
       </ol>
     </nav>
     <main id="content">
@@ -242,15 +255,14 @@
         <ol class="steps">
           <li>Translate \(x\) by \(\mu\). The integral is unchanged, so take \(\mu = 0\). The covariance \(\Sigma\) is symmetric positive definite.</li>
           <li>By the spectral theorem, as packaged in <a href="ch02.html#proof-det-eigenvalues">Proof 2.8</a>, \(\Sigma = Q \Lambda Q^\top\) with \(\lambda_i &gt; 0\) and \(\det \Sigma = \prod_i \lambda_i\). Then \(\Sigma^{-1} = Q \Lambda^{-1} Q^\top\) and \(x^\top \Sigma^{-1} x = z^\top \Lambda^{-1} z\) for \(z = Q^\top x\).</li>
-          <li>The change of variables \(z = Q^\top x\) has Jacobian determinant \(\pm 1\), because \(Q\) is orthogonal. The quadratic form separates across coordinates:</li>
-        </ol>
-        \[
-          \int \exp\bigl(-\tfrac12 x^\top \Sigma^{-1} x\bigr)\, dx
-          = \prod_{i=1}^n \int_{-\infty}^{\infty} \exp\bigl(-z_i^2 / (2\lambda_i)\bigr)\, dz_i
-          = \prod_{i=1}^n \sqrt{2\pi \lambda_i}
-          = (2\pi)^{n/2} (\det \Sigma)^{1/2}.
-        \]
-        <ol class="steps" start="4">
+          <li>The change of variables \(z = Q^\top x\) has Jacobian determinant \(\pm 1\), because \(Q\) is orthogonal. The quadratic form separates across coordinates:
+            \[
+              \int \exp\bigl(-\tfrac12 x^\top \Sigma^{-1} x\bigr)\, dx
+              = \prod_{i=1}^n \int_{-\infty}^{\infty} \exp\bigl(-z_i^2 / (2\lambda_i)\bigr)\, dz_i
+              = \prod_{i=1}^n \sqrt{2\pi \lambda_i}
+              = (2\pi)^{n/2} (\det \Sigma)^{1/2}.
+            \]
+          </li>
           <li>Dividing by that constant produces a density. The one-dimensional integral \(\int e^{-z^2/(2\lambda)}\,dz = \sqrt{2\pi \lambda}\) is the standard Gaussian integral after the substitution \(z = \sqrt{\lambda}\,u\).</li>
         </ol>
       </article>
@@ -368,14 +380,13 @@
         <ol class="steps">
           <li>On the support of \(P\), set \(t(x) = Q(x) / P(x)\). <a href="#proof-log-inequality">Proof 3.8</a> gives \(\log t(x) \le t(x) - 1\).</li>
           <li>Multiply by \(-P(x)\), which reverses the inequality: \(-P(x) \log \bigl(Q(x)/P(x)\bigr) \ge -Q(x) + P(x)\).</li>
-          <li>The left side is \(P(x) \log \bigl(P(x)/Q(x)\bigr)\). Sum over \(x\):</li>
-        </ol>
-        \[
-          D_{\mathrm{KL}}(P \,\Vert\, Q)
-          \ge \sum_x P(x) - \sum_x Q(x)
-          = 1 - 1 = 0.
-        \]
-        <ol class="steps" start="4">
+          <li>The left side is \(P(x) \log \bigl(P(x)/Q(x)\bigr)\). Sum over \(x\):
+            \[
+              D_{\mathrm{KL}}(P \,\Vert\, Q)
+              \ge \sum_x P(x) - \sum_x Q(x)
+              = 1 - 1 = 0.
+            \]
+          </li>
           <li>Equality in the tangent bound holds at every \(x\) in the support only when \(Q(x) = P(x)\). So the divergence vanishes only when the distributions agree.</li>
           <li>Cross-entropy therefore satisfies \(H(P, Q) \ge H(P)\). Minimising cross-entropy in \(Q\), for fixed \(P\), is the same as minimising the divergence, because \(H(P)\) does not depend on \(Q\).</li>
         </ol>

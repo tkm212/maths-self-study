@@ -110,10 +110,8 @@ def _target(page: str, href: str) -> tuple[str, str | None] | None:
     return path, fragment or None
 
 
-def test_reader_pages_share_a_theme_and_resolve_proof_links() -> None:
-    parsed = {name: _parse(name) for name in PAGES}
-    proof_home: dict[str, str] = {}
-
+def _proof_home(parsed: dict[str, _PageParser]) -> dict[str, str]:
+    home: dict[str, str] = {}
     for name, page in parsed.items():
         assert page.has_theme, name
         assert page.has_css, name
@@ -121,13 +119,11 @@ def test_reader_pages_share_a_theme_and_resolve_proof_links() -> None:
         assert page.duplicate_ids == [], (name, page.duplicate_ids)
         for proof_id, _rel, _href in page.edges:
             assert proof_id.startswith("proof-")
-            proof_home[proof_id] = name
+            home[proof_id] = name
+    return home
 
-    assert tuple(sorted(proof_home)) == tuple(sorted(PROOFS))
 
-    uses: set[tuple[str, str]] = set()
-    used_by: set[tuple[str, str]] = set()
-    see: set[tuple[str, str]] = set()
+def _check_hrefs(parsed: dict[str, _PageParser]) -> None:
     for name, page in parsed.items():
         for href in page.hrefs:
             target = _target(name, href)
@@ -137,19 +133,27 @@ def test_reader_pages_share_a_theme_and_resolve_proof_links() -> None:
             assert (READER / target_page).is_file(), href
             if fragment is not None:
                 assert fragment in parsed[target_page].ids, href
+
+
+def _proof_edges(
+    parsed: dict[str, _PageParser],
+) -> tuple[set[tuple[str, str]], set[tuple[str, str]], set[tuple[str, str]]]:
+    uses: set[tuple[str, str]] = set()
+    used_by: set[tuple[str, str]] = set()
+    see: set[tuple[str, str]] = set()
+    buckets = {"uses": uses, "used-by": used_by, "see": see}
+    for name, page in parsed.items():
         for proof_id, rel, href in page.edges:
             target = _target(name, href)
             assert target is not None, href
             _target_page, fragment = target
             assert fragment, href
-            assert rel in {"uses", "used-by", "see"}, (proof_id, rel)
-            if rel == "uses":
-                uses.add((proof_id, fragment))
-            elif rel == "used-by":
-                used_by.add((proof_id, fragment))
-            else:
-                see.add((proof_id, fragment))
+            assert rel in buckets, (proof_id, rel)
+            buckets[rel].add((proof_id, fragment))
+    return uses, used_by, see
 
+
+def _check_edge_symmetry(uses: set[tuple[str, str]], used_by: set[tuple[str, str]], see: set[tuple[str, str]]) -> None:
     for source, dest in uses:
         assert (dest, source) in used_by, (source, dest)
     for source, dest in used_by:
@@ -158,9 +162,18 @@ def test_reader_pages_share_a_theme_and_resolve_proof_links() -> None:
         assert source != dest
         assert (dest, source) in see, (source, dest)
 
+
+def test_reader_pages_share_a_theme_and_resolve_proof_links() -> None:
+    parsed = {name: _parse(name) for name in PAGES}
+    proof_home = _proof_home(parsed)
+    assert tuple(sorted(proof_home)) == tuple(sorted(PROOFS))
+
+    _check_hrefs(parsed)
+    uses, used_by, see = _proof_edges(parsed)
+    _check_edge_symmetry(uses, used_by, see)
+
     linked = {proof_id for proof_id, _dest in uses | used_by | see}
     assert linked == set(PROOFS)
-
     atlas_hrefs = set(parsed["proofs.html"].hrefs)
     for proof_id, home in proof_home.items():
         assert f"{home}#{proof_id}" in atlas_hrefs

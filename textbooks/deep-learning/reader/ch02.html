@@ -53,6 +53,19 @@
         <li><a href="#sec-trace">Trace</a></li>
         <li><a href="#sec-det">Determinant</a></li>
         <li><a href="#sec-pca">PCA</a></li>
+        <li class="toc-group">Proofs
+          <ol>
+            <li><a href="#proof-cauchy-schwarz">2.1 Cauchy–Schwarz</a></li>
+            <li><a href="#proof-sphere-stationarity">2.2 Sphere</a></li>
+            <li><a href="#proof-distinct-eigenvectors">2.3 Distinct eigenvalues</a></li>
+            <li><a href="#proof-spectral">2.4 Spectral theorem</a></li>
+            <li><a href="#proof-svd">2.5 SVD</a></li>
+            <li><a href="#proof-pseudoinverse">2.6 Pseudoinverse</a></li>
+            <li><a href="#proof-trace-cycle">2.7 Trace</a></li>
+            <li><a href="#proof-det-eigenvalues">2.8 Determinant</a></li>
+            <li><a href="#proof-pca">2.9 PCA</a></li>
+          </ol>
+        </li>
       </ol>
     </nav>
     <main id="content">
@@ -157,12 +170,11 @@
         <ol class="steps">
           <li>If \(y = 0\) both sides are zero. Assume \(y \neq 0\).</li>
           <li>For every scalar \(t\), \(0 \le \langle x - ty,\, x - ty \rangle = \lVert x \rVert^2 - 2t \langle x, y \rangle + t^2 \lVert y \rVert^2\).</li>
-          <li>Choose the \(t\) that completes the square, \(t = \langle x, y \rangle / \lVert y \rVert^2\). Substitute:</li>
-        </ol>
-        \[
-          0 \le \lVert x \rVert^2 - \frac{\langle x, y \rangle^2}{\lVert y \rVert^2}.
-        \]
-        <ol class="steps" start="4">
+          <li>Choose the \(t\) that completes the square, \(t = \langle x, y \rangle / \lVert y \rVert^2\). Substitute:
+            \[
+              0 \le \lVert x \rVert^2 - \frac{\langle x, y \rangle^2}{\lVert y \rVert^2}.
+            \]
+          </li>
           <li>Rearrange to \(\langle x, y \rangle^2 \le \lVert x \rVert^2 \lVert y \rVert^2\). Equality holds when \(x - ty = 0\), that is when \(x\) is a multiple of \(y\).</li>
           <li>The Euclidean case is the standard dot product. The same four lines, with \(\langle U, V \rangle = \mathbb{E}[UV]\), are the covariance bound in Chapter 3. The case of flattened matrices is \(|\operatorname{tr}(A^\top B)| \le \lVert A \rVert_F \lVert B \rVert_F\).</li>
         </ol>
@@ -294,15 +306,14 @@
           <li>\(A^\top A\) is symmetric and positive semi-definite. By the <a href="#proof-spectral">spectral theorem</a>, \(A^\top A = V \Lambda V^\top\) with \(\lambda_i \ge 0\). Set \(\sigma_i = \sqrt{\lambda_i}\), sorted decreasingly, and let \(r\) be the number of strictly positive \(\sigma_i\).</li>
           <li>For each \(i \le r\) define \(u_i = A v_i / \sigma_i\), where \(v_i\) is column \(i\) of \(V\). Then \(u_i^\top u_j = v_i^\top A^\top A v_j / (\sigma_i \sigma_j) = \delta_{ij}\). Extend \(\{u_1, \ldots, u_r\}\) to an orthonormal basis of \(\mathbb{R}^m\) and call the matrix of that basis \(U\).</li>
           <li>On the first \(r\) right singular vectors, \(A v_i = \sigma_i u_i\). On the remaining ones \(A^\top A v_i = 0\), so \(\lVert A v_i \rVert_2 = 0\). Therefore \(AV = U \Sigma\), which is \(A = U \Sigma V^\top\).</li>
-          <li>For the operator norm, take unit vectors \(u, v\) and set \(x = U^\top u\), \(y = V^\top v\), which are also unit vectors. Then \(u^\top A v = x^\top \Sigma y = \sum_i \sigma_i x_i y_i\). By <a href="#proof-cauchy-schwarz">Cauchy–Schwarz</a>,</li>
-        </ol>
-        \[
-          \Bigl|\sum_i \sigma_i x_i y_i\Bigr|
-          \le \sigma_1 \sum_i |x_i| \, |y_i|
-          \le \sigma_1 \lVert x \rVert_2 \lVert y \rVert_2
-          = \sigma_1.
-        \]
-        <ol class="steps" start="5">
+          <li>For the operator norm, take unit vectors \(u, v\) and set \(x = U^\top u\), \(y = V^\top v\), which are also unit vectors. Then \(u^\top A v = x^\top \Sigma y = \sum_i \sigma_i x_i y_i\). By <a href="#proof-cauchy-schwarz">Cauchy–Schwarz</a>,
+            \[
+              \Bigl|\sum_i \sigma_i x_i y_i\Bigr|
+              \le \sigma_1 \sum_i |x_i| \, |y_i|
+              \le \sigma_1 \lVert x \rVert_2 \lVert y \rVert_2
+              = \sigma_1.
+            \]
+          </li>
           <li>The bound is achieved at the first singular vectors, so \(\sup_{\lVert u \rVert=\lVert v \rVert=1} u^\top A v = \sigma_1\). The operator norm equals the same number, because \(\lVert Ax \rVert_2 = \sup_{\lVert u \rVert=1} u^\top A x\). If \(A\) is invertible, the singular values of \(A^{-1}\) are \(1/\sigma_i\), so \(\lVert A^{-1} \rVert_2 = 1/\sigma_n\).</li>
         </ol>
       </article>
@@ -423,13 +434,11 @@
           </p>
         </div>
         <ol class="steps">
-          <li>By the <a href="#proof-spectral">spectral theorem</a>, \(\Sigma = Q \Lambda Q^\top\) with \(\lambda_1 \ge \cdots \ge \lambda_n \ge 0\) and \(Q\) orthogonal. For a unit vector \(w = Q c\), one has \(\lVert c \rVert_2 = 1\) and</li>
-        </ol>
-        \[
-          w^\top \Sigma w = c^\top \Lambda c = \sum_i \lambda_i c_i^2 \le \lambda_1,
-        \]
-        <p>with equality at \(c = e_1\), that is at the first column of \(Q\). That column is the first principal component.</p>
-        <ol class="steps" start="2">
+          <li>By the <a href="#proof-spectral">spectral theorem</a>, \(\Sigma = Q \Lambda Q^\top\) with \(\lambda_1 \ge \cdots \ge \lambda_n \ge 0\) and \(Q\) orthogonal. For a unit vector \(w = Q c\), one has \(\lVert c \rVert_2 = 1\) and
+            \[
+              w^\top \Sigma w = c^\top \Lambda c = \sum_i \lambda_i c_i^2 \le \lambda_1,
+            \]
+            with equality at \(c = e_1\), that is at the first column of \(Q\). That column is the first principal component.</li>
           <li>Restrict to vectors orthogonal to the first \(k\) columns. The same argument in the invariant complement says the maximiser is column \(k+1\).</li>
           <li>Scores on two components, \(z_i = x^\top q_i\) and \(z_j = x^\top q_j\), have sample covariance \(q_i^\top \Sigma q_j = \lambda_j q_i^\top q_j\). The columns of \(Q\) are orthonormal, so the covariance is zero. When \(\lambda_i \neq \lambda_j\), <a href="#proof-distinct-eigenvectors">Proof 2.3</a> says this orthogonality was forced: those axes were never free to be chosen at an angle.</li>
           <li>Total variance is the trace. By <a href="#proof-trace-cycle">Proof 2.7</a>, \(\operatorname{tr}(\Sigma) = \operatorname{tr}(\Lambda) = \sum_i \lambda_i\). The first \(k\) components therefore keep the fraction \((\lambda_1 + \cdots + \lambda_k) / \sum_i \lambda_i\) of the total variance.</li>

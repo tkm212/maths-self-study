@@ -188,6 +188,19 @@ a:hover { text-decoration-thickness: 2px; }
   border-left-color: var(--accent);
 }
 
+.toc .toc-group {
+  margin-top: 0.85rem;
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.toc .toc-group ol {
+  margin-top: 0.3rem;
+}
+
 main { min-width: 0; max-width: 100%; }
 
 .kicker {
@@ -253,6 +266,20 @@ p { margin: 0.75rem 0; text-wrap: pretty; }
 .proof h3, .definition h3, .theorem h3, .lemma h3 {
   margin: 0.15rem 0 0.45rem;
   font-size: 1.2rem;
+}
+
+.proof > p {
+  color: var(--ink);
+}
+
+.proof ol.steps {
+  margin: 0.85rem 0 0.15rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.proof .katex-display {
+  margin: 0.55rem 0 0.15rem;
 }
 
 .proof-links {

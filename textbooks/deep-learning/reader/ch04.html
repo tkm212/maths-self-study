@@ -46,6 +46,16 @@
         <li><a href="#sec-gradients">Gradients</a></li>
         <li><a href="#sec-constraints">Constraints</a></li>
         <li><a href="#sec-least-squares">Least squares</a></li>
+        <li class="toc-group">Proofs
+          <ol>
+            <li><a href="#proof-log-sum-exp">4.1 Log-sum-exp</a></li>
+            <li><a href="#proof-condition">4.2 Conditioning</a></li>
+            <li><a href="#proof-descent-direction">4.3 Gradient test</a></li>
+            <li><a href="#proof-lagrange">4.4 Lagrange</a></li>
+            <li><a href="#proof-normal-equations">4.5 Normal equations</a></li>
+            <li><a href="#proof-newton">4.6 Newton</a></li>
+          </ol>
+        </li>
       </ol>
     </nav>
     <main id="content">
@@ -224,12 +234,11 @@
           <li>Expand \(L(w) = (Xw - y)^\top (Xw - y) = w^\top X^\top X w - 2 y^\top X w + y^\top y\).</li>
           <li>The gradient is \(\nabla L(w) = 2 X^\top X w - 2 X^\top y\). By <a href="#proof-descent-direction">Proof 4.3</a> every interior minimum has gradient zero, so any minimiser solves the normal equations \(X^\top X\, w = X^\top y\).</li>
           <li>The Hessian is \(2 X^\top X\). The Gram matrix \(X^\top X\) is symmetric positive semi-definite. By the <a href="ch02.html#proof-spectral">spectral theorem</a> its eigenvalues are real, and \(v^\top X^\top X v = \lVert Xv \rVert_2^2\) shows they are nonnegative. They are strictly positive if and only if \(Xv = 0\) implies \(v = 0\), that is, if and only if \(X\) has full column rank.</li>
-          <li>In that case the Hessian is positive definite, the critical point is unique, and it is the unique global minimum:</li>
-        </ol>
-        \[
-          w^\star = (X^\top X)^{-1} X^\top y.
-        \]
-        <ol class="steps" start="5">
+          <li>In that case the Hessian is positive definite, the critical point is unique, and it is the unique global minimum:
+            \[
+              w^\star = (X^\top X)^{-1} X^\top y.
+            \]
+          </li>
           <li>By the full-rank identity in the <a href="ch02.html#proof-pseudoinverse">pseudoinverse proof</a>, \((X^\top X)^{-1} X^\top = X^+\). So \(w^\star = X^+ y\), which is also the minimum-norm least-squares solution when the rank is deficient and the inverse is replaced by the pseudoinverse. Uniqueness of the vector \(w\) needs the full-rank step; uniqueness of the fitted values \(Xw\) does not.</li>
         </ol>
       </article>
