@@ -58,6 +58,7 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 3</p>
       <ol>
+        <li><a href="#def-notation">Notation</a></li>
         <li><a href="#sec-why">3.1 Why probability</a></li>
         <li><a href="#sec-rv">3.2 Random variables</a></li>
         <li><a href="#sec-distributions">3.3 Distributions</a></li>
@@ -79,11 +80,24 @@
       <h1>Probability and information theory</h1>
       <p class="lede">A trained network is a function. The reason for preferring one function over another is a statement about how probable the data are, or about how much uncertainty the prediction leaves. This chapter fixes those statements.</p>
 
+      <div class="definition" id="def-notation">
+        <p class="box-label">Notation</p>
+        <h3>Letters for this chapter</h3>
+        <ul class="clean">
+          <li>A capital \(X\) is a random variable. A lower-case \(x\) is a value it might take. The same convention applies to \(Y\) and \(y\).</li>
+          <li>\(P\) is a probability mass, or the probability of an event. \(p\) is a density. When the distinction does not matter, \(p\) also names the distribution.</li>
+          <li>\(p(x; \theta)\) is the model density at \(x\) when the parameter is \(\theta\). The semicolon means \(\theta\) is not being conditioned on as a random variable. A conditional uses a bar, \(p(y \mid x)\).</li>
+          <li>\(\sigma(t)\) is the logistic sigmoid. A variance is \(\sigma^2\). Neither is a singular value; those were \(\sigma_i\) in Chapter 2.</li>
+        </ul>
+      </div>
+
       <h2 id="sec-why"><span class="sec-num">3.1</span> Why probability</h2>
+      <p>Which of the three reasons for writing a number between 0 and 1 is the one a network training loop is usually in?</p>
       <p>Three different situations produce a number between 0 and 1, and the same algebra serves all three. The data really are random, as with a noisy measurement. The data are fixed but incomplete, so a probability encodes what the model has not pinned down. Or the model is a device that emits probabilities because the loss we intend to minimise — log-likelihood — is written in that language. Deep learning spends most of its time in the third situation. A softmax layer is not a claim that the world sampled a label from that vector. It is a convenient, differentiable family of distributions over a finite set.</p>
       <p>The rules below are the Kolmogorov rules for a discrete space, stated without the measure-theoretic packaging. The continuous case is the same arithmetic with densities, and the one place a Jacobian appears is the Gaussian integral in <a href="#proof-gaussian-norm">Proof 3.5</a>.</p>
 
       <h2 id="sec-rv"><span class="sec-num">3.2</span> Random variables</h2>
+      <p>What is the difference between the variable and one of its values?</p>
       <div class="definition" id="def-rv">
         <p class="box-label">Definition</p>
         <h3>Random variable</h3>
@@ -91,6 +105,7 @@
       </div>
 
       <h2 id="sec-distributions"><span class="sec-num">3.3</span> Probability distributions</h2>
+      <p>What has to sum or integrate to 1, and why may a density itself exceed 1?</p>
       <div class="definition" id="def-pmf">
         <p class="box-label">Definition</p>
         <h3>Mass and density</h3>
@@ -99,13 +114,24 @@
       <p>Notation in the rest of Part I follows the usual compromise. \(P\) is a mass function or a probability of an event. \(p\) is a density, or a distribution when the distinction does not matter. Parameters sit after a semicolon or under the distribution’s name: \(p(x; \theta)\) is the density of \(x\) when the parameter is \(\theta\), and it is not a conditional distribution over a random \(\theta\). Conditional distributions use a bar, as in the next sections. The distinction becomes the difference between maximum likelihood and a posterior in <a href="ch05.html#sec-bayesian">Chapter 5</a>.</p>
 
       <h2 id="sec-marginal"><span class="sec-num">3.4</span> Marginal probability</h2>
+      <p>How do you throw away a variable you wrote into the joint, and why is that sum often the expensive one?</p>
       <p>The distribution of one coordinate, ignoring the others, is the <strong>marginal</strong>. For discrete variables,</p>
       \[
         P(x) = \sum_y P(x, y).
       \]
-      <p>For densities the sum is an integral. Marginalising is how a joint model over pixels and a label yields a model over the label alone. It is also, often, the expensive step: the sum has as many terms as the variable you eliminated has values.</p>
+      <p>For densities the sum is an integral. Marginalising is how a joint model over pixels and a label yields a model over the label alone. It is also, often, the expensive step: the sum has as many terms as the variable you eliminated has values. If the eliminated variable has \(2^{n}\) configurations, the marginal is a sum of that length even when each term is cheap.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Four joint masses, one marginal</h3>
+        <p>Let \(P(X=1, Y=1) = \tfrac{1}{2}\), \(P(X=1, Y=0) = \tfrac{1}{4}\), \(P(X=0, Y=1) = \tfrac{1}{4}\), and \(P(X=0, Y=0) = 0\). These four numbers sum to 1. Summing out \(Y\),</p>
+        \[
+          P(X=1) = \tfrac{1}{2} + \tfrac{1}{4} = \tfrac{3}{4}, \qquad P(X=0) = \tfrac{1}{4}.
+        \]
+        <p>Summing out \(X\) gives \(P(Y=1) = \tfrac{3}{4}\) as well. The joint is not the product of these marginals: \(P(X=1)\,P(Y=1) = \tfrac{9}{16} \neq \tfrac{1}{2}\). The variables are dependent. The same table is the conditional calculation in the next section.</p>
+      </div>
 
       <h2 id="sec-conditional"><span class="sec-num">3.5</span> Conditional probability</h2>
+      <p>Once one variable is known, how is the joint renormalised into a distribution on what remains?</p>
       <div class="definition" id="def-conditional">
         <p class="box-label">Definition</p>
         <h3>Conditional probability</h3>
@@ -115,9 +141,19 @@
         \]
         <p>The same formula with densities defines \(p(x \mid y)\). Conditioning on \(y\) restricts attention to the slice of the joint where that value occurred, then renormalises.</p>
       </div>
-      <p>A supervised model is a conditional distribution \(p(y \mid x; \theta)\) of the label given the input. The input need not be random inside the loss. The conditional is still the right object, because the performance measure only scores \(y\) once \(x\) is known.</p>
+      <p>A supervised model is a conditional distribution \(p(y \mid x; \theta)\) of the label given the input. The input need not be random inside the loss. The conditional is still the right object, because the performance measure only scores \(y\) once \(x\) is known. The formula is undefined when the conditioning event has probability zero. That is the failure mode: you cannot renormalise a slice the joint never visits.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>The same four masses, conditioned</h3>
+        <p>From the joint in section 3.4, \(P(Y=1) = \tfrac{3}{4}\) and \(P(X=1, Y=1) = \tfrac{1}{2}\), so</p>
+        \[
+          P(X=1 \mid Y=1) = \frac{1/2}{3/4} = \frac{2}{3}.
+        \]
+        <p>The chain rule puts the joint back together: \(P(Y=1)\,P(X=1 \mid Y=1) = \tfrac{3}{4} \cdot \tfrac{2}{3} = \tfrac{1}{2}\). Conditioning on \(Y=0\) is legal, because \(P(Y=0) = \tfrac{1}{4} &gt; 0\), and it gives \(P(X=1 \mid Y=0) = 1\). There is no conditional on an event the table assigned mass 0.</p>
+      </div>
 
       <h2 id="sec-chain"><span class="sec-num">3.6</span> The chain rule</h2>
+      <p>How does a joint over many variables factor into one marginal and a sequence of conditionals?</p>
       <p>Rearranging the definition gives \(P(x, y) = P(x \mid y)\,P(y) = P(y \mid x)\,P(x)\). For more than two variables the same step iterates. The order of the variables is a choice; each order is a different factorisation of the same joint.</p>
 
       <details class="proof" id="proof-chain-rule">
@@ -146,6 +182,7 @@
       <p>A directed graphical model, later in this chapter, is a chain rule in which many of the conditionings are dropped because the missing variables were assumed irrelevant.</p>
 
       <h2 id="sec-independence"><span class="sec-num">3.7</span> Independence and conditional independence</h2>
+      <p>When does knowing one variable leave the distribution of another unchanged, and why is that different from the same statement given a third variable?</p>
       <div class="definition" id="def-independence">
         <p class="box-label">Definition</p>
         <h3>Independence</h3>
@@ -158,6 +195,7 @@
       </div>
 
       <h2 id="sec-expectation"><span class="sec-num">3.8</span> Expectation, variance, and covariance</h2>
+      <p>What average does a random variable have, and which identity computes its variance from two raw moments?</p>
       <div class="definition" id="def-expectation">
         <p class="box-label">Definition</p>
         <h3>Expectation</h3>
@@ -250,8 +288,14 @@
         </div>
       </details>
       <p>For a sum, linearity gives \(\operatorname{Var}(X + Y) = \operatorname{Var}(X) + \operatorname{Var}(Y) + 2\operatorname{Cov}(X, Y)\). Independence implies the covariance is zero, so variances add. The converse is false: zero covariance is a second-moment fact, not a factorisation of the joint.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>A fair bit</h3>
+        <p>Let \(X \in \{0, 1\}\) with \(P(X=1) = \phi\). Then \(X^2 = X\), so \(\mathbb{E}[X^2] = \mathbb{E}[X] = \phi\). Proof 3.3 gives \(\operatorname{Var}(X) = \phi - \phi^2 = \phi(1-\phi)\). At \(\phi = \tfrac{1}{2}\) the variance is \(\tfrac{1}{4}\). At \(\phi = 0\) or \(\phi = 1\) the variance is 0: the variable is a constant, and the second moment has nothing left to vary. The identity did not assume a second copy of \(X\). It only used linearity on \(X^2\), \(X\), and the constant \(\phi^2\).</p>
+      </div>
 
       <h2 id="sec-families"><span class="sec-num">3.9</span> Common distributions</h2>
+      <p>Which few families are enough for an output layer, and what does each one force the loss to be?</p>
       <p>A small catalogue covers most output layers and most noise models in Part I.</p>
       <ul class="clean">
         <li><strong>Bernoulli.</strong> A bit \(X \in \{0, 1\}\) with \(P(X = 1) = \phi\). Then \(\mathbb{E}[X] = \phi\) and \(\operatorname{Var}(X) = \phi(1-\phi)\). A sigmoid unit parameterises \(\phi\).</li>
@@ -298,14 +342,21 @@
       </details>
 
       <h2 id="sec-functions"><span class="sec-num">3.10</span> Sigmoid and softplus</h2>
+      <p>How do you turn an unconstrained number into a probability, or into a positive scale, without the optimiser having to stay inside that set?</p>
       <p>Two scalar functions turn an unconstrained number into something a distribution can use. The <strong>logistic sigmoid</strong> is</p>
       \[
         \sigma(t) = \frac{1}{1 + e^{-t}} = \frac{e^{t}}{e^{t} + 1}.
       \]
       <p>It maps \(\mathbb{R}\) onto \((0, 1)\), so it can be a Bernoulli parameter. Its derivative is \(\sigma(t)\,(1 - \sigma(t))\), which is small when \(\sigma(t)\) saturates near 0 or 1. The second expression is a two-class softmax: \(\sigma(t) = \operatorname{softmax}(t, 0)_1\). That identity is the bridge from <a href="ch05.html#proof-softmax">Proof 5.5</a> to logistic regression.</p>
       <p>The <strong>softplus</strong> is \(\zeta(t) = \log(1 + e^{t})\). It is a smooth approximation to \(\max(t, 0)\), and \(\zeta'(t) = \sigma(t)\). A positive scale parameter is sometimes written \(e^{t}\) or \(\zeta(t)\) so that an unconstrained optimiser cannot step onto a negative variance.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>The sigmoid at zero, and far from zero</h3>
+        <p>At \(t = 0\), \(\sigma(0) = \tfrac{1}{2}\) and \(\sigma'(0) = \tfrac{1}{2} \cdot \tfrac{1}{2} = \tfrac{1}{4}\). At \(t = 4\), \(\sigma(4) = 1/(1+e^{-4})\), which is about \(0.982\), and the derivative is about \(0.982 \times 0.018 \approx 0.018\). A unit whose pre-activation sits at 4 is almost saturated: the probability has moved, and the slope that training would follow has nearly vanished. That is the failure of a sigmoid hidden layer driven to large inputs. The same function at a Bernoulli output is still the right map. The failure is using it where a slope of 1 was wanted.</p>
+      </div>
 
       <h2 id="sec-bayes"><span class="sec-num">3.11</span> Bayes’ rule</h2>
+      <p>How do you reverse a conditional, and what stays unknown until the marginal of the evidence is computed?</p>
       <p>Conditioning runs in either direction. Bayes’ rule converts a model of the evidence given the hypothesis, together with a prior on the hypothesis, into a distribution on the hypothesis given the evidence.</p>
 
       <details class="proof" id="proof-bayes">
@@ -359,12 +410,23 @@
         <ol class="steps">
           <li>The denominator \(p(x) = \int p(x \mid \theta)\,p(\theta)\,d\theta\) does not depend on \(\theta\). As a function of \(\theta\) it is a constant.</li>
           <li>Therefore \(p(\theta \mid x) \propto p(x \mid \theta)\, p(\theta)\). The normalising constant is whatever makes the right-hand side integrate to 1.</li>
-          <li>A flat prior, constant on the region where the likelihood lives, makes the posterior share its maximiser with the likelihood. That observation is why maximum likelihood is sometimes described as a maximum a posteriori estimate with a flat prior. The Gaussian calculation this points at does not itself assume a prior; the link is interpretive and is marked “see”, not “uses”.</li>
+          <li>A flat prior, constant on the region where the likelihood lives, makes the posterior share its maximiser with the likelihood. That observation is why maximum likelihood is sometimes described as a maximum a posteriori estimate with a flat prior. The Gaussian calculation this points at does not itself assume a prior; the link is interpretive and is marked “see”, not “uses”. A flat prior in one coordinate is not flat after a nonlinear reparameterisation: uniform in \(\sigma\) is not uniform in \(\log \sigma\).</li>
         </ol>
         </div>
       </details>
 
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Two hypotheses, equal prior</h3>
+        <p>Let \(P(H_1) = P(H_2) = \tfrac{1}{2}\), \(P(E \mid H_1) = \tfrac{3}{4}\), and \(P(E \mid H_2) = \tfrac{1}{4}\). The marginal of the evidence is</p>
+        \[
+          P(E) = \tfrac{3}{4}\cdot\tfrac{1}{2} + \tfrac{1}{4}\cdot\tfrac{1}{2} = \tfrac{1}{2}.
+        \]
+        <p>Bayes’ rule then gives \(P(H_1 \mid E) = \bigl(\tfrac{3}{4}\cdot\tfrac{1}{2}\bigr) / \tfrac{1}{2} = \tfrac{3}{4}\). The prior was even. The likelihood ratio \(3\) moved the posterior to \(\tfrac{3}{4}\). If the prior on \(H_1\) had been \(0\), the numerator would be \(0\) and the evidence could not resurrect the hypothesis. That is the case the proof set aside.</p>
+      </div>
+
       <h2 id="sec-continuous"><span class="sec-num">3.12</span> Technical details of continuous variables</h2>
+      <p>Why does a change of coordinates multiply a density, and why is the probability of one exact real number the wrong question?</p>
       <p>A density is not unique in the way a mass function is. Changing the coordinates multiplies the density by the absolute value of the Jacobian determinant, because probabilities of regions, not point values, are the objects that have to be preserved. If \(z = g(x)\) is a smooth invertible change of variables, then</p>
       \[
         p_x(x) = p_z\bigl(g(x)\bigr)\, \bigl|\det J_g(x)\bigr|.
@@ -373,6 +435,7 @@
       <p>Mixtures and empirical distributions are allowed to combine a density with point masses. The formal home for that combination is a measure. Nothing later in this reader requires manipulating measures beyond the two operations already used: integrate a density, and put mass \(1/m\) on each sample.</p>
 
       <h2 id="sec-information"><span class="sec-num">3.13</span> Information theory</h2>
+      <p>What number measures the gap between two distributions, and when is that gap zero?</p>
       <p>Self-information of an event of probability \(p\) is \(-\log p\). The base of the logarithm chooses the unit; base 2 gives bits, and the natural logarithm gives nats. Learning theory mostly uses nats, because the derivative of \(\log\) is then \(1/t\) with no extra factor. The choice cancels in any comparison of two models.</p>
       <div class="definition" id="def-entropy">
         <p class="box-label">Definition</p>
@@ -442,6 +505,15 @@
         </div>
       </details>
       <p>The continuous definitions replace sums by integrals. The same tangent argument applies to densities under the same support condition, with the same conclusion. Differential entropy \(\,-\int p \log p\) can be negative; the discrete entropy of a mass function cannot, because \(-\log P(x) \ge 0\).</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>A certain bit against a fair coin</h3>
+        <p>Let \(P(1) = 1\) and \(P(0) = 0\), and let \(Q(1) = Q(0) = \tfrac{1}{2}\). The convention \(0 \log 0 = 0\) drops the \(x = 0\) term of the divergence, because \(P(0) = 0\). The remaining term is</p>
+        \[
+          D_{\mathrm{KL}}(P \,\Vert\, Q) = 1 \cdot \log \frac{1}{1/2} = \log 2.
+        \]
+        <p>In the other order, \(Q\) puts mass where \(P\) puts none, so \(D_{\mathrm{KL}}(Q \,\Vert\, P)\) is undefined. The divergence is not a distance. Equality to zero fails because \(P \neq Q\). The entropy of \(P\) is 0, a discrete entropy that cannot go lower. A standard normal on the line has differential entropy \(\tfrac{1}{2}\log(2\pi e)\), which is positive, but a very narrow Gaussian has negative differential entropy. The sign restriction is only for mass functions.</p>
+      </div>
       <div class="definition">
         <p class="box-label">Definition</p>
         <h3>Conditional entropy and mutual information</h3>
@@ -458,6 +530,7 @@
       <p>\(I(X; Z \mid Y)\) is zero by the Markov assumption, so the first expansion collapses to \(I(X; Y)\). What remains is \(I(X; Y) = I(X; Z) + I(X; Y \mid Z)\). The conditional mutual information is nonnegative by Gibbs applied inside the conditional distributions. Therefore \(I(X; Z) \le I(X; Y)\). Processing \(Y\) into \(Z\) cannot create information about \(X\). It can only destroy some. A deterministic function of \(Y\) is the extreme case, and equality holds when that function is invertible. This is why a representation \(h = f(x)\) satisfies \(I(h; y) \le I(x; y)\): whatever a downstream classifier reads in \(h\) was already in \(x\), and a careless \(f\) can throw the label away.</p>
 
       <h2 id="sec-graphs"><span class="sec-num">3.14</span> Structured probabilistic models</h2>
+      <p>How do you write a joint over many variables without a free number for every configuration, and which of the two graphs still has a partition function?</p>
       <p>A joint distribution over \(x_1, \ldots, x_n\) has, in the worst case, exponentially many free numbers. A structured model cuts that down by declaring which variables interact.</p>
       <p>A <strong>directed</strong> model draws an edge \(j \to i\) when \(x_j\) appears in the conditional for \(x_i\). The joint is a chain rule with most parents omitted:</p>
       \[

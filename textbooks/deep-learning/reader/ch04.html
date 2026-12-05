@@ -58,6 +58,7 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 4</p>
       <ol>
+        <li><a href="#def-notation">Notation</a></li>
         <li><a href="#sec-overflow">4.1 Overflow</a></li>
         <li><a href="#sec-conditioning">4.2 Conditioning</a></li>
         <li><a href="#sec-gradients">4.3 Gradients</a></li>
@@ -70,7 +71,19 @@
       <h1>Numerical computation</h1>
       <p class="lede">The algebra of the last two chapters assumes exact real numbers and, often, a closed form. Training runs in floating point, on functions that are only known through their values and derivatives. This chapter is about the gaps between those two settings, and about the one optimisation problem that still has an exact answer.</p>
 
+      <div class="definition" id="def-notation">
+        <p class="box-label">Notation</p>
+        <h3>Letters for this chapter</h3>
+        <ul class="clean">
+          <li>\(f\) is a scalar objective. \(x\) is the point at which it is evaluated. In the least-squares section the unknown is \(w\), and \(x\) returns to meaning a row of data.</li>
+          <li>\(\nabla f(x)\) is the gradient. \(H(x)\) is the Hessian. \(J\) is a Jacobian.</li>
+          <li>\(\kappa(A)\) is a condition number. For the Euclidean operator norm, \(\kappa_2(A) = \sigma_{\max} / \sigma_{\min}\), with \(\sigma\) a singular value as in Chapter 2.</li>
+          <li>\(\eta\) is a step length. It is not a learning-rate schedule yet; Chapter 5 is where a step becomes stochastic.</li>
+        </ul>
+      </div>
+
       <h2 id="sec-overflow"><span class="sec-num">4.1</span> Overflow and underflow</h2>
+      <p>Which algebraically harmless expression is the one that overflows in a softmax, and what shift makes every exponential at most 1?</p>
       <p>A floating-point number tracks a fixed number of significant bits and an exponent. Values larger than the largest finite number overflow to infinity. Values closer to zero than the smallest positive normalised number underflow to zero. Both break later arithmetic: \(\log 0\) is \(-\infty\), \(\exp\) of a large positive number is \(+\infty\), and \(\infty - \infty\) is not a number.</p>
       <p>Softmax is the example that shows up in every classifier. For logits \(z \in \mathbb{R}^k\),</p>
       \[
@@ -109,6 +122,7 @@
       <p>The same care applies to a Bernoulli log-likelihood. \(\log \sigma(t)\) underflows in the sigmoid long before the logarithm is happy. A fused implementation uses \(\log \sigma(t) = -\zeta(-t) = -\log(1 + e^{-t})\), which is the softplus of \(-t\) and is stable for large positive \(t\). For large negative \(t\) one rewrites \(-\log(1 + e^{-t}) = t - \log(e^{t} + 1)\). Stable primitives are part of the model, not an afterthought.</p>
 
       <h2 id="sec-conditioning"><span class="sec-num">4.2</span> Poor conditioning</h2>
+      <p>When can a small relative change in \(b\) become a large relative change in the solution of \(Ax = b\)?</p>
       <div class="definition" id="def-condition">
         <p class="box-label">Definition</p>
         <h3>Condition number</h3>
@@ -161,10 +175,16 @@
         </ol>
         </div>
       </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>A diagonal system with condition number 4</h3>
+        <p>Let \(A = \operatorname{diag}(2, \tfrac{1}{2})\). The singular values are the diagonal entries, so \(\kappa_2(A) = 2 / \tfrac{1}{2} = 4\). Take \(b = (2, \tfrac{1}{2})^\top\), so \(x = (1, 1)^\top\). A perturbation \(\delta b = (0.02, 0)^\top\) has relative size \(\lVert \delta b \rVert_2 / \lVert b \rVert_2 = 0.02 / \sqrt{4.25}\), about \(0.01\). The change in the solution is \(\delta x = (0.01, 0)^\top\), relative size about \(0.007\), inside the bound of \(4\) times the relative change in \(b\). Replace the small diagonal entry by \(10^{-4}\) and the same absolute nudge in that coordinate of \(b\) is multiplied by \(10^{4}\) in \(x\). The bound is sharp when the perturbation of \(b\) lies along the small singular direction. That is the failure: a problem can be perfectly invertible and still be a bad thing to hand to an optimiser.</p>
+      </div>
       <p>A matrix perturbation \(\delta A\) produces a similar first-order bound, with \(\kappa(A)\) again in front, plus a higher-order term when \(\delta A\) and \(\delta x\) multiply. The design lesson is the same. Do not feed an optimiser a parameterisation whose Hessian has a huge spread of eigenvalues if a cheap reparameterisation would shrink that spread. Whitening an input, and writing a variance as a softplus of an unconstrained number, are both attempts to keep \(\kappa\) modest.</p>
       <p>PCA looks at the same singular values and throws away the smallest ones. That lowers the condition number of what remains, and it also throws away any signal that lived in those directions. The link on the proof is a “see” link because the two arguments share a diagonal and then do different things with it.</p>
 
       <h2 id="sec-gradients"><span class="sec-num">4.3</span> Gradient-based optimisation</h2>
+      <p>Which direction decreases a differentiable function to first order, and why is a vanishing gradient only a necessary condition for a minimum?</p>
       <p>Let \(f: \mathbb{R}^n \to \mathbb{R}\) be differentiable. The <strong>gradient</strong> \(\nabla f(x)\) is the vector of partial derivatives. It is the unique vector such that the directional derivative in a unit direction \(u\) is the inner product \(u^\top \nabla f(x)\). The <strong>Jacobian</strong> of a vector-valued map \(F: \mathbb{R}^n \to \mathbb{R}^m\) is the \(m \times n\) matrix of partials \(J_{ij} = \partial F_i / \partial x_j\). The <strong>Hessian</strong> of \(f\) is the Jacobian of the gradient, \(H_{ij} = \partial^2 f / \partial x_i \partial x_j\). When the second partials are continuous the Hessian is symmetric, and the spectral theorem applies to it.</p>
       <p>A first-order Taylor step of length \(\varepsilon\) in direction \(u\) changes \(f\) by about \(\varepsilon\, u^\top \nabla f\). Among unit directions, Cauchy–Schwarz says this inner product is minimised by \(u = -\nabla f / \lVert \nabla f \rVert\), with value \(-\lVert \nabla f \rVert\). Gradient descent follows that direction with a chosen step length \(\eta\):</p>
       \[
@@ -206,6 +226,7 @@
       </div>
 
       <h2 id="sec-constraints"><span class="sec-num">4.4</span> Constrained optimisation</h2>
+      <p>What replaces “the gradient is zero” when the minimum is required to lie on a surface?</p>
       <p>Some parameters are required to lie on a surface: a probability vector sums to 1, a covariance is positive definite, a unit-norm direction satisfies \(v^\top v = 1\). The sphere constraint already appeared inside the spectral theorem. The general equality-constrained problem is</p>
       \[
         \text{minimise } f(x) \text{ subject to } h(x) = 0,
@@ -252,6 +273,7 @@
       <p>A support-vector machine is the example to remember. Maximising the margin subject to every training point lying on the correct side of a slab is an inequality-constrained quadratic problem. The multipliers of the tight constraints are the dual variables, and only the points with nonzero multipliers — the support vectors — define the solution. The algebra is the KKT system above, specialised to a quadratic \(f\) and linear \(g_i\).</p>
 
       <h2 id="sec-least-squares"><span class="sec-num">4.5</span> Example: linear least squares</h2>
+      <p>Which linear system is the critical point of squared error, and why is forming that system a worse-conditioned problem than the one you started with?</p>
       <p>Given examples stored as rows of \(X \in \mathbb{R}^{m \times n}\) and targets \(y \in \mathbb{R}^m\), linear least squares seeks</p>
       \[
         w^\star \in \arg\min_w \, \lVert Xw - y \rVert_2^2.
@@ -312,6 +334,11 @@
         </ol>
         </div>
       </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Two points, one coefficient</h3>
+        <p>Let the design matrix be the column \(X = (1, 1)^\top\) and let \(y = (1, 3)^\top\). Then \(X^\top X = 2\) and \(X^\top y = 4\), so the normal equation says \(2w = 4\) and \(w^\star = 2\). That is the sample mean of the two targets, which is what a Gaussian maximum likelihood estimate will rediscover in Chapter 5. The Hessian \(2 X^\top X = 4\) is positive, so the critical point is a minimum. If a second copy of the same column were added, \(X\) would have dependent columns, \(X^\top X\) would be singular, and the normal equation would no longer pick a unique \(w\). The fitted values \(Xw\) could still be unique. That is the full-rank failure the proof isolates.</p>
+      </div>
       <p>Forming \(X^\top X\) is itself a numerical decision. The Gram matrix squares the condition number, because its singular values are the squares of those of \(X\). A QR factorisation of \(X\), or the SVD route through \(X^+\), solves the same problem without forming that square. The normal equations are the right way to see the minimiser. They are not always the right way to compute it.</p>
       <p>This is the last closed form in Part I. The next chapter keeps the same loss, drops the assumption that we can touch every example at once, and replaces the inverse by a step along a random estimate of the gradient.</p>
 
