@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 15. Representation learning — Deep Learning</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("dl-theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560&family=Literata:ital,opsz,wght@0,7..72,460;0,7..72,650;1,7..72,460&family=Outfit:wght@450;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>
+  <script defer src="assets/reader.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html">Deep Learning</a>
+    <nav class="crumbs" aria-label="Chapters">
+      <a href="index.html">Contents</a>
+      <span class="crumb-part">I</span>
+      <a href="ch01.html">1</a>
+      <a href="ch02.html">2</a>
+      <a href="ch03.html">3</a>
+      <a href="ch04.html">4</a>
+      <a href="ch05.html">5</a>
+      <span class="crumb-part">II</span>
+      <a href="ch06.html">6</a>
+      <a href="ch07.html">7</a>
+      <a href="ch08.html">8</a>
+      <a href="ch09.html">9</a>
+      <a href="ch10.html">10</a>
+      <span class="crumb-part">III</span>
+      <a href="ch11.html">11</a>
+      <a href="ch12.html">12</a>
+      <a href="ch13.html">13</a>
+      <a href="ch14.html">14</a>
+      <a href="ch15.html" aria-current="page">15</a>
+      <a href="ch16.html">16</a>
+      <a href="ch17.html">17</a>
+      <a href="ch18.html">18</a>
+      <a href="ch19.html">19</a>
+      <a href="ch20.html">20</a>
+      <button id="theme-toggle" type="button">Dark mode</button>
+    </nav>
+  </header>
+  <div class="layout">
+    <nav class="toc" aria-label="On this page">
+      <p>Chapter 15</p>
+      <ol>
+        <li><a href="#sec-pretrain">15.1 Greedy layer-wise pretraining</a></li>
+        <li><a href="#sec-transfer">15.2 Transfer and domain adaptation</a></li>
+        <li><a href="#sec-causal">15.3 Disentangling causal factors</a></li>
+        <li><a href="#sec-distributed">15.4 Distributed representation</a></li>
+        <li><a href="#sec-depth-gain">15.5 Exponential gains from depth</a></li>
+        <li><a href="#sec-clues">15.6 Clues that reveal the causes</a></li>
+      </ol>
+    </nav>
+    <main id="content">
+      <p class="kicker">Chapter 15</p>
+      <h1>Representation learning</h1>
+      <p class="lede">A representation is a map from the raw observation to a vector on which the task becomes easier. This chapter asks when an unsupervised or a transferred map deserves to be that vector, and why a distributed, deep map can name more situations than a shallow lookup of the same size.</p>
+
+      <h2 id="sec-pretrain"><span class="sec-num">15.1</span> Greedy layer-wise unsupervised pretraining</h2>
+      <p>Greedy pretraining fits one layer at a time. The first layer is an autoencoder, a sparse coder, or a restricted Boltzmann machine on \(x\). Its codes become the training set of the next layer. Each layer is asked only to model its input, not to improve the final loss. After the stack is built, a supervised head is attached and the whole network can be fine-tuned.</p>
+      <p>The procedure was a practical answer to optimisation that stalled in deep sigmoid nets. As a regulariser it still has a reading: the unsupervised layers prefer features that describe \(x\), and fine-tuning is not allowed to wander arbitrarily far if one keeps a penalty toward the pretrained weights. As an optimiser it is less necessary once rectifiers, better initialisation, and batch normalisation let a supervised loss train the same depth from a random start. It remains a reasonable initialisation when labels are scarce and unlabelled \(x\) are not.</p>
+
+      <h2 id="sec-transfer"><span class="sec-num">15.2</span> Transfer learning and domain adaptation</h2>
+      <p>Transfer learning trains on a source task and reuses part of the network on a target task. The usual cut is to keep the early layers, which are hoped to be generic features, and retrain the head. Fine-tuning some of the reused layers is a compromise controlled by the learning rate and by how much target data one has. A very small target set should move the head and leave the features. A large target set can move everything, and the pretrained weights are then only an initialisation.</p>
+      <p>Domain adaptation is the case where the task is the same and \(p(x)\) changes. A representation that still predicts \(y\) and has become indistinguishable across the two domains is the goal of adversarial domain classifiers and of penalties that match feature distributions. The failure mode is a representation that throws away the domain by throwing away the signal that happened to be correlated with the domain. The target validation set, not the source accuracy, is the number that notices.</p>
+
+      <h2 id="sec-causal"><span class="sec-num">15.3</span> Semi-supervised disentangling of causal factors</h2>
+      <p>Suppose the observation \(x\) is produced by several causes, one of which is the label \(y\) and the others of which are nuisances. A representation that isolates \(y\) from the nuisances lets a simple classifier read \(y\) off, and it lets the model ignore a nuisance it has not been asked about. Semi-supervised data help when the nuisances vary in the unlabelled mass and the label is constant on regions the unlabelled data reveal. They do not help when the label and the nuisance are entangled in every observation one can collect.</p>
+      <p>Disentangling is a claim about the coordinates of \(h\): each coordinate, or a small group, should correspond to one cause, and changing that coordinate in the decoder should change only that cause. Reconstruction and likelihood do not enforce the claim. Extra structure — a factorised prior, a penalty on total correlation, an environment indicator that tells the model which cause changed — is what one adds when the claim is the point of the representation.</p>
+
+      <h2 id="sec-distributed"><span class="sec-num">15.4</span> Distributed representation</h2>
+      <p>A local representation uses one coordinate per region: a cluster index, a nearest prototype, a one-hot bin. A distributed representation uses a pattern across many coordinates, and each coordinate participates in many patterns. The difference is combinatorial.</p>
+      <details class="proof" id="proof-distributed">
+        <summary>
+          <span class="box-label">Proof 15.1</span>
+          <span class="proof-name">\(n\) binary features name \(2^n\) regions; \(n\) prototypes name \(n\)</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">See</span>
+            <a rel="see" href="#proof-depth-efficiency">depth can make the features cheap</a>
+          </p>
+        </div>
+        <ol class="steps">
+          <li>A one-hot code of width \(n\) has \(n\) distinct nonzero patterns. Adding a region requires a new coordinate. The number of representable regions grows linearly with the number of parameters that store prototypes.</li>
+          <li>A binary code of width \(n\) has \(2^n\) possible patterns. If a downstream linear classifier is allowed to depend on the pattern, the number of regions it can treat as distinct grows exponentially in the width, not in the number of labelled examples.</li>
+          <li>The exponential is an upper bound on what the code can name, not a count of regions the training procedure will separate. Unused patterns are free capacity in the sense of Chapter 5, and they are also the patterns that will be nonsense if the decoder was never asked about them. <a href="#proof-depth-efficiency">Proof 15.2</a> is about the cost of building the features that index those patterns, which a single linear map of the raw input may not be able to pay.</li>
+        </ol>
+        </div>
+      </details>
+
+      <h2 id="sec-depth-gain"><span class="sec-num">15.5</span> Exponential gains from depth</h2>
+      <p>Distributed features still have to be computed from \(x\). A shallow network can compute some of them and not others, except by becoming very wide. Depth is a way to reuse a feature inside a larger feature.</p>
+      <details class="proof" id="proof-depth-efficiency">
+        <summary>
+          <span class="box-label">Proof 15.2</span>
+          <span class="proof-name">A deep sum of shared pieces can be exponentially smaller than a shallow expansion</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">See</span>
+            <a rel="see" href="#proof-distributed">distributed codes</a>
+            <a rel="see" href="ch06.html#proof-relu-pwl">piecewise-linear depth</a>
+          </p>
+        </div>
+        <p>Consider Boolean parity on \(d\) bits, \(\bigoplus_{i=1}^d x_i\), computed with gates of fan-in 2.</p>
+        <ol class="steps">
+          <li>A balanced tree of XOR gates uses \(d - 1\) gates and has depth \(\lceil \log_2 d \rceil\). Each gate reuses nothing but a bit, and the tree reuses intermediate parities.</li>
+          <li>A depth-2 representation that is a sum of products, with each product allowed to see the raw bits and no intermediate reuse, needs a term for every odd-sized subset in the XOR expansion, which is \(2^{d-1}\) terms. The shallow form is exponential in \(d\). The deep form is linear in \(d\).</li>
+          <li>The same counting is why <a href="ch06.html#proof-relu-pwl">a shallow piecewise-linear network</a> can match a target that a deep rectifier stack also matches, and why the shallow width can be exponential in the number of folds. Depth is not required for existence. It is required for a short description. A distributed code of the kind in <a href="#proof-distributed">Proof 15.1</a> is useful when the features being combined are themselves computed, and depth is one way to compute them with reuse.</li>
+        </ol>
+        </div>
+      </details>
+
+      <h2 id="sec-clues"><span class="sec-num">15.6</span> Providing clues to discover underlying causes</h2>
+      <p>Unsupervised learning does not discover “the” causes of \(x\) from \(x\) alone. Many latent-variable models are consistent with the same observations. What one can provide are clues that rule some of them out: a slowness penalty if the causes move slowly, a sparsity penalty if few causes are active, a known group of observations that share a cause, a pair of inputs that differ by one cause, an intervention that changes one factor on purpose. Each clue is an extra term or an extra observed variable. None of them is implied by maximum likelihood of \(p(x)\).</p>
+      <p>The practical reading is modest. Pretraining, transfer, and disentangling work when the clue matches the target task’s nuisance. A representation trained to reconstruct images preserves ink and also preserves the nuisance the classifier then has to unlearn. The chapters on graphical models and inference are the language in which those clues become a joint distribution rather than a pile of penalties.</p>
+
+      <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 15, <a href="https://www.deeplearningbook.org/contents/representation.html">deeplearningbook.org/contents/representation.html</a>.</p>
+      <nav class="pager" aria-label="Chapter">
+        <a href="ch14.html">← Chapter 14</a>
+        <a href="ch16.html">Chapter 16 →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>

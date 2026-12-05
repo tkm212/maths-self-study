@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 17. Monte Carlo methods — Deep Learning</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("dl-theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560&family=Literata:ital,opsz,wght@0,7..72,460;0,7..72,650;1,7..72,460&family=Outfit:wght@450;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>
+  <script defer src="assets/reader.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html">Deep Learning</a>
+    <nav class="crumbs" aria-label="Chapters">
+      <a href="index.html">Contents</a>
+      <span class="crumb-part">I</span>
+      <a href="ch01.html">1</a>
+      <a href="ch02.html">2</a>
+      <a href="ch03.html">3</a>
+      <a href="ch04.html">4</a>
+      <a href="ch05.html">5</a>
+      <span class="crumb-part">II</span>
+      <a href="ch06.html">6</a>
+      <a href="ch07.html">7</a>
+      <a href="ch08.html">8</a>
+      <a href="ch09.html">9</a>
+      <a href="ch10.html">10</a>
+      <span class="crumb-part">III</span>
+      <a href="ch11.html">11</a>
+      <a href="ch12.html">12</a>
+      <a href="ch13.html">13</a>
+      <a href="ch14.html">14</a>
+      <a href="ch15.html">15</a>
+      <a href="ch16.html">16</a>
+      <a href="ch17.html" aria-current="page">17</a>
+      <a href="ch18.html">18</a>
+      <a href="ch19.html">19</a>
+      <a href="ch20.html">20</a>
+      <button id="theme-toggle" type="button">Dark mode</button>
+    </nav>
+  </header>
+  <div class="layout">
+    <nav class="toc" aria-label="On this page">
+      <p>Chapter 17</p>
+      <ol>
+        <li><a href="#sec-mc">17.1 Sampling and Monte Carlo</a></li>
+        <li><a href="#sec-is">17.2 Importance sampling</a></li>
+        <li><a href="#sec-mcmc">17.3 Markov chain Monte Carlo</a></li>
+        <li><a href="#sec-gibbs">17.4 Gibbs sampling</a></li>
+        <li><a href="#sec-mixing">17.5 Mixing between separated modes</a></li>
+      </ol>
+    </nav>
+    <main id="content">
+      <p class="kicker">Chapter 17</p>
+      <h1>Monte Carlo methods</h1>
+      <p class="lede">Many of the sums a structured model asks for cannot be computed. Monte Carlo replaces a sum by an average of samples. The samples are easy to get only when the distribution is easy to sample, and most of the interesting distributions are not. This chapter is how to sample something else and still estimate the sum one wanted.</p>
+
+      <h2 id="sec-mc"><span class="sec-num">17.1</span> Sampling and Monte Carlo</h2>
+      <p>An expectation \(\mathbb{E}_{x \sim p}[f(x)]\) is estimated by \(\frac{1}{n}\sum_{i=1}^n f(x^{(i)})\) when one can draw \(x^{(i)}\) from \(p\). The estimator is unbiased, and its variance falls as \(1/n\) if the draws are independent and \(f(x)\) has finite variance. That rate does not depend on the dimension of \(x\). The dimension hides in the variance of \(f\) and in the difficulty of drawing the samples. A rare event whose probability is \(10^{-6}\) contributes almost nothing to a plain average until the sample count reaches the millions. Importance sampling and Markov chains are attempts to spend the samples where \(f\) actually matters.</p>
+
+      <h2 id="sec-is"><span class="sec-num">17.2</span> Importance sampling</h2>
+      <p>If one can sample \(q\) and evaluate \(p\) and \(q\), the expectation under \(p\) can be rewritten as an expectation under \(q\).</p>
+      <details class="proof" id="proof-importance">
+        <summary>
+          <span class="box-label">Proof 17.1</span>
+          <span class="proof-name">Importance sampling is unbiased when the weights are the density ratio</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="ch03.html#proof-linearity">linearity of expectation</a>
+          </p>
+        </div>
+        <p>Assume \(q(x) = 0\) only where \(p(x)\,f(x) = 0\), so the ratio is defined wherever the integrand is nonzero.</p>
+        <ol class="steps">
+          <li>\(\mathbb{E}_{x \sim p}[f(x)] = \int f(x)\,p(x)\,dx = \int f(x)\,\frac{p(x)}{q(x)}\,q(x)\,dx = \mathbb{E}_{x \sim q}\big[f(x)\,p(x)/q(x)\big]\).</li>
+          <li>Draw \(x^{(i)}\) from \(q\) and average \(f(x^{(i)})\,p(x^{(i)})/q(x^{(i)})\). <a href="ch03.html#proof-linearity">Linearity</a> says the average has the same expectation as one term, which is the integral. The estimator is unbiased.</li>
+          <li>Unbiasedness is not low variance. A \(q\) that misses a region where \(|f|p\) is large produces a rare enormous weight. The variance is finite when \(\mathbb{E}_q[(f p / q)^2]\) is finite, which asks \(q\) not to be much smaller than \(|f|p\) anywhere that product is nonzero. A proposal that matches the shape of \(|f|p\) is the design goal. A proposal that is merely convenient is how importance sampling silently fails.</li>
+        </ol>
+        </div>
+      </details>
+      <p>When \(p\) is known only up to a constant, the weights are normalised by their sum inside the sample. That self-normalised estimator is biased for finite \(n\) and consistent as \(n\) grows. Partition-function estimates in Chapter 18 use both forms. The bias of the self-normalised ratio is the reason a small sample of huge weights looks more certain than it is.</p>
+
+      <h2 id="sec-mcmc"><span class="sec-num">17.3</span> Markov chain Monte Carlo methods</h2>
+      <p>A Markov chain on the configuration space has transitions \(q(x' \mid x)\). If the chain has the target \(p\) as its stationary distribution, then a long run produces dependent samples whose average still estimates expectations under \(p\), after one discards a burn-in and remembers that the variance formula for independent draws is too optimistic. The design problem is to choose transitions one can sample that leave \(p\) stationary.</p>
+      <details class="proof" id="proof-detailed-balance">
+        <summary>
+          <span class="box-label">Proof 17.2</span>
+          <span class="proof-name">Detailed balance implies stationarity</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Used by</span>
+            <a rel="used-by" href="#proof-gibbs-sample">Gibbs sampling</a>
+          </p>
+          <p><span class="link-label">See</span>
+            <a rel="see" href="#proof-mixing">mixing across modes</a>
+          </p>
+        </div>
+        <p>A transition satisfies detailed balance for \(p\) when \(p(x)\,q(x' \mid x) = p(x')\,q(x \mid x')\) for every pair.</p>
+        <ol class="steps">
+          <li>Sum both sides over \(x\). The left side becomes \(\sum_x p(x)\,q(x' \mid x)\), which is the distribution of the next state if the current state is drawn from \(p\).</li>
+          <li>The right side becomes \(p(x') \sum_x q(x \mid x') = p(x')\), because the transition is a distribution in its first argument.</li>
+          <li>So if the chain is at \(p\), one step leaves it at \(p\). Detailed balance is sufficient for stationarity. It is not necessary. It is the condition Metropolis–Hastings enforces by accepting a proposal from an arbitrary kernel with probability \(\min\big(1, \frac{p(x') q(x \mid x')}{p(x) q(x' \mid x)}\big)\). Only the ratio \(p(x')/p(x)\) is required, so an unknown partition function cancels.</li>
+        </ol>
+        </div>
+      </details>
+
+      <h2 id="sec-gibbs"><span class="sec-num">17.4</span> Gibbs sampling</h2>
+      <p>Gibbs sampling updates one coordinate at a time from its conditional given every other coordinate. No accept/reject step appears, because the conditional was derived from the joint and already matches it.</p>
+      <details class="proof" id="proof-gibbs-sample">
+        <summary>
+          <span class="box-label">Proof 17.3</span>
+          <span class="proof-name">A Gibbs update satisfies detailed balance on the coordinate it resamples</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="#proof-detailed-balance">detailed balance</a>
+          </p>
+        </div>
+        <p>Write a state as \((x_i, x_{-i})\) and consider the kernel that redraws coordinate \(i\) from \(p(x_i \mid x_{-i})\) and leaves the rest fixed.</p>
+        <ol class="steps">
+          <li>The joint is \(p(x_i, x_{-i}) = p(x_i \mid x_{-i})\,p(x_{-i})\). The kernel density from \((x_i, x_{-i})\) to \((x_i', x_{-i})\) is \(p(x_i' \mid x_{-i})\), and it is zero when the other coordinates change.</li>
+          <li>Then \(p(x_i, x_{-i})\,p(x_i' \mid x_{-i}) = p(x_i \mid x_{-i})\,p(x_{-i})\,p(x_i' \mid x_{-i})\), which equals \(p(x_i', x_{-i})\,p(x_i \mid x_{-i})\). That is detailed balance for this kernel.</li>
+          <li>By <a href="#proof-detailed-balance">Proof 17.2</a> the kernel leaves \(p\) stationary. A sweep that updates every coordinate in turn is a composition of stationary kernels and is stationary. The samples along the sweep are dependent. Consecutive states share all but one coordinate.</li>
+        </ol>
+        </div>
+      </details>
+      <p>Gibbs is the natural sampler when the model was specified by convenient conditionals, as a restricted Boltzmann machine is. It is unavailable when a conditional is as hard as the joint. A block Gibbs update resamples a whole clique together when that conditional is tractable and the single-site conditional is not the expensive part.</p>
+
+      <h2 id="sec-mixing"><span class="sec-num">17.5</span> The challenge of mixing between separated modes</h2>
+      <details class="proof" id="proof-mixing">
+        <summary>
+          <span class="box-label">Proof 17.4</span>
+          <span class="proof-name">A local transition crosses a low-density gap only by a rare proposal</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">See</span>
+            <a rel="see" href="#proof-detailed-balance">detailed balance</a>
+          </p>
+        </div>
+        <p>Suppose \(p\) has two modes, \(A\) and \(B\), and \(p(x) \le \varepsilon\) for every \(x\) outside \(A \cup B\). Let the proposal move by at most a fixed distance, so a single accepted step cannot jump from \(A\) to \(B\).</p>
+        <ol class="steps">
+          <li>Any path from \(A\) to \(B\) includes a state \(x\) outside both modes. Detailed balance does not forbid that state. It says a proposal into it is accepted with probability proportional to \(p(x)/p(x_{\mathrm{mode}})\), which is at most on the order of \(\varepsilon\) divided by the density in the mode.</li>
+          <li>The waiting time to cross is therefore at least on the order of the reciprocal of that acceptance probability, times the number of steps the gap requires. Stationarity is an asymptotic statement. A finite run that started in \(A\) estimates expectations under “\(p\) conditioned on the chain not having escaped \(A\).”</li>
+          <li>Tempering, proposals that occasionally make a long jump, and chains that are restarted from many initial points are attempts to cut the waiting time. None of them is implied by detailed balance. Balance keeps \(p\) stationary once the chain has arrived. It says nothing about the arrival.</li>
+        </ol>
+        </div>
+      </details>
+      <p>Mixing failure is easy to miss because a chain stuck in one mode produces a stable average and a small apparent variance. The variance across independent chains, started far apart, is the diagnostic the single chain will not compute for itself. Energy-based models in Chapter 20 inherit this problem whenever their sampler is local and their density has separated modes.</p>
+
+      <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 17, <a href="https://www.deeplearningbook.org/contents/monte_carlo.html">deeplearningbook.org/contents/monte_carlo.html</a>.</p>
+      <nav class="pager" aria-label="Chapter">
+        <a href="ch16.html">← Chapter 16</a>
+        <a href="ch18.html">Chapter 18 →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>
