@@ -81,6 +81,37 @@
         <h3>Directed and undirected factorisations</h3>
         <p>A <strong>directed</strong> graphical model, or Bayesian network, orders the variables and sets \(p(x) = \prod_i p(x_i \mid \mathrm{Pa}(x_i))\), where the parents of \(x_i\) are the variables with an edge into \(i\). An <strong>undirected</strong> graphical model writes \(p(x) = \frac{1}{Z} \prod_C \phi_C(x_C)\), where each factor \(\phi_C\) depends on the variables in a clique \(C\) and \(Z\) is the sum of the product over every configuration. The directed model is normalised as soon as each conditional is. The undirected model pays for an arbitrary positive factor with a partition function.</p>
       </div>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 160" role="img" aria-label="A chain blocks the path when the middle variable is observed. A collider opens a path when the child is observed.">
+          <g class="accent" fill="none" stroke-width="1.6">
+            <path d="M70 70 H150"/>
+            <path d="M140 64 l12 6 -12 6"/>
+            <path d="M210 70 H290"/>
+            <path d="M280 64 l12 6 -12 6"/>
+          </g>
+          <circle class="fill-soft accent" cx="50" cy="70" r="16" stroke-width="1.6"/>
+          <circle class="fill-accent accent" cx="180" cy="70" r="16" stroke-width="1.6"/>
+          <circle class="fill-soft accent" cx="310" cy="70" r="16" stroke-width="1.6"/>
+          <text x="50" y="75" text-anchor="middle" font-size="14">X</text>
+          <text class="on" x="180" y="75" text-anchor="middle" font-size="14">Y</text>
+          <text x="310" y="75" text-anchor="middle" font-size="14">Z</text>
+          <text x="180" y="116" text-anchor="middle" font-size="13">observing Y blocks</text>
+          <g class="proof" fill="none" stroke-width="1.6">
+            <path d="M434 48 L486 92"/>
+            <path d="M474 90 L486 92 L482 81"/>
+            <path d="M566 48 L514 92"/>
+            <path d="M526 90 L514 92 L518 81"/>
+          </g>
+          <circle class="fill-soft proof" cx="420" cy="36" r="16" stroke-width="1.6"/>
+          <circle class="fill-accent proof" cx="500" cy="104" r="16" stroke-width="1.6"/>
+          <circle class="fill-soft proof" cx="580" cy="36" r="16" stroke-width="1.6"/>
+          <text x="420" y="41" text-anchor="middle" font-size="14">X</text>
+          <text class="on" x="500" y="109" text-anchor="middle" font-size="14">Y</text>
+          <text x="580" y="41" text-anchor="middle" font-size="14">Z</text>
+          <text x="500" y="146" text-anchor="middle" font-size="13">observing Y opens</text>
+        </svg>
+        <figcaption>On a chain, the middle variable blocks the only path. On a collider, the two parents are independent until the child is observed, and then they compete to explain it.</figcaption>
+      </figure>
       <details class="proof" id="proof-chain-ci">
         <summary>
           <span class="box-label">Proof 16.1</span>

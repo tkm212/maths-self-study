@@ -455,6 +455,20 @@
         \Sigma = \frac{1}{m-1} X_c^\top X_c.
       \]
       <p>A unit vector \(w\) scores each centred example by the scalar \(x^\top w\). The sample variance of those scores is \(w^\top \Sigma w\). PCA asks for the directions that make this variance large, and that are orthogonal to the directions already chosen.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 230" role="img" aria-label="A cloud of points with a long principal axis and a short orthogonal axis">
+          <g transform="translate(230 118) rotate(-28)">
+            <ellipse class="fill-soft accent" cx="0" cy="0" rx="150" ry="56" stroke-width="1.6"/>
+            <line class="accent" x1="-132" y1="0" x2="132" y2="0" stroke-width="2.2"/>
+            <line class="proof" x1="0" y1="-42" x2="0" y2="42" stroke-width="2.2"/>
+          </g>
+          <line class="accent" x1="400" y1="86" x2="444" y2="86" stroke-width="2.2"/>
+          <text x="456" y="91" font-size="14">first component</text>
+          <line class="proof" x1="400" y1="122" x2="444" y2="122" stroke-width="2.2"/>
+          <text x="456" y="127" font-size="14">second component</text>
+        </svg>
+        <figcaption>The long axis is the unit vector that maximises \(w^\top \Sigma w\). The short axis is the same problem inside the orthogonal complement.</figcaption>
+      </figure>
 
       <details class="proof" id="proof-pca">
         <summary>

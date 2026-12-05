@@ -90,6 +90,15 @@
 
       <h2 id="sec-basic"><span class="sec-num">8.3</span> Basic algorithms</h2>
       <p>Stochastic gradient descent updates \(\theta \leftarrow \theta - \eta_t g_t\) with \(g_t\) a mini-batch gradient. The learning rate \(\eta_t\) is the only knob. A schedule that decays \(\eta_t\) is the classical condition for convergence on a convex average of losses. In deep learning a rate that is constant for a long time, then dropped, is the usual schedule, because one is not converging to a minimiser of a fixed convex \(J\). One is tracking a moving, noisy estimate.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 160" role="img" aria-label="Noisy gradient steps jitter. A momentum average keeps the persistent direction.">
+          <polyline class="lemma" fill="none" stroke-width="1.6" points="40,90 90,46 130,112 180,58 230,120 280,70 330,108"/>
+          <polyline class="accent" fill="none" stroke-width="2.2" points="380,96 450,88 520,78 590,66"/>
+          <text x="40" y="28" font-size="14">mini-batch steps</text>
+          <text x="380" y="28" font-size="14">momentum</text>
+        </svg>
+        <figcaption>A single batch gradient changes sign from step to step. The velocity is a moving average, so a direction that persists is kept and a direction that oscillates is cancelled.</figcaption>
+      </figure>
       <details class="proof" id="proof-momentum">
         <summary>
           <span class="box-label">Proof 8.1</span>

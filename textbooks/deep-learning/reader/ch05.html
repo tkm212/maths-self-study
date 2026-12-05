@@ -91,6 +91,30 @@
         <h3>Capacity and generalisation</h3>
         <p>The <strong>capacity</strong> of a hypothesis family is the richness of functions it contains. A family underfits when no member attains low training error: the task’s structure is outside the family, or the optimiser never found it. A family overfits when training error is low and error on new examples is high. <strong>Generalisation</strong> is the gap between those two errors, in the direction that matters: how much worse fresh data are than the data that were fitted.</p>
       </div>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 200" role="img" aria-label="Training and test error against capacity: underfit, a useful fit, and overfit">
+          <g class="faint" stroke-width="1.2">
+            <line x1="36" y1="28" x2="36" y2="150"/>
+            <line x1="36" y1="150" x2="190" y2="150"/>
+            <line x1="236" y1="28" x2="236" y2="150"/>
+            <line x1="236" y1="150" x2="400" y2="150"/>
+            <line x1="446" y1="28" x2="446" y2="150"/>
+            <line x1="446" y1="150" x2="610" y2="150"/>
+          </g>
+          <polyline class="accent" fill="none" stroke-width="2" points="48,48 180,56"/>
+          <polyline class="proof" fill="none" stroke-width="2" points="48,36 180,44"/>
+          <polyline class="accent" fill="none" stroke-width="2" points="252,46 390,118"/>
+          <polyline class="proof" fill="none" stroke-width="2" points="252,34 390,100"/>
+          <polyline class="accent" fill="none" stroke-width="2" points="458,40 530,108 600,132"/>
+          <polyline class="proof" fill="none" stroke-width="2" points="458,36 530,70 600,42"/>
+          <text x="113" y="176" text-anchor="middle" font-size="13">underfit</text>
+          <text x="318" y="176" text-anchor="middle" font-size="13">useful capacity</text>
+          <text x="528" y="176" text-anchor="middle" font-size="13">overfit</text>
+          <text x="48" y="18" class="fill-accent" font-size="12">train</text>
+          <text x="96" y="18" class="fill-proof" font-size="12">test</text>
+        </svg>
+        <figcaption>Horizontal is capacity, vertical is error. Underfitting keeps both errors high. Overfitting drives training error down and test error back up. The gap is the generalisation failure.</figcaption>
+      </figure>
       <p>Capacity is not a single integer, but several classical controls point the same way. Adding polynomial degree, adding hidden units, weakening a penalty, and training a model longer all tend to raise the set of functions the procedure can land on. A penalty such as \(\lVert w \rVert_2^2\) does not shrink the set of representable functions — a linear model with weight decay is still all linear functions — but it changes which of them the optimiser prefers, and that is capacity in the sense that matters for generalisation.</p>
       <p>The no-free-lunch observation is the reason a capacity knob has to exist at all. Averaged over every possible labelling of a finite domain, every algorithm that has not seen a point has the same expected error on that point. Useful learning is possible only because real tasks are a thin subset of all labellings. Choosing a family is a bet on which subset. Depth is one such bet: functions that are compositions of simple maps, rather than arbitrary tables.</p>
       <p>Two regimes are easy to name and easy to miss in a training curve. Underfitting: training error and test error are both high, and they sit near each other. Collecting more data does little; the family is the bottleneck. Overfitting: training error is low, test error is higher and may rise as training continues. A larger family is not the next move. More data, a stronger penalty, or an earlier stop is.</p>
