@@ -58,6 +58,7 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 20</p>
       <ol>
+        <li><a href="#def-notation">Notation</a></li>
         <li><a href="#sec-bm">20.1 Boltzmann machines</a></li>
         <li><a href="#sec-rbm">20.2 Restricted Boltzmann machines</a></li>
         <li><a href="#sec-dbn">20.3 Deep belief networks</a></li>
@@ -78,18 +79,76 @@
     <main id="content">
       <p class="kicker">Chapter 20</p>
       <h1>Deep generative models</h1>
-      <p class="lede">A generative model draws new observations. The models in this chapter do it with a joint distribution over visible units and latents, either an undirected energy or a directed sampler. Training them reuses the partition-function and inference tools of the previous chapters, and it adds one new gradient: the derivative through a random sample.</p>
+      <p class="lede">A generative model is a distribution you can draw from. This chapter builds that distribution in two ways. An energy makes the probability high where the energy is low, and maximum likelihood trains it by subtracting two moments. A directed net draws the latent first and the observation second, and the gradient has to pass through that random draw. Sections 20.1 to 20.8 are the energy. Section 20.9 is the gradient through a sample. The directed models, the chains built from autoencoders, and the question of how to score any of them follow from those two constructions.</p>
+
+      <div class="definition" id="def-notation">
+        <p class="box-label">Notation</p>
+        <h3>Letters for this chapter</h3>
+        <ul class="clean">
+          <li>\(v\), or \(x\) when the model has no hidden units, is an observation.</li>
+          <li>\(h\) is a discrete latent, binary unless a section says otherwise. \(z\) is a continuous latent.</li>
+          <li>\(\theta\) is every parameter being trained. In an energy model it is the weights and biases.</li>
+          <li>\(p\) is the model. \(q\) is a recognition model, or any other approximation to a posterior.</li>
+          <li>\(E\) is an energy. \(Z = \sum \exp(-E)\) when the variables are discrete, and the same formula with an integral when they are continuous.</li>
+          <li>\(\mathbb{E}_{\mathrm{data}}\) averages over the training distribution. \(\mathbb{E}_{p}\) averages under the model.</li>
+          <li>\(\sigma(u) = (1 + e^{-u})^{-1}\) is the logistic sigmoid.</li>
+        </ul>
+      </div>
 
       <h2 id="sec-bm"><span class="sec-num">20.1</span> Boltzmann machines</h2>
-      <p>A Boltzmann machine puts an energy on a vector of binary units, \(E(x) = -x^\top W x - b^\top x\), with \(W\) symmetric and usually zero on the diagonal, and sets \(p(x) \propto e^{-E(x)}\). Every unit may interact with every other unit. The conditional of one unit given the rest is a sigmoid of a linear function of its neighbours, which makes a Gibbs update easy and the partition function hard. The likelihood gradient is the difference of two moments of \(x x^\top\): the data’s pairwise statistics minus the model’s. Estimating the model’s moments is the negative phase, and on a fully connected machine it is an MCMC problem with no extra independence to exploit.</p>
-      <p>Write \(E(x) = -\tfrac12 x^\top W x - b^\top x\) with \(W\) symmetric and zero on the diagonal. The terms that contain unit \(i\) are \(-x_i (b_i + \sum_{j \neq i} W_{ij} x_j)\). The difference \(E(x_i = 0) - E(x_i = 1)\) is exactly that neighbour sum, so</p>
+      <p>Can one energy on binary vectors define a joint distribution, and what does maximum likelihood actually ask you to compute?</p>
+      <div class="definition" id="def-bm">
+        <p class="box-label">Definition</p>
+        <h3>Boltzmann machine</h3>
+        <p>A Boltzmann machine on \(x \in \{0,1\}^n\) is the distribution</p>
+        \[
+          p(x) = \frac{1}{Z}\exp(-E(x)), \qquad E(x) = -\frac{1}{2} x^\top W x - b^\top x, \qquad Z = \sum_{x \in \{0,1\}^n} \exp(-E(x)).
+        \]
+        <p>\(W\) is symmetric and its diagonal is zero. The quadratic term scores which units are on together. The linear term scores which units are on at all. The factor \(\frac{1}{2}\) is the convention for the rest of this chapter whenever every pair of units can interact: each unordered pair \(\{i,j\}\) then contributes \(-\,W_{ij} x_i x_j\) to the energy exactly once. A bipartite energy, in the next section, stores each edge once and does not carry the factor.</p>
+      </div>
+      <p>Evaluating \(p(x)\) requires \(Z\), a sum of \(2^n\) terms. Updating one coordinate does not. Fix every unit except \(i\). Symmetry and the factor \(\frac{1}{2}\) turn the two appearances of the pair \(\{i,j\}\) into one coefficient, so the only terms that contain \(x_i\) are \(-x_i \big(b_i + \sum_{j \neq i} W_{ij} x_j\big)\). The gap between the two choices of that coordinate is the neighbour sum,</p>
+      \[
+        E(x_i = 0) - E(x_i = 1) = b_i + \sum_{j \neq i} W_{ij} x_j,
+      \]
+      <p>and the conditional is a sigmoid of it:</p>
       \[
         p(x_i = 1 \mid x_{-i}) = \sigma\Big(b_i + \sum_{j \neq i} W_{ij} x_j\Big).
       \]
-      <p>Gibbs sampling is then available one coordinate at a time, and it mixes badly: a fully connected energy can encode a constraint that is only satisfied by a few joint configurations, and the chain has to pass through the configurations that violate it. The gradient of the log likelihood in \(W\) is \(\mathbb{E}_{\mathrm{data}}[x x^\top] - \mathbb{E}_{p}[x x^\top]\), up to the factor of \(1/2\) absorbed into the convention for \(W\). The first matrix counts which units are co-active in the data. The second is the same count under the model, and a short chain gets it wrong whenever it has not visited the model’s other modes.</p>
+      <p>Gibbs sampling, as in <a href="ch17.html#proof-gibbs-sample">Chapter 17</a>, picks a coordinate, draws it from this sigmoid, and repeats. One draw is easy. A long chain of draws is the hard object, because that chain is how we estimate expectations under \(p\).</p>
+      <p>Maximum likelihood uses the <a href="ch18.html#sec-ll-grad">log-likelihood gradient of Chapter 18</a>. For a parameter \(\theta\) that enters the energy,</p>
+      \[
+        \frac{\partial}{\partial \theta}\log p(x) = -\frac{\partial E(x)}{\partial \theta} + \mathbb{E}_{p}\Big[\frac{\partial E}{\partial \theta}\Big].
+      \]
+      <p>The first term lowers the energy at the observed \(x\). The second term, the negative phase, raises the energy on average under the model, so \(Z\) cannot grow without bound. Under the convention above, the derivative in the shared weight \(W_{ij} = W_{ji}\) is</p>
+      \[
+        \frac{\partial}{\partial W_{ij}}\log p(x) = x_i x_j - \mathbb{E}_{p}[x_i x_j], \qquad i \neq j.
+      \]
+      <p>Averaging over the data, the matrix of these derivatives is the off-diagonal part of \(\mathbb{E}_{\mathrm{data}}[xx^\top] - \mathbb{E}_{p}[xx^\top]\). The bias has the same shape with one factor of \(x\): \(\mathbb{E}_{\mathrm{data}}[x] - \mathbb{E}_{p}[x]\). The diagonal of \(W\) stays zero. A binary unit obeys \(x_i^2 = x_i\), so a diagonal weight would only have restated the bias.</p>
+      <p>The data moment is a count of which units turn on together in the training set. The model moment is the same count under \(p\), and it is a sum over \(2^n\) states. A short Markov chain replaces that sum. The replacement is wrong when the chain has not visited the other modes of \(p\). The gradient you then follow is the data moment minus the moment of whichever mode the chain happened to sit in.</p>
+      <p>That is the failure of the fully connected machine. The energy can make a few joint configurations legal and every path between them illegal. Gibbs sampling has to flip units through states the energy forbids, so the chain mixes slowly, and the negative phase is estimated in the wrong place.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Two units, one coupling</h3>
+        <p>Let \(n = 2\), \(b = 0\), and \(W_{12} = W_{21} = w\). The four energies are \(E(0,0) = E(1,0) = E(0,1) = 0\) and \(E(1,1) = -w\). A positive \(w\) prefers the state in which both units are on. The partition function is \(Z = 3 + e^{w}\).</p>
+        <p>The conditional is \(p(x_1 = 1 \mid x_2) = \sigma(w x_2)\). A neighbour that is off leaves the unit at \(\sigma(0) = \tfrac{1}{2}\). A neighbour that is on moves it to \(\sigma(w)\), which approaches 1 as \(w\) grows.</p>
+        <p>Suppose every training pair is \((1,1)\). Then \(\log p(1,1) = w - \log(3 + e^{w})\), and</p>
+        \[
+          \frac{\partial}{\partial w}\log p(1,1) = 1 - \frac{e^{w}}{3 + e^{w}} = 1 - p(1,1).
+        \]
+        <p>At \(w = 0\) the model is uniform, \(p(1,1) = \tfrac{1}{4}\), and the derivative equals \(\tfrac{3}{4}\). A gradient step increases \(w\). The same number is the general formula: the data moment of \(x_1 x_2\) is 1, the model moment is \(\tfrac{1}{4}\), and the difference is \(\tfrac{3}{4}\).</p>
+      </div>
 
       <h2 id="sec-rbm"><span class="sec-num">20.2</span> Restricted Boltzmann machines</h2>
-      <p>A restricted Boltzmann machine splits the units into visible \(v\) and hidden \(h\), and allows edges only between the two sides. The energy is \(E(v, h) = -v^\top W h - b^\top v - c^\top h\). The bipartite graph is what makes one Gibbs sweep a pair of matrix multiplies.</p>
+      <p>The fully connected machine makes one coordinate easy and the joint impossible. What changes if edges may run only between a visible unit and a hidden unit?</p>
+      <div class="definition" id="def-rbm">
+        <p class="box-label">Definition</p>
+        <h3>Restricted Boltzmann machine</h3>
+        <p>Split the units into a visible vector \(v \in \{0,1\}^{n_v}\) and a hidden vector \(h \in \{0,1\}^{n_h}\). Put no edges inside either side. The energy stores each edge once, so there is no factor \(\frac{1}{2}\):</p>
+        \[
+          E(v, h) = -v^\top W h - b^\top v - c^\top h.
+        \]
+        <p>The joint is \(p(v, h) = Z^{-1} \exp(-E(v, h))\), with \(Z\) the sum of \(\exp(-E)\) over every pair \((v, h)\). The matrix \(W\) has one column per hidden unit. That column is the filter the hidden unit detects in \(v\).</p>
+      </div>
       <details class="proof" id="proof-rbm-cond">
         <summary>
           <span class="box-label">Proof 20.1</span>
@@ -101,10 +160,11 @@
             <a rel="see" href="ch16.html#proof-chain-ci">conditional independence from a graph</a>
           </p>
         </div>
+        <p>The joint is \(p(v, h) \propto \exp(v^\top W h + b^\top v + c^\top h)\).</p>
         <ol class="steps">
-          <li>The joint is \(p(v, h) \propto \exp(v^\top W h + b^\top v + c^\top h)\). Conditioning on \(v\), the terms that still contain \(h\) are \(\exp\big(\sum_j h_j (W^\top v + c)_j\big) = \prod_j \exp\big(h_j (W^\top v + c)_j\big)\).</li>
-          <li>A product of functions of single coordinates is an independent joint. Each \(h_j\) is Bernoulli with sigmoid probability \(\sigma((W^\top v + c)_j)\). The symmetric calculation gives \(p(v \mid h)\) as independent sigmoids of \(W h + b\).</li>
-          <li>There is no edge within a side, so observing the other side blocks every path between two hidden units. That is the separation fact of <a href="ch16.html#proof-chain-ci">Chapter 16</a> applied to a bipartite graph. A Gibbs sweep samples all of \(h\) in parallel given \(v\), then all of \(v\) in parallel given \(h\). The partition function of the joint is still a sum over both sides. Restriction made the conditionals factor. It did not make \(Z\) easy.</li>
+          <li>Condition on \(v\). Every term that still contains \(h\) is \(\exp\big(\sum_j h_j (W^\top v + c)_j\big)\), which splits as a product \(\prod_j \exp\big(h_j (W^\top v + c)_j\big)\). A product of functions of single coordinates is an independent joint. Each \(h_j\) is Bernoulli, with success probability \(\sigma((W^\top v + c)_j)\).</li>
+          <li>Condition on \(h\). The same split, with the roles reversed, makes the visible units independent Bernoullis. Unit \(i\) has success probability \(\sigma((Wh + b)_i)\).</li>
+          <li>There is no edge inside a side, so conditioning on the other side blocks every path between two hidden units. That is the separation fact of <a href="ch16.html#proof-chain-ci">Chapter 16</a> on a bipartite graph. One Gibbs sweep draws every hidden unit at once given \(v\), then every visible unit at once given \(h\). Each draw is a matrix-vector product followed by independent sigmoid samples. The joint partition function is still a sum over both sides. The restriction factored the conditionals. It did not make \(Z\) a short sum.</li>
         </ol>
         </div>
       </details>
@@ -133,29 +193,145 @@
         </svg>
         <figcaption>Given \(v\), every hidden unit is an independent sigmoid of \(W^\top v + c\). Given \(h\), every visible unit is an independent sigmoid of \(W h + b\). One Gibbs sweep is two matrix multiplies and two sets of independent draws.</figcaption>
       </figure>
-      <p>Training an RBM is the two-phase gradient of Chapter 18 applied to this energy. The positive phase is \(\mathbb{E}[v h^\top]\) with \(h\) drawn from \(p(h \mid v)\) at a data vector \(v\), which is exact and parallel. The negative phase is the same moment at a fantasy pair \((v', h')\) drawn from the model. Contrastive divergence starts the fantasy at the data and takes one or a few Gibbs sweeps. A persistent chain keeps the fantasy between updates. The visible biases learn the mean of the data coordinates. The filters, the columns of \(W\), learn patterns that co-occur beyond what the biases explain. A filter that is never on in the negative phase keeps growing and eventually dominates the energy, which is the positive phase running without a matching negative sample. Watching the fantasy particles — whether they look like data or like noise — is the practical check that the negative phase is visiting the right place.</p>
+      <p>The sum over \(h\) is the one the bipartite graph lets you finish. For a fixed \(v\), write \(a_j = (W^\top v + c)_j\). Then</p>
+      \[
+        \sum_h \exp(v^\top W h + c^\top h) = \prod_j \big(1 + \exp(a_j)\big),
+      \]
+      <p>because the sum over \(h_j \in \{0,1\}\) of \(e^{h_j a_j}\) is \(1 + e^{a_j}\), and the hidden units multiply. The marginal of the visibles is therefore</p>
+      \[
+        \log p(v) = b^\top v + \sum_j \log\big(1 + \exp(a_j)\big) - \log Z.
+      \]
+      <p>The sum over hidden units has become a sum over \(n_h\) coordinates. The sum that remains inside \(Z\) is still a sum over every visible configuration. Restriction moved the intractability. It did not remove it.</p>
+      <p>Training uses the same two-phase gradient as in 20.1, now for this energy. The derivative in \(W\) is a difference of outer products. The positive phase is \(\mathbb{E}_{p(h \mid v)}[v h^\top]\) at a data vector \(v\). Proof 20.1 makes that expectation a product of \(v\) with a vector of sigmoids, so it is exact and parallel. The negative phase is the same outer product at a pair \((v', h')\) drawn from the joint \(p\). Contrastive divergence starts that draw at the data and takes one or a few Gibbs sweeps. <a href="ch18.html#proof-cd-bias">That short chain is not the likelihood gradient</a>: a model that puts mass far from the data is not punished until a chain started at the data can reach it. A persistent chain keeps the negative-phase state between updates instead of restarting it.</p>
+      <p>Read the two phases as moments. The visible bias \(b\) is trained until \(\mathbb{E}_{p}[v]\) matches the mean of the data coordinates. A column of \(W\) is trained until the co-occurrence of that filter with \(v\) matches in the data and under the model. If a filter is active in the positive phase and never active in the negative phase, its column of \(W\) keeps growing. There is no restoring force until the negative-phase sample turns the filter on. The practical check is whether those samples look like data.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>One visible unit, one hidden unit, all parameters zero</h3>
+        <p>Let \(W\), \(b\), and \(c\) be zero, and let every training visible equal \(1\). Both conditionals are \(\sigma(0) = \tfrac{1}{2}\). The positive phase uses \(h \sim p(h \mid v = 1)\), so \(\mathbb{E}[v h] = \tfrac{1}{2}\).</p>
+        <p>The model at these parameters gives equal mass to all four pairs \((v, h)\), and \(\mathbb{E}_{p}[vh] = \tfrac{1}{4}\). The derivative of the mean log likelihood in \(W\) is \(\tfrac{1}{2} - \tfrac{1}{4} = \tfrac{1}{4}\). A step increases \(W\), which is the update that makes \(v\) and \(h\) turn on together. The biases are zero, so this co-occurrence is the whole of what \(W\) has to explain.</p>
+      </div>
 
       <h2 id="sec-dbn"><span class="sec-num">20.3</span> Deep belief networks</h2>
-      <p>A deep belief network stacks directed layers and puts an RBM at the top. The top two layers are undirected and the lower layers are sigmoid belief layers, each conditional on the layer above. Greedy pretraining treats each adjacent pair as an RBM, then discards the upward weights of all but the top pair and uses the downward weights as the directed conditionals. Fine-tuning can follow, often as a variational bound or as a wake-sleep update, because the true posterior of a lower layer depends on the layers below it and is no longer the RBM’s conditional. The stack is a way to build a deep directed model with an initialisation that already knows something about \(p(v)\).</p>
-      <p>Sampling from a trained deep belief net starts in the top RBM. Alternate Gibbs steps there until the top hidden layer is a sample from the RBM’s marginal, then sample each lower layer from its directed conditional given the layer above, down to the visibles. That is ancestral sampling once the top pair has been drawn, and it is the procedure whose samples one should look at. The upward weights that were discarded are not part of this generative pass. They remain a guess at the posterior, and they are a biased guess: the RBM conditional \(p(h \mid v)\) was correct for a two-layer model and is not the posterior of the directed stack, because in the stack a hidden unit also has to explain the layer below it. Wake-sleep fits a separate recognition network to samples from the generative model (the sleep phase) and updates the generative conditionals on data using the recognition network (the wake phase). It is not expectation maximisation. The sleep phase trains the inference model on the model’s own distribution, not on the data, so a recognition net can be confident about fantasies and clumsy on real \(v\).</p>
+      <p>One RBM has a single hidden layer. How do you stack several of them into a deep directed model, and which of the pretrained weights are actually used when you draw a sample?</p>
+      <div class="definition" id="def-dbn">
+        <p class="box-label">Definition</p>
+        <h3>Deep belief network</h3>
+        <p>Write \(h^{(0)} = v\) and let \(h^{(1)}, \ldots, h^{(L)}\) be binary hidden layers. A deep belief network is two different kinds of conditional glued together.</p>
+        <ul class="clean">
+          <li>The top pair \((h^{(L-1)}, h^{(L)})\) is an RBM. Its energy is undirected.</li>
+          <li>Each lower layer is a directed sigmoid belief layer: \(p(h^{(k)} \mid h^{(k+1)})\) is a product of sigmoids of an affine function of the layer above, for \(k = 0, \ldots, L-2\).</li>
+        </ul>
+      </div>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 188" role="img" aria-label="The top two layers are an undirected RBM. Each lower layer is a directed conditional of the layer above.">
+          <g class="fill-soft proof" stroke-width="1.4">
+            <rect x="150" y="16" width="250" height="34" rx="8"/>
+            <rect x="150" y="70" width="250" height="34" rx="8"/>
+          </g>
+          <path class="proof" fill="none" stroke-width="1.3" d="M275 50 V70 M365 50 V70"/>
+          <path class="accent" fill="none" stroke-width="1.5" d="M275 104 V132 M365 104 V132"/>
+          <path class="accent" fill="none" stroke-width="1.5" d="M275 132 l-6 -10 h12 z M365 132 l-6 -10 h12 z"/>
+          <g class="fill-soft accent" stroke-width="1.4">
+            <rect x="150" y="136" width="250" height="34" rx="8"/>
+          </g>
+          <text x="275" y="38" text-anchor="middle" font-size="13">\(h^{(L)}\)</text>
+          <text x="275" y="92" text-anchor="middle" font-size="13">\(h^{(L-1)}\), top RBM</text>
+          <text x="275" y="158" text-anchor="middle" font-size="13">lower layer, drawn downward</text>
+          <text x="430" y="42" font-size="13">undirected</text>
+        </svg>
+        <figcaption>A sample alternates inside the top pair until \(h^{(L-1)}\) is a draw from the RBM, then draws each lower layer from the layer above. Weights that point upward are not used in this pass.</figcaption>
+      </figure>
+      <p>Greedy pretraining builds the stack one RBM at a time. Train an RBM on \(v\). Train the next RBM on samples, or on sigmoid probabilities, from that hidden layer. Repeat until the top pair. After this pass, discard the upward weights of every RBM except the top one. The downward weights become the directed conditionals \(p(h^{(k)} \mid h^{(k+1)})\). The top RBM is kept whole, because the generative model still needs an undirected joint at the top in order to have a place to start the sample.</p>
+      <p>Sampling is then ancestral once the top pair has been drawn. Alternate Gibbs steps in the top RBM. When \(h^{(L-1)}\) is a sample from that RBM’s marginal, draw \(h^{(L-2)}\) from its directed conditional, and continue down to \(v\). The samples you inspect are samples from this procedure. They are not reconstructions that run the upward weights.</p>
+      <p>The discarded upward weights remain a guess at the posterior, and the guess is biased. In a standalone RBM, \(p(h \mid v)\) is the true conditional of that two-layer energy. In the stack, a hidden unit also has to explain the layer below it, so the posterior depends on both neighbours. The RBM conditional was never asked to do that.</p>
+      <p>Wake-sleep is one way to repair the two sets of weights after pretraining. The sleep phase draws \((v, h)\) from the generative model and trains the recognition weights to predict \(h\) from that \(v\). The wake phase observes real \(v\), infers \(h\) with the recognition weights, and trains the generative conditionals on that pair. This is not expectation maximisation. Expectation maximisation fits the inference distribution to the posterior of the data. Sleep fits the recognition model to samples from the generative model. While those two distributions differ, the recognition net can be confident on the model’s own draws and clumsy on real \(v\).</p>
 
       <h2 id="sec-dbm"><span class="sec-num">20.4</span> Deep Boltzmann machines</h2>
-      <p>A deep Boltzmann machine keeps every layer undirected. Hidden layers interact with the layers above and below, and there is no directed shortcut. The conditionals of a single layer given its neighbours still factor, so Gibbs sampling remains a sweep. Mean-field inference has to account for both directions at once, which the greedy RBM initialisation does not do: an RBM trained on data doubled the bottom-up input relative to a deep machine in which the same units also receive a message from above. The usual correction initialises the deep machine from RBMs with the first and last upward weights halved. The model can in principle capture interactions that a single RBM cannot. Training it still faces a negative phase for a joint whose modes are harder to mix than the shallow one’s.</p>
+      <p>A deep belief network gives up the undirected semantics below the top pair. What do you keep, and what do you pay, if every layer stays an energy?</p>
+      <div class="definition" id="def-dbm">
+        <p class="box-label">Definition</p>
+        <h3>Deep Boltzmann machine</h3>
+        <p>A deep Boltzmann machine is one joint energy on \(v, h^{(1)}, \ldots, h^{(L)}\). Edges run only between adjacent layers. There is no directed conditional and no within-layer edge. The conditional of a single layer given its neighbours still factors into independent sigmoids, because those neighbours block the paths inside the layer. The field on an interior layer is the sum of a message from below and a message from above.</p>
+      </div>
+      <p>Gibbs sampling remains a sweep: draw each layer from the product of sigmoids given the layers next to it. Mean-field inference uses the same field, with neighbours replaced by their mean-field probabilities. Both procedures see two directions at once. A pretrained RBM does not.</p>
+      <p>During pretraining, the field on the first hidden layer is \(W_1^\top v\) and nothing else. In the deep machine the mean-field field on those same units is \(W_1^\top v + W_2 h^{(2)}\). Copying \(W_1\) unchanged adds a second term the sigmoid was never trained on. The usual correction halves the bottom weight matrix and the top one before joint training begins. Each of those two ends was pretrained from one side only, and the deep machine immediately adds the other side. Halving puts the initial field on the same scale as the field the RBM saw, provided the new message is of comparable size. It is an initialisation, not an identity. The intermediate matrices are not halved.</p>
+      <p>The extra layer is there to represent interactions a single RBM cannot match with the same hidden units. After the hidden units of one RBM are summed out, the marginal energy of \(v\) is a sum of terms \(\log(1 + \exp(w_j^\top v + c_j))\), one per hidden unit. A deeper undirected stack is not of that form. The cost of the extra interactions is the negative phase. It is still an expectation under the joint, and the joint now has more layers, so the modes are harder to mix than the modes of the shallow RBM.</p>
 
       <h2 id="sec-rbm-real"><span class="sec-num">20.5</span> Boltzmann machines for real-valued data</h2>
-      <p>Binary visible units are a poor model of intensities. A Gaussian–Bernoulli RBM gives the visible vector a conditional normal distribution whose mean is \(W h\), and keeps the hidden units binary. The energy gains a quadratic term in \(v\). The conditional \(p(h \mid v)\) is still a product of sigmoids, so the discrete half of Gibbs sampling is unchanged, and the continuous half is a draw from a diagonal normal. The partition function is now an integral. Poor scaling of the visible variances makes the energy landscape steep in some coordinates and flat in others, which is the conditioning problem of Chapter 4 inside the sampler. Standardising the data, and letting the model have a learned per-coordinate precision, is part of making the chain move.</p>
+      <p>Binary visible units are a model of bits. Pixel intensities and other real measurements need a different conditional on \(v\), with the hidden units still binary so that the discrete half of a Gibbs sweep stays a product of sigmoids.</p>
+      <div class="definition" id="def-gauss-rbm">
+        <p class="box-label">Definition</p>
+        <h3>Gaussian–Bernoulli restricted Boltzmann machine</h3>
+        <p>Standardise \(v \in \mathbb{R}^{n_v}\) so that each coordinate has unit scale, and set</p>
+        \[
+          E(v, h) = \frac{1}{2}\|v - b\|^2 - v^\top W h - c^\top h.
+        \]
+        <p>Completing the square in \(v\) gives the conditional \(p(v \mid h) = \mathcal{N}(b + Wh,\, I)\). The terms that contain a single \(h_j\) are unchanged by the quadratic, so \(p(h_j = 1 \mid v) = \sigma((W^\top v + c)_j)\) still factors across \(j\). One Gibbs sweep draws \(h\) from those sigmoids and then draws \(v\) from the diagonal normal. The partition function is now an integral over \(v\) and a sum over \(h\).</p>
+      </div>
+      <p>If a coordinate was not standardised, the quadratic \(\tfrac{1}{2}(v_i - b_i)^2\) is the wrong scale. A coordinate whose raw variance is \(100\) makes that term steep. A coordinate whose raw variance is \(0.01\) makes it flat. A step that is reasonable in one coordinate is wild in the other. That is the <a href="ch04.html#sec-conditioning">conditioning problem of Chapter 4</a>, inside the sampler rather than inside a linear solver. A learned per-coordinate precision puts a weight in front of each residual \((v_i - b_i)\) and scales the corresponding row of \(W\). Standardising first, and learning the precision only if the data demand it, keeps the chain able to move in every coordinate.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>What the conditional mean is</h3>
+        <p>Take one visible coordinate, one hidden unit, \(b = 0\), \(c = 0\), and \(W = 2\). Given \(h = 1\), the conditional mean of \(v\) is \(2\). Given \(h = 0\), it is \(0\). Given \(v = 2\), the hidden unit turns on with probability \(\sigma(4)\), about \(0.98\). The hidden unit is still a binary detector. The visible unit reports the detector’s state as the mean of a unit normal, rather than as a second coin.</p>
+      </div>
 
       <h2 id="sec-rbm-conv"><span class="sec-num">20.6</span> Convolutional Boltzmann machines</h2>
-      <p>A convolutional Boltzmann machine ties the weights of the RBM into kernels. The same filter detects a feature at every location, and the hidden units form a feature map. The conditional distributions remain independent sigmoids given the other side, with the linear input computed by a convolution rather than by a dense matrix. Tying reduces the parameter count and imports the equivariance prior of Chapter 9 into an energy model. Pooling layers that maximise over a block, or that treat a block as mutually exclusive, change the conditional: the units inside a pool are no longer independent. The negative phase is still an MCMC problem, now on a spatially extended grid whose modes include “the same object, shifted.”</p>
+      <p>A dense matrix \(W\) relearns the same local pattern at every position. Tying those copies into one kernel is the convolutional move, now inside an energy.</p>
+      <div class="definition" id="def-conv-rbm">
+        <p class="box-label">Definition</p>
+        <h3>Convolutional restricted Boltzmann machine</h3>
+        <p>Replace the product \(W h\) by a convolution. One kernel is used at every location, and the hidden units that share it form a feature map. The energy is still bilinear in \(v\) and \(h\), plus biases. Because the graph is still bipartite, \(p(h \mid v)\) and \(p(v \mid h)\) remain products of sigmoids. The linear field is a convolution instead of a dense matrix-vector product. Shifting \(v\) shifts the field, which is the <a href="ch09.html#proof-conv-equivariance">equivariance</a> of Chapter 9, imported here as a property of the energy rather than of a feedforward layer.</p>
+      </div>
+      <p>Tying is a reduction in parameter count. A kernel of width \(3\) on a line has three free weights at every feature map. A dense connection from a line of length \(n\) to a hidden unit at each position would have about \(3n\) weights for the same local support, and those weights would not be forced to agree.</p>
+      <p>Probabilistic max-pooling changes the conditional. Inside a small block, the hidden units are treated as mutually exclusive: at most one of them is on, or a dedicated “none” state is on. The conditional of the block is then a softmax over the block, not a product of independent sigmoids. The Gibbs sweep is still parallel across blocks. It is no longer parallel inside a block.</p>
+      <p>The negative phase is still a Markov chain on the joint. The state is now a grid, and the modes of a translation-tied energy include the same object in different places. A chain that has settled on one location has not estimated the moment for the others until it moves.</p>
 
       <h2 id="sec-rbm-seq"><span class="sec-num">20.7</span> Boltzmann machines for structured or sequential outputs</h2>
-      <p>A structured output — a label sequence, a segmentation — can be the visible layer of an energy that scores configurations of the output together with the input. The likelihood of the correct output given the input is a softmax over all outputs, and the partition function of that softmax is the sum one cannot do. Pseudolikelihood, a structured loss that sums only over one position, or a sampler that proposes local changes to the output, are the Chapter 18 options applied to a conditional energy \(E(y, x)\) rather than to a joint over \(x\). Temporal Boltzmann machines add edges across time. They buy a model of sequences and pay with a chain that is deeper by the sequence length.</p>
+      <p>The models so far define a joint over the thing you observe. A labelling task observes \(x\) and wants a distribution over a structured output \(y\): a tag sequence, a segmentation, a parse. The energy is conditional, and the partition function changes its meaning.</p>
+      <div class="definition" id="def-conditional-energy">
+        <p class="box-label">Definition</p>
+        <h3>Conditional energy</h3>
+        <p>Let \(E(y, x)\) score a pair. The input \(x\) is clamped. The conditional model is</p>
+        \[
+          p(y \mid x) = \frac{\exp(-E(y, x))}{\sum_{y'} \exp(-E(y', x))}.
+        \]
+        <p>The normaliser depends on \(x\). It is a sum over outputs, not a sum over inputs. The log-likelihood gradient in a parameter of \(E\) has the same two phases as in 20.1. The positive phase contributes \(-\partial E / \partial \theta\) at the observed pair \((x, y)\). The negative phase averages \(\partial E / \partial \theta\) under a draw of \(y\) from \(p(y \mid x)\), with \(x\) held fixed.</p>
+      </div>
+      <p>The sum over \(y'\) is the new \(Z\). Three standard replacements, and what each one leaves you holding:</p>
+      <ul class="clean">
+        <li><strong>Pseudolikelihood.</strong> Replace \(\log p(y \mid x)\) by \(\sum_t \log p(y_t \mid y_{-t}, x)\). Each normaliser sums over the alphabet at one position. The gradient is exact for this sum of conditionals, and it is not the gradient of the joint conditional over the whole of \(y\).</li>
+        <li><strong>A chain.</strong> If \(y\) is a sequence and \(E\) only couples neighbouring positions, the sum over sequences is a matrix product, the same forward recursion a chain-structured conditional random field uses. The sum is tractable when the local alphabet is small. It becomes intractable again when a single time step is itself a large Boltzmann machine.</li>
+        <li><strong>A local sampler.</strong> Propose a change to one position of \(y\) and accept it with the conditional sigmoid or softmax. This is Gibbs sampling on the output. It fails to mix for the same reason as in 20.1: legal outputs can be separated by outputs the energy forbids, and the chain has to cross them.</li>
+      </ul>
+      <p>A temporal Boltzmann machine is the special case in which the output units, or the joint units, also have edges that run from time \(t\) to time \(t+1\). Those edges are what make the sequence a single configuration rather than a pile of independent frames. They also make the state space grow with the length. A Gibbs chain has to mix across that longer object, whether or not a dynamic program could have summed a thinner graph exactly.</p>
 
       <h2 id="sec-rbm-other"><span class="sec-num">20.8</span> Other Boltzmann machines</h2>
-      <p>Discriminative RBMs add a label unit and train the conditional \(p(y \mid v)\) rather than the joint, which replaces the joint partition function by a sum over the label. Spike-and-slab machines give some hidden units a continuous amplitude gated by a discrete spike, so a unit can be exactly off and, when on, can carry a magnitude. Higher-order energies include products of more than two units and can express a constraint a pairwise energy can only approximate. Each variant is a choice of energy. The gradient, the conditionals, and the hardness of \(Z\) follow from that choice by the same two-phase arithmetic as the binary pairwise machine.</p>
+      <p>The variants in this section change the energy and leave the training arithmetic alone. For each one: what changed, what the conditional became, what the two phases became, and what got harder.</p>
+      <p><strong>Discriminative RBM.</strong> Add a label \(y\) with \(K\) values and train \(p(y \mid v)\) rather than the joint \(p(v, y)\). The normaliser is a sum of \(K\) terms, one per label, with \(v\) clamped. That sum is tractable when \(K\) is a number of classes. The joint partition function would also have summed over \(v\), which is the sum the discriminative model refuses to compute. The positive phase uses the observed label. The negative phase draws a label from the model at the same \(v\). The model no longer has an opinion about \(p(v)\), so it is a classifier with an energy, not a generator of \(v\).</p>
+      <p><strong>Spike and slab.</strong> Give hidden unit \(j\) a spike \(s_j \in \{0, 1\}\) and a slab \(a_j \in \mathbb{R}\). The unit contributes to \(v\) only through the product \(s_j a_j\). When the spike is off, the slab is absent and the unit explains nothing. When the spike is on, the slab carries a magnitude, so the hidden code is not restricted to the two levels of a binary unit and is not forbidden from being exactly zero, as a plain Gaussian unit is. The conditional of the spike given the data is still a sigmoid, after the slab has been integrated or sampled. The two-phase gradient is the gradient of whatever energy implements that product. The new hardness is the continuous slab: the negative phase draws both a discrete spike and a real amplitude.</p>
+      <p><strong>Higher-order energy.</strong> Allow a term that multiplies three or more units. For three binary units the energy \(E(x) = -w\, x_1 x_2 x_3\), with \(w &gt; 0\), is \(-w\) on the state \((1,1,1)\) and \(0\) on the other seven states. No pairwise energy reproduces that list. A pairwise energy with biases has the form \(-w_{12} x_1 x_2 - w_{13} x_1 x_3 - w_{23} x_2 x_3 - b^\top x\). Setting it equal to \(0\) on every state except \((1,1,1)\) forces each bias to \(0\) and each pair weight to \(0\), and then the all-on state is \(0\) as well. The third-order term singles out a state that pairwise agreement cannot single out. The conditional of one unit is still a sigmoid. Its field contains products of the others. The negative phase estimates the model moment of those products, which is a higher-order moment, and \(Z\) is still a sum over the full configuration.</p>
+      <p>In all three cases the recipe is the one from 20.1. Write the energy. Isolate one variable to read off its conditional. Differentiate \(\log p\) to obtain a data term minus a model term. The choice of energy decides which moment that is, and whether the model term is a sum you can do.</p>
 
       <h2 id="sec-reparam"><span class="sec-num">20.9</span> Back-propagation through random operations</h2>
-      <p>A directed model that samples \(h \sim q(h \mid x)\) and then decodes \(h\) needs a gradient through the sample. The score-function estimator differentiates the density and multiplies by the reward, and its variance is often too high to train a decoder. The reparameterisation estimator writes the sample as a deterministic function of a parameter-free noise source, and differentiates the function.</p>
+      <p>The energy models never needed a derivative through a random draw. Their gradient is an expectation of \(\partial E / \partial \theta\), and the sample is only there to estimate that expectation. A directed model is different. It draws \(z \sim q_\theta\) and then applies a function \(f(z)\). Training needs \(\nabla_\theta \mathbb{E}[f(z)]\), and \(\theta\) sits inside the distribution the expectation is taken under.</p>
+      <div class="definition" id="def-score">
+        <p class="box-label">Definition</p>
+        <h3>Score-function estimator</h3>
+        <p>If the density \(q_\theta\) can be differentiated in \(\theta\),</p>
+        \[
+          \nabla_\theta \mathbb{E}_{z \sim q_\theta}[f(z)] = \mathbb{E}_{z \sim q_\theta}\big[f(z)\, \nabla_\theta \log q_\theta(z)\big].
+        \]
+        <p>\(f\) is not differentiated. The density is. The random factor \(f(z)\) multiplies a score \(\nabla_\theta \log q_\theta(z)\) whose size need not shrink when the expectation is already accurate, so the variance of one-sample estimates is often too large to train a decoder. Subtracting a baseline \(b\) that does not depend on \(z\) leaves the expectation unchanged, because \(\mathbb{E}[\nabla_\theta \log q_\theta(z)] = 0\), and it is the usual way to cut that variance. The estimator is still a score times a reward.</p>
+      </div>
+      <div class="definition" id="def-reparam">
+        <p class="box-label">Definition</p>
+        <h3>Reparameterisation</h3>
+        <p>Suppose a draw from \(q_\theta\) can be written \(z = g(\varepsilon, \theta)\) where the noise \(\varepsilon\) has a distribution that does not depend on \(\theta\), and \(g\) is differentiable in \(\theta\). Then</p>
+        \[
+          \nabla_\theta \mathbb{E}[f(z)] = \mathbb{E}_{\varepsilon}\big[\nabla_z f(z)\; \nabla_\theta g(\varepsilon, \theta)\big].
+        \]
+        <p>The derivative hits \(f\) and the map \(g\). It does not hit a density. \(\nabla_z f\) is an ordinary back-propagation.</p>
+      </div>
       <details class="proof" id="proof-reparam">
         <summary>
           <span class="box-label">Proof 20.2</span>
@@ -170,11 +346,11 @@
             <a rel="used-by" href="#proof-vae">variational autoencoder</a>
           </p>
         </div>
-        <p>Let \(z \sim \mathcal{N}(\mu, \mathrm{diag}(\sigma^2))\) and let \(f(z)\) be a scalar with a gradient in \(z\).</p>
+        <p>Let \(z \sim \mathcal{N}(\mu, \mathrm{diag}(\sigma^2))\) and let \(f(z)\) be a scalar differentiable in \(z\).</p>
         <ol class="steps">
-          <li>Draw \(\varepsilon \sim \mathcal{N}(0, I)\) and set \(z = \mu + \sigma \odot \varepsilon\). As \(\varepsilon\) ranges over the Gaussian, \(z\) ranges over the desired family. The map is differentiable in \((\mu, \sigma)\) for any fixed \(\varepsilon\).</li>
-          <li>\(\mathbb{E}[f(z)] = \mathbb{E}_\varepsilon[f(\mu + \sigma \odot \varepsilon)]\). Differentiating under the expectation, which does not depend on \((\mu, \sigma)\) in its measure, gives \(\nabla_\mu \mathbb{E}[f] = \mathbb{E}_\varepsilon[\nabla_z f(z)]\) and \(\nabla_{\sigma_i} \mathbb{E}[f] = \mathbb{E}_\varepsilon[\partial_{z_i} f(z)\, \varepsilon_i]\).</li>
-          <li>The estimator evaluates \(\nabla_z f\) by <a href="ch06.html#proof-backprop">back-propagation</a> at the realised \(z\), then multiplies by the known Jacobian of the location-scale map. No derivative of a density is required. Discrete latents do not admit this map: a jump cannot be written as a smooth function of a fixed noise source. A discrete sample still uses a score-function estimator, or a continuous relaxation one is willing to defend.</li>
+          <li>Draw \(\varepsilon \sim \mathcal{N}(0, I)\) and set \(z = \mu + \sigma \odot \varepsilon\). For any fixed \(\varepsilon\) the map is differentiable in \((\mu, \sigma)\). As \(\varepsilon\) runs over the standard normal, \(z\) runs over \(\mathcal{N}(\mu, \mathrm{diag}(\sigma^2))\).</li>
+          <li>\(\mathbb{E}[f(z)] = \mathbb{E}_\varepsilon[f(\mu + \sigma \odot \varepsilon)]\). The law of \(\varepsilon\) does not depend on \((\mu, \sigma)\), so the derivative passes inside the expectation. \(\nabla_\mu \mathbb{E}[f] = \mathbb{E}_\varepsilon[\nabla_z f(z)]\), and the derivative in the \(i\)-th scale is \(\mathbb{E}_\varepsilon[(\partial f / \partial z_i)\, \varepsilon_i]\).</li>
+          <li>\(\nabla_z f\) is <a href="ch06.html#proof-backprop">back-propagation</a> at the realised \(z\). Multiply by the Jacobian of the location-scale map, which is \(1\) in \(\mu\) and \(\varepsilon_i\) in \(\sigma_i\). The density of \(z\) is never differentiated.</li>
         </ol>
         </div>
       </details>
@@ -197,11 +373,28 @@
           <text x="110" y="108" text-anchor="middle" font-size="13">\(\varepsilon\) fixed law</text>
           <text x="330" y="108" text-anchor="middle" font-size="13">\(z\) depends on \(\mu, \sigma\)</text>
         </svg>
-        <figcaption>The randomness sits in \(\varepsilon\), which does not depend on the encoder. The encoder only chooses where the cloud is placed and how wide it is, and both of those are differentiable.</figcaption>
+        <figcaption>The randomness sits in \(\varepsilon\), whose law does not depend on the encoder. The encoder chooses where the cloud is placed and how wide it is. Both of those choices are differentiable.</figcaption>
       </figure>
+      <p>A discrete latent has no map of this kind. A jump cannot be written as a smooth function of a noise source whose law is fixed. The score-function estimator still applies, because it never needed \(f\) to be differentiable. A continuous relaxation replaces the jump by a smooth function of fixed noise, and the gradient you compute is the gradient of that relaxation. It is the gradient of the discrete model only to the extent you are willing to treat the two as the same object.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>The second moment of a one-dimensional Gaussian</h3>
+        <p>Let \(z \sim \mathcal{N}(\mu, \sigma^2)\) and \(f(z) = z^2\). The expectation is \(\mu^2 + \sigma^2\), so its derivative in \(\mu\) is \(2\mu\).</p>
+        <p>Reparameterise \(z = \mu + \sigma \varepsilon\) with \(\varepsilon \sim \mathcal{N}(0, 1)\). Then \(\partial f / \partial \mu = 2z = 2(\mu + \sigma \varepsilon)\). The average of this estimator is \(2\mu\), which matches. The score-function route differentiates \(\log q(z)\) instead, multiplies by \(z^2\), and reaches the same mean with a noisier one-sample estimate. The location-scale map is the reason the first route can reuse \(\partial f / \partial z = 2z\), a derivative that does not know \(\mu\) except through the value of \(z\).</p>
+      </div>
 
       <h2 id="sec-directed"><span class="sec-num">20.10</span> Directed generative nets</h2>
-      <p>A directed generative net samples ancestors first. A variational autoencoder samples \(h\) from a prior, usually a standard normal, and decodes \(x\) from \(h\) with a neural likelihood. A sigmoid belief net does the same with binary layers. An autoregressive net has no latent variables at all: it factorises \(p(x) = \prod_i p(x_i \mid x_{&lt;i})\) and lets a network compute each conditional. Autoregressive models have a tractable likelihood and an ancestral sample that costs one step per coordinate. Latent-variable models have a cheaper sample and an intractable likelihood, which is why they train on a bound.</p>
+      <p>An energy defines \(p(x)\) by a score and a normaliser. A directed net defines \(p(x)\) by a procedure that draws it. Ancestors are drawn first. Three procedures matter here, and they leave three different quantities intractable.</p>
+      <div class="definition" id="def-directed">
+        <p class="box-label">Definition</p>
+        <h3>Three directed generators</h3>
+        <ul class="clean">
+          <li><strong>Sigmoid belief network.</strong> Binary layers, each unit a sigmoid of an affine function of its parents. Ancestral sampling is immediate. The posterior over a hidden layer given the layer below does not factor: once a child is observed, its parents explain each other away and become dependent. That is why the upward weights in a deep belief network were only a guess at the posterior.</li>
+          <li><strong>Variational autoencoder.</strong> Draw \(z \sim p(z) = \mathcal{N}(0, I)\), then draw \(x \sim p_\theta(x \mid z)\) from a decoder network. A recognition network \(q_\phi(z \mid x) = \mathcal{N}(\mu_\phi(x), \mathrm{diag}(\sigma_\phi(x)^2))\) approximates the posterior. The sample is cheap. The likelihood \(\log p_\theta(x) = \log \int p_\theta(x \mid z)\, p(z)\, dz\) is an integral, so training maximises a lower bound.</li>
+          <li><strong>Autoregressive network.</strong> No latent. Factorise \(p(x) = \prod_i p(x_i \mid x_{&lt;i})\), and let a network compute each conditional from the coordinates before it. The log likelihood is a sum of those conditionals, so it is tractable. A sample costs one network evaluation per coordinate, in a fixed order.</li>
+        </ul>
+      </div>
+      <p>A latent variable buys a sample whose cost does not grow with a sum over configurations, and it spends that saving on an intractable likelihood. An autoregressive factorisation buys the likelihood back, and spends it on a sample that walks the coordinates in order. The next two arguments are the latent-variable bound, which uses 20.9, and the adversarial game, which avoids a likelihood entirely.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 110" role="img" aria-label="A variational autoencoder encodes data into a code and decodes it. A GAN pits a generator against a discriminator.">
           <g class="fill-soft accent" stroke-width="1.5">
@@ -211,8 +404,8 @@
           </g>
           <path class="accent" fill="none" stroke-width="1.4" d="M94 44 H140 M210 44 H256"/>
           <text x="59" y="49" text-anchor="middle" font-size="13">x</text>
-          <text x="175" y="49" text-anchor="middle" font-size="13">q(h|x)</text>
-          <text x="291" y="49" text-anchor="middle" font-size="13">p(x|h)</text>
+          <text x="175" y="49" text-anchor="middle" font-size="13">q(z|x)</text>
+          <text x="291" y="49" text-anchor="middle" font-size="13">p(x|z)</text>
           <text x="175" y="22" text-anchor="middle" font-size="12">VAE</text>
           <g class="fill-soft proof" stroke-width="1.5">
             <rect x="400" y="28" width="80" height="32" rx="7"/>
@@ -223,7 +416,7 @@
           <text x="570" y="49" text-anchor="middle" font-size="13">discriminator</text>
           <text x="490" y="22" text-anchor="middle" font-size="12">GAN</text>
         </svg>
-        <figcaption>The autoencoder trains a bound on the likelihood. The adversarial pair trains a classifier to tell data from samples, and the generator trains to make that classifier fail.</figcaption>
+        <figcaption>On the left, an encoder proposes \(q(z \mid x)\) and a decoder scores \(p(x \mid z)\). Training maximises a lower bound on \(\log p(x)\). On the right, \(G\) maps noise to a sample and a discriminator is trained to tell that sample from data. The generator is trained to make the discriminator fail.</figcaption>
       </figure>
       <details class="proof" id="proof-vae">
         <summary>
@@ -237,13 +430,21 @@
             <a rel="uses" href="#proof-reparam">reparameterisation</a>
           </p>
         </div>
+        <p>Chapter 19 writes the latent as \(h\). Here the latent is continuous, so it is \(z\). The algebra is the same.</p>
         <ol class="steps">
-          <li>Choose \(q(h \mid x) = \mathcal{N}(\mu(x), \mathrm{diag}(\sigma(x)^2))\) and a decoder \(p(x \mid h)\). <a href="ch19.html#proof-elbo">The evidence lower bound</a> is \(\mathbb{E}_q[\log p(x \mid h)] - D_{\mathrm{KL}}(q(h \mid x) \,\|\, p(h))\).</li>
-          <li>The KL against a standard normal prior has a closed form in \(\mu(x)\) and \(\sigma(x)\). The expected reconstruction does not. Replace it by one sample \(h = \mu(x) + \sigma(x) \odot \varepsilon\).</li>
-          <li>By <a href="#proof-reparam">Proof 20.2</a> the reconstruction term is differentiable in the encoder outputs and, through the decoder, in the decoder parameters. A single sample is an unbiased estimator of the reconstruction term’s gradient. Maximising the bound jointly in the encoder and the decoder is ordinary stochastic gradient descent on that estimator. The gap to the likelihood remains the KL from \(q\) to the true posterior, which the training loop does not compute.</li>
+          <li>Choose \(q(z \mid x) = \mathcal{N}(\mu(x), \mathrm{diag}(\sigma(x)^2))\) and a decoder \(p(x \mid z)\). By the <a href="ch19.html#proof-elbo">evidence lower bound</a>, \(\log p(x) \ge \mathbb{E}_q[\log p(x \mid z)] - D_{\mathrm{KL}}(q(z \mid x) \,\|\, p(z))\). Call the right-hand side \(\mathcal{L}(x)\).</li>
+          <li>With prior \(p(z) = \mathcal{N}(0, I)\), the divergence has the closed form \(\tfrac{1}{2}\sum_i \big(\mu_i(x)^2 + \sigma_i(x)^2 - 1 - \log \sigma_i(x)^2\big)\). Differentiate that expression directly. The reconstruction expectation has no closed form. Replace it by one sample \(z = \mu(x) + \sigma(x) \odot \varepsilon\), with \(\varepsilon \sim \mathcal{N}(0, I)\).</li>
+          <li>By <a href="#proof-reparam">Proof 20.2</a>, the reconstruction term is differentiable in \((\mu, \sigma)\) and, through the decoder, in the decoder parameters. One sample is an unbiased estimator of the gradient of \(\mathbb{E}_q[\log p(x \mid z)]\). Ascending \(\mathcal{L}\) in the encoder and the decoder together is stochastic gradient ascent on this estimator. The gap \(\log p(x) - \mathcal{L}(x)\) equals \(D_{\mathrm{KL}}(q(z \mid x) \,\|\, p(z \mid x))\). The update does not compute that gap.</li>
         </ol>
         </div>
       </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>What a shifted code costs before any reconstruction</h3>
+        <p>Suppose one coordinate has \(\mu = 1\) and \(\sigma = 1\), and the prior is standard normal. The KL formula collapses to \(\tfrac{1}{2}(1 + 1 - 1 - \log 1) = \tfrac{1}{2}\). An encoder that always returns this code pays one half, in the units of the log likelihood, on every training point, before the decoder has contributed anything. A code with \(\mu = 0\) and \(\sigma = 1\) pays nothing. The bound can improve either by moving \(\mu\) back toward \(0\), or by a reconstruction term that is better than one half when the decoder is allowed to see \(z = 1 + \varepsilon\).</p>
+      </div>
+      <p>The bound fails in a specific way when the decoder does not need \(z\). If \(p(x \mid z)\) can already represent the data while ignoring \(z\), the maximum of \(\mathcal{L}\) sets \(q(z \mid x) = p(z)\), the KL term is zero, and the latent carries no information. Ancestral samples, which draw \(z\) from the prior and then decode, still look plausible. The encoder has collapsed, and there is nothing to read off in \(z\). The condition is a decoder family rich enough to model \(x\) on its own. An autoregressive decoder is the usual case.</p>
+      <p>A second failure is a posterior with more than one mode. A diagonal Gaussian \(q\) has one mode. Matched against a multimodal \(p(z \mid x)\), it covers one mode and misses the others. The KL gap in the proof is then large, while a reconstruction from the covered mode can still look good. Prior samples only visit the modes the decoder attached to the prior, which need not be the modes \(q\) used at training time.</p>
       <details class="proof" id="proof-gan">
         <summary>
           <span class="box-label">Proof 20.4</span>
@@ -255,27 +456,66 @@
             <a rel="see" href="ch18.html#proof-nce">noise-contrastive estimation</a>
           </p>
         </div>
-        <p>A generator pushes noise \(\varepsilon\) through \(G\) to make samples. A discriminator \(D\) is trained to label data as one and samples as zero. The value of the game, for a fixed generator, uses the optimal \(D\).</p>
+        <p>A generator maps noise \(\varepsilon\) through a network \(G\). Write \(p_G\) for the distribution of \(G(\varepsilon)\). A discriminator \(D(x) \in (0, 1)\) is trained to label data as one and samples as zero. For fixed \(G\), the value of the game is</p>
+        \[
+          V(D, G) = \mathbb{E}_{\mathrm{data}}[\log D(x)] + \mathbb{E}_{\varepsilon}[\log(1 - D(G(\varepsilon)))].
+        \]
         <ol class="steps">
-          <li>As in <a href="ch18.html#proof-nce">noise-contrastive estimation</a>, the optimal discriminator is \(D^\star(x) = p_{\mathrm{data}}(x) / (p_{\mathrm{data}}(x) + p_G(x))\), where \(p_G\) is the distribution of \(G(\varepsilon)\).</li>
-          <li>Substituting \(D^\star\) into the usual value \(\mathbb{E}_{\mathrm{data}}[\log D] + \mathbb{E}_G[\log(1 - D)]\) gives \(-\log 4 + 2\,D_{\mathrm{JS}}(p_{\mathrm{data}} \,\|\, p_G)\), up to the conventional factor on the Jensen–Shannon divergence. The algebra is two KL divergences from each distribution to their mixture.</li>
-          <li>The generator that minimises this value, against an optimal discriminator, has \(p_G = p_{\mathrm{data}}\). A discriminator that is not optimal yields a different objective, which is the objective one actually steps on. The equilibrium statement is about the game, not about a finite alternating gradient method. Mode dropping is a generator that covers one mode well enough to fool a weak discriminator and never pays for the modes it skipped.</li>
+          <li>At a single \(x\), the integrand in \(D\) is \(p_{\mathrm{data}}(x)\log D + p_G(x)\log(1 - D)\). Setting the derivative in \(D\) to zero gives \(D^\star(x) = p_{\mathrm{data}}(x) / (p_{\mathrm{data}}(x) + p_G(x))\). This is the same ratio <a href="ch18.html#proof-nce">noise-contrastive estimation</a> obtains for a two-class problem whose classes are data and noise. Here the noise distribution is \(p_G\), and it is learned.</li>
+          <li>Let \(m = (p_{\mathrm{data}} + p_G)/2\), so \(\log(p_{\mathrm{data}} + p_G) = \log m + \log 2\). Then \(\mathbb{E}_{\mathrm{data}}[\log D^\star] = D_{\mathrm{KL}}(p_{\mathrm{data}} \,\|\, m) - \log 2\), and the generator term equals \(D_{\mathrm{KL}}(p_G \,\|\, m) - \log 2\). The sum is \(D_{\mathrm{KL}}(p_{\mathrm{data}} \,\|\, m) + D_{\mathrm{KL}}(p_G \,\|\, m) - \log 4\). That sum of divergences is twice the Jensen–Shannon divergence, so \(V(D^\star, G) = -\log 4 + 2\, D_{\mathrm{JS}}(p_{\mathrm{data}} \,\|\, p_G)\).</li>
+          <li>Jensen–Shannon divergence is zero only when its two arguments are the same distribution. The generator that minimises \(V(D^\star, G)\) therefore has \(p_G = p_{\mathrm{data}}\), and the value there is \(-\log 4\). The identity uses \(D^\star\). A discriminator that has not reached \(D^\star\) defines a different objective. A finite run of alternating gradient steps is climbing that other objective.</li>
         </ol>
         </div>
       </details>
+      <p>The gradient that alternating training actually uses is often not the gradient of \(V\). Write the discriminator as a sigmoid of a logit. When a sample is confidently fake, that logit is large and negative, the sigmoid saturates, and</p>
+      \[
+        \frac{\partial}{\partial \mathrm{logit}}\log(1 - D) = -D \approx 0, \qquad \frac{\partial}{\partial \mathrm{logit}}\log D = 1 - D \approx 1.
+      \]
+      <p>Minimising \(\log(1 - D(G(\varepsilon)))\) then sends the generator almost no signal. Maximising \(\log D(G(\varepsilon))\) sends a signal of order 1. The second objective is the one implementations usually step on. It is not the Jensen–Shannon game in the proof. It agrees with that game at \(D^\star\), and it differs from it along the way.</p>
+      <p>Mode dropping is a failure of the finite game, not of the equilibrium. A generator that matches one mode well can drive \(D\) toward one half on that mode. The modes it never visits do not contribute a gradient until \(D\) notices their absence and the generator is able to move toward them. A weak discriminator, or a generator step that is too large to stay near the mode it has found, never collects that debt. Proof 20.4 says the debt is paid when \(D = D^\star\) and the generator minimises the resulting value. It does not say a particular alternating schedule reaches that point.</p>
 
       <h2 id="sec-ae-sample"><span class="sec-num">20.11</span> Drawing samples from autoencoders</h2>
-      <p>A denoising autoencoder trained to reconstruct \(x\) from a corrupted \(\tilde x\) defines a transition: corrupt, then encode and decode. Iterating the transition is a Markov chain. If the corruption and the denoiser are consistent with a stationary distribution on the data manifold, samples from the chain are samples from that distribution. The chain can be much cheaper than Gibbs sampling in a Boltzmann machine because each step is a feedforward map. It can also be a blur that shrinks every point toward the training set’s mean. Whether the stationary distribution is the data distribution is a property of the noise and the loss, not of the autoencoder name.</p>
+      <p>A denoising autoencoder is trained as a map from a corrupted input back to a clean one. Iterating “corrupt, then reconstruct” is a Markov chain. When is the stationary distribution of that chain the data distribution?</p>
+      <div class="definition" id="def-dae-chain">
+        <p class="box-label">Definition</p>
+        <h3>Denoising transition</h3>
+        <p>Let \(C(\tilde x \mid x)\) be a corruption kernel, and let \(r(x' \mid \tilde x)\) be the reconstruction distribution, often a point mass on the network’s output. One step of the chain draws \(\tilde x \sim C(\cdot \mid x)\) and then \(x' \sim r(\cdot \mid \tilde x)\). The transition kernel is the mixture</p>
+        \[
+          T(x' \mid x) = \int r(x' \mid \tilde x)\, C(\tilde x \mid x)\, d\tilde x.
+        \]
+      </div>
+      <p>Each step is a feedforward evaluation. That is cheaper than a Gibbs sweep on a Boltzmann machine, which has to touch the energy and wait for the chain to move. The stationary distribution of \(T\) is the data distribution only under a condition on \(C\) and \(r\), not because the model is called an autoencoder. Section 20.12 states a sufficient condition. The failure modes are visible without it.</p>
+      <p>Squared error trains \(r\) toward a conditional mean. If the corruption is large enough that a corrupted point could have come from either of two well-separated modes, the conditional mean lies between the modes. Iterating the map walks points into that gap. The chain is then a blur, and its stationary distribution is smoother than the data. If the corruption is small, the reconstruction stays on the mode it started from, and the chain may never jump. The stationary distribution inside one mode can look right while the chain never represents the mixture. Noise scale and loss pick which of these two failures you get.</p>
 
       <h2 id="sec-gsn"><span class="sec-num">20.12</span> Generative stochastic networks</h2>
-      <p>A generative stochastic network states the idea as the object of training. One specifies a transition \(p(x^{(t)} \mid h^{(t)})\) and an encoding \(p(h^{(t)} \mid x^{(t-1)})\), trains them so that the chain’s stationary behaviour matches the data, and does not require the transition to come from an explicit energy. Consistency results say that if the chain is ergodic and the conditional of the next visible state matches the data conditional induced by the corruption, the stationary distribution matches the data. The design burden moves from “write an energy whose \(Z\) one can handle” to “write a transition that mixes and whose one-step reconstruction is faithful.”</p>
+      <p>Section 20.11 hopes that a reconstruction loss happens to define a useful transition. A generative stochastic network trains the transition itself, and it does not require the transition to come from an energy.</p>
+      <div class="definition" id="def-gsn">
+        <p class="box-label">Definition</p>
+        <h3>Generative stochastic network</h3>
+        <p>Specify two conditionals and alternate them. Draw \(h^{(t)} \sim p(h \mid x^{(t-1)})\), then draw \(x^{(t)} \sim p(x \mid h^{(t)})\). The corruption of the previous section sits inside one of these conditionals, usually in the encoder, which sees a corrupted \(x^{(t-1)}\). There is no partition function to write down. The generative model is the stationary distribution of the chain, if the chain has one.</p>
+      </div>
+      <p>A sufficient condition makes that stationary distribution the data distribution. Suppose the chain is ergodic, so it has a single stationary distribution and it reaches it from any start. Suppose also that the learned conditional of the next clean visible, given its corrupted copy, equals the conditional that the data distribution itself would assign under the same corruption. Then the data distribution is stationary for the chain: a step that corrupts a data point and reconstructs it from the true posterior returns a fresh data point. Ergodicity promotes “stationary” to “the distribution the chain converges to.”</p>
+      <p>Training therefore has a target that looks like a supervised conditional, a regression or a classification from corrupted input to clean input. The design problem is to keep the one-step conditional faithful and to keep the iteration mixing. An energy whose \(Z\) you can handle is no longer the object you have to write down.</p>
+      <p>The condition fails quietly. A network can reconstruct training points accurately and still implement a conditional that is not the data posterior of the corruption. The one-step training loss can be small while the stationary distribution of the iteration is not the data. Faithfulness has to be faithfulness to that posterior, not merely a low reconstruction error on the training set. Mixing is a separate demand: the two-blob chain of the previous section can be an accurate local denoiser and still never jump.</p>
 
       <h2 id="sec-other-gen"><span class="sec-num">20.13</span> Other generation schemes</h2>
-      <p>Generative moment matching minimises a distance between the mean of a feature map on the data and the mean of the same feature map on generated samples. With a sufficiently rich feature map the distance metrises a weak convergence of distributions, and the training loop never evaluates a likelihood. Diffusion and annealing schemes run a fixed noising process forward and train a reverse process, which is denoising score matching at many noise levels organised into a sampler. A fully visible belief network is the autoregressive factorisation already mentioned, valued because its likelihood is a sum of conditionals one can add up. Each scheme picks a different intractable quantity to avoid and a different quantity to measure instead.</p>
+      <p>Each scheme below avoids one intractable quantity and is scored by a different one. The template is the same as in 20.8: what is minimised, what is never computed, and how the procedure fails when the substitute is weak.</p>
+      <p><strong>Generative moment matching.</strong> Choose a feature map \(\varphi\). Minimise a distance between mean embeddings, \(\big\|\mathbb{E}_{\mathrm{data}}[\varphi(x)] - \mathbb{E}_{\varepsilon}[\varphi(G(\varepsilon))]\big\|\). With a rich enough kernel this distance metrises weak convergence, so driving it to zero drives \(p_G\) to the data in that topology. The training loop never evaluates a likelihood and never estimates \(Z\). A weak feature map can be matched exactly while the two distributions still differ on anything \(\varphi\) ignores. The failure is a small distance that does not mean a small difference in distribution.</p>
+      <p><strong>Diffusion and annealing.</strong> Run a fixed noising process forward, from data toward a simple noise distribution, on a schedule of noise levels. Train a reverse step that denoises. At each noise level that reverse step is <a href="ch18.html#sec-dsm">denoising score matching</a>. Sampling starts from noise and applies the reverse steps in order. The likelihood of the data is not required. The failure is local in the schedule and global in the sample: a bad score at one noise level sends the trajectory off the data, and later steps do not know that the path was already wrong.</p>
+      <p><strong>Fully visible belief network.</strong> This is the autoregressive factorisation of 20.10, valued here because the log likelihood is a sum of conditionals you can add up on a held-out point. Nothing is avoided inside the likelihood. The cost is the sample, which is sequential in the dimension, and the coordinate order, which the factorisation does not justify. An order that asks an early conditional to carry a long-range dependence makes that conditional do work a different order would have handled later, when more of \(x\) had been seen.</p>
 
       <h2 id="sec-eval"><span class="sec-num">20.14</span> Evaluating generative models</h2>
-      <p>A low negative log-likelihood means the model assigns mass to the test points. It does not mean samples look right: a model can smear mass over the test points and over a great deal of nonsense, and the likelihood will reward the coverage. A sharp sample can come from a model that ignores most modes, and a visual inspection will not see the missing modes. Parzen-window estimates of a likelihood from samples are sensitive to the window width and can rank a memorised training set above a model that generalises. A sample quality score that was itself fit on a classifier trained on the same data can be exploited by a generator that matches the classifier’s features and not the data.</p>
-      <p>The evaluation that matches the use is the one to report. Likelihood, when it is tractable or when the estimator of \(Z\) is identified, measures compression and coverage. Samples drawn with a fixed, published procedure measure what the sampler actually produces. A downstream task — a classifier trained on generated data and tested on real data — measures whether the missing modes mattered. Reporting one of these as if it were the others is how generative papers disagree while quoting numbers.</p>
+      <p>The models in this chapter are trained on different substitutes for \(\log p(x)\). A number computed after training answers a specific question, and the questions disagree.</p>
+      <div class="definition" id="def-eval">
+        <p class="box-label">Definition</p>
+        <h3>Three different questions</h3>
+        <ul class="clean">
+          <li><strong>Likelihood.</strong> The average of \(\log p(x)\) on test points, when it is tractable or when the estimator of \(Z\) is identified. It measures coverage and compression. It is high when the model puts mass on the test points. It does not fall merely because the model also puts mass on nonsense, as long as the test points themselves keep their share.</li>
+          <li><strong>Samples from a fixed procedure.</strong> Draws produced by the published sampler, inspected or scored as draws. They show what the sampler emits. A sharp draw can come from a model that ignores most modes, and a finite gallery of draws will not display the modes that were never visited.</li>
+          <li><strong>A downstream task.</strong> A classifier trained on generated data and tested on real data. It measures whether the modes the generator missed were modes the task needed. A different task can rank the same generator differently.</li>
+        </ul>
+      </div>
+      <p>Two substitutes for these questions are easy to misread. A Parzen-window estimate builds a kernel density from samples and reads off a likelihood. The number depends on the window width. A width that is kind to a memorised training set can rank memorisation above a model that spreads mass in a way the test points actually need. Comparing models at one untuned width is not a comparison of likelihoods. A sample-quality score that was itself fit on a classifier trained on the same data can be driven up by a generator that matches the classifier’s features and not the data. The score then measures agreement with the classifier, which is a fourth question, and it should be reported as that.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 130" role="img" aria-label="One model covers both modes and the gap. Another covers a single mode sharply.">
           <g class="fill-none faint" stroke-width="1.4">
@@ -298,7 +538,19 @@
       </div>
 
       <h2 id="sec-conclusion"><span class="sec-num">20.15</span> Conclusion</h2>
-      <p>The book’s arc runs from the linear algebra and probability that make a gradient meaningful, through the feedforward, convolutional, and recurrent families one trains with that gradient, to models that describe a joint distribution rather than a conditional. The joint models are more honest about uncertainty and harder to fit. The hardness is specific: a sum over configurations, a posterior over latents, or a sample through a discrete choice. Each of Chapters 17 to 19 removed one of those obstacles by an approximation with a proof one can check, and each approximation fails in a way the proof names. A new generative architecture is a proposal about which obstacle one would rather have.</p>
+      <p>A joint distribution forces a choice about which quantity stays intractable. An energy model leaves a partition function. Chapters 17 and 18 are how a gradient survives that sum, and sections 20.1 to 20.8 are what the resulting moment-matching looks like once the energy is a Boltzmann machine. A directed latent variable leaves a posterior. Chapter 19’s bound, plus the reparameterisation in 20.9, is how a gradient survives that integral, and the gradient is a gradient of the bound. The gap, a KL divergence, is not computed. An autoregressive factorisation leaves neither. Its sample walks the coordinates in order, and its likelihood is a sum you can add up.</p>
+      <p>The ranking depends on which question you ask. Likelihood ranks the model that covers test points. A gallery of samples ranks the model that is sharp where it bothers to look. A downstream classifier ranks the model whose missing modes mattered for that task. On the two blobs of section 20.14, likelihood picks the wide Gaussian, a glance at the samples picks the single blob, and the classifier fails on both, for different reasons.</p>
+      <p>A new generative architecture is a choice of which quantity to leave intractable, and of which question the report will answer. The approximations that make training possible fail in ways the earlier proofs already name: a chain that has not mixed, a recognition model fit to the wrong distribution, a bound whose gap the training loop never computes, and a discriminator that has not reached the discriminator the equilibrium theorem assumes.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Four calculations to redo with the page closed</h3>
+        <ul class="clean">
+          <li>Two binary units, bias zero, coupling \(w\). Write \(E(1,1)\), the conditional \(p(x_1 = 1 \mid x_2 = 1)\), and the derivative of \(\log p(1,1)\) at \(w = 0\).</li>
+          <li>One visible unit and one hidden unit, all parameters zero, data \(v = 1\). Write the positive-phase moment \(\mathbb{E}[vh]\) and the model moment, and the sign of the update for \(W\).</li>
+          <li>\(z = \mu + \sigma \varepsilon\) and \(f(z) = z^2\). Show that the reparameterised derivative in \(\mu\) averages to \(2\mu\).</li>
+          <li>Two separated blobs, model A covering both and the gap, model B covering one blob. Say which model wins on mean test log density, which wins on a glance at the samples, and which fact about the logarithm makes those winners differ.</li>
+        </ul>
+      </div>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 20, <a href="https://www.deeplearningbook.org/contents/generative_models.html">deeplearningbook.org/contents/generative_models.html</a>.</p>
       <nav class="pager" aria-label="Chapter">
