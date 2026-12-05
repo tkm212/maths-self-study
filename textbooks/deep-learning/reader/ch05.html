@@ -58,6 +58,7 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 5</p>
       <ol>
+        <li><a href="#def-notation">Notation</a></li>
         <li><a href="#sec-algorithms">5.1 Learning algorithms</a></li>
         <li><a href="#sec-capacity">5.2 Capacity</a></li>
         <li><a href="#sec-validation">5.3 Validation</a></li>
@@ -76,7 +77,19 @@
       <h1>Machine learning basics</h1>
       <p class="lede">The previous chapters built maps, probabilities, and a way to follow a gradient. This chapter says what it means for a map fitted on one set of examples to be any good on the next set, and it derives the losses that deep models actually train.</p>
 
+      <div class="definition" id="def-notation">
+        <p class="box-label">Notation</p>
+        <h3>Letters for this chapter</h3>
+        <ul class="clean">
+          <li>\(x\) is an input and \(y\) is a target. A training set has \(m\) examples, written \(x^{(i)}\) and \(y^{(i)}\).</li>
+          <li>\(\theta\) is the parameter being fitted. \(\hat\theta_m\) is an estimator built from \(m\) examples. \(\hat f\) is a fitted predictor.</li>
+          <li>\(p(x; \theta)\) is a model density. \(p(y \mid x; \theta)\) is a conditional model. The semicolon means \(\theta\) is not a random variable inside the likelihood.</li>
+          <li>\(\ell(\theta)\) is a log-likelihood. \(L(\theta)\) is a loss, usually an average of per-example terms \(\ell_i(\theta)\). \(\eta\) is a step length.</li>
+        </ul>
+      </div>
+
       <h2 id="sec-algorithms"><span class="sec-num">5.1</span> Learning algorithms</h2>
+      <p>What three words have to be filled in before an algorithm is a learning algorithm, and why is the training loss not one of them?</p>
       <p>Mitchell’s checklist is still the cleanest definition. A learning algorithm improves a <strong>performance measure</strong> on a <strong>task</strong>, using <strong>experience</strong>. For the algorithms in this chapter the task is to predict a target from an input, or to describe the input itself. The experience is a data set of examples. The performance measure is a scalar we can estimate on data the optimiser was not allowed to fit.</p>
       <div class="definition" id="def-example">
         <p class="box-label">Definition</p>
@@ -86,6 +99,7 @@
       <p>Experience comes in a few kinds. <strong>Supervised</strong> learning observes pairs \((x, y)\). <strong>Unsupervised</strong> learning observes \(x\) alone. <strong>Reinforcement</strong> learning observes the consequences of actions, often with a delay, and is outside this chapter. A semi-supervised set mixes a few labels into a large unlabelled collection. The mathematics of the first two already forces every idea that follows: capacity, a held-out set, and an estimator with bias and variance.</p>
 
       <h2 id="sec-capacity"><span class="sec-num">5.2</span> Capacity, overfitting, underfitting</h2>
+      <p>When is a family too small to fit the training set, and when does a small training error stop being evidence of a good predictor?</p>
       <div class="definition" id="def-capacity">
         <p class="box-label">Definition</p>
         <h3>Capacity and generalisation</h3>
@@ -125,6 +139,7 @@
       </div>
 
       <h2 id="sec-validation"><span class="sec-num">5.3</span> Hyperparameters and validation sets</h2>
+      <p>Which choices are illegal to score on the training set, and which split still leaks if the rows are not independent?</p>
       <p>Parameters are set by the training objective. <strong>Hyperparameters</strong> choose the objective and the family: degree, penalty strength, width, learning rate, when to stop. If those choices are scored on the training set, the selection procedure will prefer the choice that memorised. If they are scored on the final test set, the published number memorises the test set instead. The fix is a third split.</p>
       <div class="definition" id="def-validation">
         <p class="box-label">Definition</p>
@@ -135,6 +150,7 @@
       <p>A split has to respect the dependence in the data. Random rows from a time series leak the future into the past. Random patches from one image leak the image into both sides. The validation estimate is an estimate of error on the distribution the split actually simulated. If that is not the deployment distribution, the estimate answers a different question. No later theorem repairs a split that does not match the task.</p>
 
       <h2 id="sec-estimators"><span class="sec-num">5.4</span> Point estimation, bias, and variance</h2>
+      <p>In what two different ways can an estimator miss, and which term of squared error does a larger family tend to increase?</p>
       <p>An <strong>estimator</strong> is a function of a sample, written \(\hat\theta_m\) when it is built from \(m\) examples, intended to land near some quantity \(\theta\). The quantity might be a parameter of a distribution or the value of a regression function at a point. Bias and variance describe two different ways \(\hat\theta_m\) can miss.</p>
       <div class="definition" id="def-bias-variance">
         <p class="box-label">Definition</p>
@@ -175,8 +191,14 @@
       </details>
       <p>Read the three terms as a budget. Irreducible noise \(\sigma^2\) is present even for the true \(f\). Bias is the systematic miss of a family that cannot represent \(f\), or of an estimator pulled toward a point by a penalty. Variance is the jitter of \(\hat f\) across possible training sets. A larger family can lower bias and raise variance. Data lowers variance. The polynomial example is this identity with the noise term held fixed.</p>
       <p>Squared error is special because the cross term dies. Classification error does not split this cleanly. The design moral still travels: procedures that fit the training sample more tightly pay a variance cost, and the cost is invisible if you only look at training error.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>A predictor that is right on average and useless on a draw</h3>
+        <p>Let \(f(x_0) = 0\) and let there be no noise, so \(\sigma^2 = 0\). Suppose the fitted value \(\hat f(x_0)\) is \(+1\) or \(-1\) with equal probability, depending on the training set. Then \(\mathbb{E}[\hat f(x_0)] = 0\), the bias is \(0\), and \(\operatorname{Var}(\hat f(x_0)) = 1\). The decomposition says the expected squared error is \(0 + 1 + 0 = 1\). Every individual fit misses by \(1\). Averaging the fits would hit the target, and no single training run does. A larger family can produce this pattern: unbiased across training sets, and high variance on each one.</p>
+      </div>
 
       <h2 id="sec-mle"><span class="sec-num">5.5</span> Maximum likelihood estimation</h2>
+      <p>Which function of the sample is differentiated, and what divergence is being minimised when that function is maximised?</p>
       <div class="definition" id="def-likelihood">
         <p class="box-label">Definition</p>
         <h3>Likelihood</h3>
@@ -222,6 +244,15 @@
         </ol>
         </div>
       </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Two observations from a Gaussian</h3>
+        <p>Let the sample be \(0\) and \(2\), so \(m = 2\). The critical point above is \(\hat\mu = (0+2)/2 = 1\) and</p>
+        \[
+          \hat\sigma^2 = \frac{1}{2}\bigl((0-1)^2 + (2-1)^2\bigr) = 1.
+        \]
+        <p>The unbiased sample variance would divide by \(m-1 = 1\) and equal \(2\). The likelihood divides by \(m\). Both estimators converge to the true variance as \(m\) grows. At \(m = 2\) they disagree by a factor of two, and the likelihood is the one the derivative set to zero. Unbiasedness was a different criterion, and it was not the one being optimised.</p>
+      </div>
 
       <details class="proof" id="proof-linear-regression-mle">
         <summary>
@@ -330,6 +361,7 @@
       </details>
 
       <h2 id="sec-bayesian"><span class="sec-num">5.6</span> Bayesian statistics</h2>
+      <p>What does a prior change about the output of inference, and which part of that output does a penalty keep?</p>
       <p>Maximum likelihood returns a point \(\hat\theta\). A Bayesian calculation returns the distribution \(p(\theta \mid x)\) from <a href="ch03.html#proof-posterior">Proof 3.7</a>. The likelihood is the same function. The prior \(p(\theta)\) is new, and the output is a whole measure rather than an argmax.</p>
       <p>Predictions marginalise the parameter instead of plugging in a point:</p>
       \[
@@ -340,6 +372,7 @@
       <p>The practical objection is computation. The normalising constant of \(p(\theta \mid \mathcal{D})\) is an integral over every weight of a network. Approximations exist. Part I only needs the identity that makes them approximations of the right thing, and the warning that a flat improper prior does not always give a normalisable posterior. “Flat” is a coordinate-dependent claim: a uniform density on \(\sigma\) is not uniform on \(\log \sigma\).</p>
 
       <h2 id="sec-supervised"><span class="sec-num">5.7</span> Supervised learning algorithms</h2>
+      <p>What changes from one classical supervised method to the next: the family, the loss, or both?</p>
       <p>The conditional-likelihood recipe specialises to the classical supervised methods. They differ in the family \(p(y \mid x; \theta)\), or in a surrogate loss when a likelihood is inconvenient.</p>
       <p><strong>Linear regression</strong> is Proof 5.3. The function is linear in the weights, not necessarily in the raw input: polynomial features, splines, and fixed nonlinear embeddings are still linear regression. The normal equations apply as soon as the design matrix is what multiplies \(w\).</p>
       <p><strong>Logistic regression</strong> is Proof 5.6. There is no closed form. The loss is convex in \(w\), so gradient methods reach the global minimum when one exists. Separation of the two classes sends \(\lVert w \rVert\) to infinity and the probabilities to 0 and 1; a penalty keeps the weights finite.</p>
@@ -348,12 +381,14 @@
       <p><strong>Decision trees</strong> partition the input by a sequence of axis-aligned tests and predict a constant on each leaf. An unpruned tree has enough capacity to isolate single training points. Pruning, a minimum leaf size, or a random forest’s averaging are variance-reduction devices sitting on top of a high-variance base learner. The bias–variance split does not require the base learner to be a polynomial.</p>
 
       <h2 id="sec-unsupervised"><span class="sec-num">5.8</span> Unsupervised learning algorithms</h2>
+      <p>Without a label, which number is still a performance measure, and which popular one is not a measure of prediction?</p>
       <p>Without labels, the performance measure has to be a property of \(p(x)\) or of a representation of \(x\). Two standards cover a great deal.</p>
       <p><strong>Principal components</strong> were derived in <a href="ch02.html#proof-pca">Proof 2.9</a>. The representation is the score vector \(z = W(x - \mu)\) of the first \(k\) eigenvectors of the covariance, and the reconstruction is linear. The kept fraction of trace is a performance measure that does not require labels. It is not a measure of downstream prediction quality. A direction of small variance can still be the direction that predicts \(y\).</p>
       <p><strong>\(k\)-means</strong> seeks centres \(c_1, \ldots, c_k\) and assignments that minimise \(\sum_i \lVert x^{(i)} - c_{a(i)} \rVert_2^2\). Alternating between assigning each point to the nearest centre and replacing each centre by the mean of its points cannot increase the objective, and the objective is nonnegative, so the alternation converges to a point where neither step moves. The point need not be global. The objective is within-cluster variance, a relative of the trace identity in PCA, with the subspace constraint replaced by a discrete partition.</p>
       <p>A density model — a mixture, a directed model with latent variables — is the unsupervised analogue of maximum likelihood. The likelihood is \(\prod_i p(x^{(i)}; \theta)\), often with latent variables marginalised. Learning the density and learning a representation are close when the representation is the latent variable that makes the conditional \(p(x \mid z)\) simple.</p>
 
       <h2 id="sec-sgd"><span class="sec-num">5.9</span> Stochastic gradient descent</h2>
+      <p>When is a gradient computed on a subset still aimed, in expectation, at the gradient of the full training loss?</p>
       <p>The losses above are averages over the training set. Their gradients are averages of per-example gradients. When \(m\) is large, computing the average exactly before every step is wasteful: the gradient of a million almost-duplicate terms is almost the gradient of a thousand of them.</p>
       <div class="definition" id="def-sgd">
         <p class="box-label">Definition</p>
@@ -386,6 +421,7 @@
       <p>The algorithm needs a step length. A constant \(\eta\) small enough for a smooth strongly convex loss settles into a neighbourhood whose mean squared radius is proportional to \(\eta\) and to the gradient noise. A schedule \(\eta_t \to 0\) with \(\sum_t \eta_t = \infty\) and \(\sum_t \eta_t^2 &lt; \infty\) is the classical sufficient condition for convergence to the minimiser in the convex case. Deep learning practice uses weaker schedules — a constant rate, or a rate that drops a few times — because the loss is not convex and because the noise is sometimes helpful at saddles. The unbiasedness proof does not require convexity. Convergence proofs do.</p>
 
       <h2 id="sec-recipe"><span class="sec-num">5.10</span> Building a machine learning algorithm</h2>
+      <p>Which line, if skipped, manufactures which failure from earlier in the chapter?</p>
       <p>The pieces in this chapter assemble in a fixed order. Almost every method in the rest of the book is this list with a particular choice filled in.</p>
       <ol class="steps">
         <li><strong>A data set</strong>, and a split that matches the dependence you will face at prediction time.</li>
@@ -397,6 +433,7 @@
       <p>Skipping a line is how the failure modes in this chapter are manufactured. A family with no capacity control, scored on the training loss, will report the polynomial of degree 9. An optimiser that cannot move a nonconvex loss will report underfitting that is really a failed search. A test set that was used as a validation set will report a generalisation gap that has already been fitted away.</p>
 
       <h2 id="sec-challenges"><span class="sec-num">5.11</span> Challenges that motivate depth</h2>
+      <p>Why does a method that predicts from nearby examples need exponentially many points, and what bet about functions is depth making instead?</p>
       <p>The curse of dimensionality is a statement about volume. The volume of a cube of side 1 in \(\mathbb{R}^d\) stays 1, while the volume of an inscribed ball collapses toward 0, and the fraction of the cube within distance \(\varepsilon\) of any one training point collapses with it. A method that predicts by looking at nearby examples — local averaging, \(k\)-nearest neighbours, a histogram — needs a number of examples that grows exponentially with \(d\) to keep a neighbour nearby. Smoothness assumptions replace “nearby points have similar labels” with “the function does not change faster than a Lipschitz constant,” and the same exponential remains, because a Lipschitz function on a high-dimensional domain still has many almost-independent regions.</p>
       <div class="example">
         <p class="box-label">Example</p>

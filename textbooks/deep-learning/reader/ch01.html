@@ -58,6 +58,7 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 1</p>
       <ol>
+        <li><a href="#def-notation">Notation</a></li>
         <li><a href="#sec-subject">1.1 The subject</a></li>
         <li><a href="#sec-layers">1.2 Layers</a></li>
         <li><a href="#sec-reader">1.3 Who it is for</a></li>
@@ -71,8 +72,24 @@
       <h1>Introduction</h1>
       <p class="lede">Deep learning is a way of building functions by stacking simple pieces, then fitting those pieces to data. This chapter says what that idea is for, why it returned after earlier winters, and which mathematical facts the rest of Part I has to earn.</p>
 
+      <div class="definition" id="def-notation">
+        <p class="box-label">Notation</p>
+        <h3>Letters for this chapter</h3>
+        <ul class="clean">
+          <li>\(x\) is an input. \(y\) is a target. \(\hat y\) is the model’s prediction.</li>
+          <li>\(h^{(\ell)}\) is the vector produced by layer \(\ell\). Layer \(0\) is the input, so \(h^{(0)} = x\).</li>
+          <li>\(W^{(\ell)}\) and \(b^{(\ell)}\) are the parameters of layer \(\ell\). They are what training changes.</li>
+          <li>\(\phi^{(\ell)}\) is a fixed map, chosen before training. A nonlinearity, a softmax, or the identity are all allowed.</li>
+        </ul>
+      </div>
+
       <h2 id="sec-subject"><span class="sec-num">1.1</span> The subject</h2>
-      <p>A learning algorithm searches a family of functions for one that does well on a task, judged by a number computed from examples. The task might be naming the object in a photograph, predicting the next word, or scoring a trading signal. The number is a performance measure: error rate, log-likelihood, squared loss. The examples are the experience.</p>
+      <p>What has to be named before a learning algorithm is a specific formula?</p>
+      <div class="definition" id="def-learning">
+        <p class="box-label">Definition</p>
+        <h3>Task, experience, performance</h3>
+        <p>A learning algorithm searches a family of functions for one that does well on a task, judged by a number computed from examples. The task might be naming the object in a photograph, predicting the next word, or scoring a trading signal. The number is a performance measure: error rate, log-likelihood, squared loss. The examples are the experience.</p>
+      </div>
       <p>What makes the <em>deep</em> variant specific is the shape of the family. Instead of committing in advance to a fixed set of features — edges written by hand, word counts, financial ratios — the model is allowed to build intermediate representations. Each layer transforms the representation it receives. Training moves all of those transformations together.</p>
       <div class="remark" id="remark-depth-collapses">
         <p class="box-label">Remark</p>
@@ -85,6 +102,7 @@
       </div>
 
       <h2 id="sec-layers"><span class="sec-num">1.2</span> Layers</h2>
+      <p>Once the family is a stack, what is one layer, and why does a stack of linear layers fail to be deep?</p>
       <p>Think of a representation as a vector. A grayscale image might be flattened into one long vector, or kept as a grid with channels. A sentence might be a sequence of vectors. A network is then a recipe:</p>
       \[
         h^{(1)} = \phi^{(1)}(W^{(1)} x + b^{(1)}), \qquad
@@ -110,15 +128,22 @@
           <text x="418" y="64" text-anchor="middle" font-size="15">layer 2</text>
           <text x="574" y="64" text-anchor="middle" font-size="15">ŷ</text>
         </svg>
-        <figcaption>Each layer is an affine map and a fixed nonlinearity. The parameters sit in the arrows; the nonlinearities are what stop the whole stack from collapsing into one matrix.</figcaption>
+        <figcaption>Each layer is an affine map and a fixed nonlinearity. The parameters sit in the arrows. The nonlinearities are what stop the whole stack from collapsing into one matrix.</figcaption>
       </figure>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Two linear maps are one map</h3>
+        <p>Take scalar layers with \(\phi\) the identity, \(W^{(1)} = 3\), \(b^{(1)} = 1\), \(W^{(2)} = 2\), and \(b^{(2)} = 4\). Then \(h^{(1)} = 3x + 1\) and \(\hat y = 2 h^{(1)} + 4 = 6x + 6\). The same function is a single layer with weight \(6\) and bias \(6\). No choice of the two pairs \((W^{(\ell)}, b^{(\ell)})\) produces a function outside the affine family \(x \mapsto wx + b\). The remark above is this arithmetic in every dimension: \((W^{(2)} W^{(1)}) x\) can be multiplied out before any example arrives.</p>
+      </div>
       <p>Nothing in that recipe is mysterious once three languages are in place. The parameters live in the linear algebra of <a href="ch02.html">Chapter 2</a>. The loss is a statement about probability, usually a likelihood, from <a href="ch03.html">Chapter 3</a>. Fitting the parameters is a numerical optimisation problem, from <a href="ch04.html">Chapter 4</a>. <a href="ch05.html">Chapter 5</a> assembles those pieces into the vocabulary of capacity, generalisation, and estimators.</p>
 
       <h2 id="sec-reader"><span class="sec-num">1.3</span> Who it is for</h2>
+      <p>Which mathematics does the rest of the argument assume, and which of it is re-derived here?</p>
       <p>The book this reader follows is written for people who will implement or modify learning algorithms, not only use a library. The mathematical prerequisites are calculus (derivatives, a little multivariable chain rule), comfort with matrices, and a first course in probability. Chapters 2–4 are those prerequisites, aimed at the facts the later chapters actually call.</p>
       <p>You can read this document without the dashboards, and you can run the dashboards without this document. They meet at the same objects: an eigendecomposition is a plot in the Chapter 2 dashboard and a proof <a href="ch02.html#proof-spectral">here</a>.</p>
 
       <h2 id="sec-history"><span class="sec-num">1.4</span> Three waves</h2>
+      <p>If the functional form is old, why did it look useless for long stretches and then look inevitable?</p>
       <p>The same stack of ideas has been fashionable under three names. The dates below are a sketch of emphasis, not a partition of history.</p>
       <p><strong>Cybernetics, roughly the 1940s to the 1960s.</strong> Researchers built trainable linear models and simple networks, studied the perceptron, and connected learning to control and neuroscience. A single thresholded linear unit can represent some decision rules and not others. Once that limitation was clear, and once compute and data stayed small, the programme lost momentum.</p>
       <p><strong>Connectionism, roughly the 1980s and early 1990s.</strong> Back-propagation made multilayer networks practical to train. Distributed representations — a concept spread across many units, instead of one unit per symbol — became a serious alternative to hand-built symbolic features. The algorithms worked. They did not, on the datasets and machines of the time, beat well-tuned classical methods often enough to carry the field.</p>
@@ -126,6 +151,7 @@
       <p>The useful lesson is not that one tribe won. It is that the same functional form can look useless or inevitable depending on the size of the data, the cost of a multiply, and the care taken with optimisation. Those three dependencies are why Part I spends a chapter on numerics and a chapter on generalisation before any particular architecture.</p>
 
       <h2 id="sec-scale"><span class="sec-num">1.5</span> Data, size, accuracy</h2>
+      <p>Which of the usual three trends changes the mathematics you are allowed to reach for, and which one only changes the cost of being wrong?</p>
       <p>Three trends are usually cited together, and they pull in different directions.</p>
       <p><strong>Datasets grew.</strong> A model with more capacity can fit more complicated structure, and it can also fit noise. More examples are what make the second effect smaller relative to the first. The precise split is the <a href="ch05.html#proof-bias-variance">bias–variance decomposition</a>: extra capacity can cut bias and raise variance, and variance is paid for with data. Benchmarks that jumped from tens of thousands of examples to millions changed which side of that trade was affordable.</p>
       <p><strong>Models grew.</strong> Width adds parallel features. Depth adds successive transformations. Both add parameters, and both make the optimisation problem less like the convex least-squares problem solved in closed form by the <a href="ch04.html#proof-normal-equations">normal equations</a>. The numerical chapter exists because “make it bigger” is also “make the conditioning, the step size, and the initialisation matter.”</p>
@@ -137,6 +163,7 @@
       </div>
 
       <h2 id="sec-ahead"><span class="sec-num">1.6</span> What follows</h2>
+      <p>Which results have to be in place before a later chapter is safe to open in the middle?</p>
       <p>Read in order if the subjects are rusty. If they are not, drop into the argument you need. The dependencies worth knowing before you skip:</p>
       <ul class="clean">
         <li>PCA, conditioning, and the Hessian test for least squares all sit on the <a href="ch02.html#proof-spectral">spectral theorem</a>.</li>
