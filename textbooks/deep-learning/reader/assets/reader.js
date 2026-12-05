@@ -50,6 +50,26 @@
       });
     }
 
+    function openForHash() {
+      var hash = window.location.hash;
+      if (!hash || hash.charAt(0) !== "#") return;
+      var target = document.getElementById(hash.slice(1));
+      if (!target) return;
+      var node = target;
+      while (node) {
+        if (node.tagName === "DETAILS") node.open = true;
+        node = node.parentElement;
+      }
+    }
+
+    openForHash();
+    window.addEventListener("hashchange", openForHash);
+    document.body.addEventListener("click", function (event) {
+      var link = event.target.closest ? event.target.closest("a[href*='#']") : null;
+      if (!link) return;
+      window.setTimeout(openForHash, 0);
+    });
+
     var links = Array.prototype.slice.call(document.querySelectorAll(".toc a"));
     if (!links.length || !("IntersectionObserver" in window)) return;
     var byId = {};

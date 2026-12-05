@@ -71,7 +71,7 @@ class _PageParser(HTMLParser):
                 self.duplicate_ids.append(element_id)
             self.ids.add(element_id)
         classes = set(attr.get("class", "").split())
-        if tag == "article" and "proof" in classes:
+        if tag == "details" and "proof" in classes:
             self.proof_stack.append(element_id)
         if "proof-links" in classes:
             self.link_depth += 1
@@ -90,7 +90,7 @@ class _PageParser(HTMLParser):
     def handle_endtag(self, tag: str) -> None:
         if tag == "div" and self.link_depth:
             self.link_depth -= 1
-        elif tag == "article" and self.proof_stack:
+        elif tag == "details" and self.proof_stack:
             self.proof_stack.pop()
 
 

@@ -41,31 +41,18 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 2</p>
       <ol>
-        <li><a href="#sec-objects">Arrays</a></li>
-        <li><a href="#sec-product">Products</a></li>
-        <li><a href="#sec-inverse">Identity and inverse</a></li>
-        <li><a href="#sec-span">Span and rank</a></li>
-        <li><a href="#sec-norms">Norms</a></li>
-        <li><a href="#sec-special">Special matrices</a></li>
-        <li><a href="#sec-eigen">Eigenvalues</a></li>
-        <li><a href="#sec-svd">Singular values</a></li>
-        <li><a href="#sec-pseudo">Pseudoinverse</a></li>
-        <li><a href="#sec-trace">Trace</a></li>
-        <li><a href="#sec-det">Determinant</a></li>
-        <li><a href="#sec-pca">PCA</a></li>
-        <li class="toc-group">Proofs
-          <ol>
-            <li><a href="#proof-cauchy-schwarz">2.1 Cauchy–Schwarz</a></li>
-            <li><a href="#proof-sphere-stationarity">2.2 Sphere</a></li>
-            <li><a href="#proof-distinct-eigenvectors">2.3 Distinct eigenvalues</a></li>
-            <li><a href="#proof-spectral">2.4 Spectral theorem</a></li>
-            <li><a href="#proof-svd">2.5 SVD</a></li>
-            <li><a href="#proof-pseudoinverse">2.6 Pseudoinverse</a></li>
-            <li><a href="#proof-trace-cycle">2.7 Trace</a></li>
-            <li><a href="#proof-det-eigenvalues">2.8 Determinant</a></li>
-            <li><a href="#proof-pca">2.9 PCA</a></li>
-          </ol>
-        </li>
+        <li><a href="#sec-objects">2.1 Arrays</a></li>
+        <li><a href="#sec-product">2.2 Products</a></li>
+        <li><a href="#sec-inverse">2.3 Identity and inverse</a></li>
+        <li><a href="#sec-span">2.4 Span and rank</a></li>
+        <li><a href="#sec-norms">2.5 Norms</a></li>
+        <li><a href="#sec-special">2.6 Special matrices</a></li>
+        <li><a href="#sec-eigen">2.7 Eigenvalues</a></li>
+        <li><a href="#sec-svd">2.8 Singular values</a></li>
+        <li><a href="#sec-pseudo">2.9 Pseudoinverse</a></li>
+        <li><a href="#sec-trace">2.10 Trace</a></li>
+        <li><a href="#sec-det">2.11 Determinant</a></li>
+        <li><a href="#sec-pca">2.12 PCA</a></li>
       </ol>
     </nav>
     <main id="content">
@@ -73,7 +60,7 @@
       <h1>Linear algebra</h1>
       <p class="lede">Parameters, activations, and data batches are arrays. This chapter is the part of linear algebra those arrays actually use: how they multiply, how length is measured, and how a symmetric matrix or a rectangular one breaks into independent directions.</p>
 
-      <h2 id="sec-objects">Scalars, vectors, matrices, tensors</h2>
+      <h2 id="sec-objects"><span class="sec-num">2.1</span> Scalars, vectors, matrices, tensors</h2>
       <p>A <strong>scalar</strong> is a single number, written \(s \in \mathbb{R}\). A <strong>vector</strong> of dimension \(n\) is an ordered list \(x \in \mathbb{R}^n\). This reader treats vectors as columns. A <strong>matrix</strong> \(A \in \mathbb{R}^{m \times n}\) has \(m\) rows and \(n\) columns; the entry in row \(i\) and column \(j\) is \(A_{ij}\). A <strong>tensor</strong> is an array with more than two axes. A batch of colour images is a typical order-4 tensor: example, height, width, channel.</p>
       <div class="definition" id="def-transpose">
         <p class="box-label">Definition</p>
@@ -94,7 +81,7 @@
         <p>A map \(T\) is linear when \(T(ax + by) = a\,T(x) + b\,T(y)\) for all vectors \(x, y\) and scalars \(a, b\). Every matrix defines a linear map by \(x \mapsto Ax\), and every linear map \(\mathbb{R}^n \to \mathbb{R}^m\) is represented by a matrix once bases are chosen. The standard basis vector \(e_j\) is sent to column \(j\) of that matrix.</p>
       </div>
 
-      <h2 id="sec-product">Multiplying matrices and vectors</h2>
+      <h2 id="sec-product"><span class="sec-num">2.2</span> Multiplying matrices and vectors</h2>
       <p>The product \(C = AB\) is defined when \(A\) is \(m \times n\) and \(B\) is \(n \times p\). The entries are inner products of rows with columns,</p>
       \[ C_{ij} = \sum_{k=1}^n A_{ik} B_{kj}. \]
       <p>Associativity \((AB)C = A(BC)\) is the fact behind the remark in <a href="ch01.html#remark-depth-collapses">Chapter 1</a>: a stack of linear layers multiplies out to one matrix. The product is not commutative. \(AB\) and \(BA\) may even have different shapes.</p>
@@ -113,7 +100,7 @@
         <p>The same multiply is a matrix–vector product and a list of inner products. Adding a bias is adding a constant vector afterwards. Nothing nonlinear has happened yet.</p>
       </div>
 
-      <h2 id="sec-inverse">Identity and inverse</h2>
+      <h2 id="sec-inverse"><span class="sec-num">2.3</span> Identity and inverse</h2>
       <div class="definition" id="def-identity">
         <p class="box-label">Definition</p>
         <h3>Identity and inverse</h3>
@@ -121,7 +108,7 @@
       </div>
       <p>Invertibility is the algebraic form of “the linear system \(Ax = b\) has exactly one solution.” For a square matrix the following are equivalent: \(A\) is invertible; the columns are linearly independent; \(Ax = 0\) only at \(x = 0\); \(\det A \neq 0\); \(0\) is not an eigenvalue. The determinant and eigenvalue forms are proved later, once those words exist (<a href="#proof-det-eigenvalues">Proof 2.8</a>, <a href="#proof-spectral">Proof 2.4</a>).</p>
 
-      <h2 id="sec-span">Linear dependence and span</h2>
+      <h2 id="sec-span"><span class="sec-num">2.4</span> Linear dependence and span</h2>
       <div class="definition" id="def-span">
         <p class="box-label">Definition</p>
         <h3>Span, independence, rank</h3>
@@ -130,7 +117,7 @@
       <p>Rank is the count of independent directions a layer can actually produce. A weight matrix \(W \in \mathbb{R}^{m \times n}\) with rank \(r &lt; \min(m, n)\) collapses \(\mathbb{R}^n\) onto an \(r\)-dimensional subspace. The singular value decomposition makes that count visible: rank is the number of nonzero singular values.</p>
       <p>A set of \(n\) independent vectors in \(\mathbb{R}^n\) is a <strong>basis</strong>. An <strong>orthonormal</strong> basis also satisfies \(q_i^\top q_j = \delta_{ij}\). Matrices with orthonormal columns are the rotations and reflections of the spaces they act on; they preserve inner products, \((Qx)^\top (Qy) = x^\top y\).</p>
 
-      <h2 id="sec-norms">Norms</h2>
+      <h2 id="sec-norms"><span class="sec-num">2.5</span> Norms</h2>
       <div class="definition" id="def-norm">
         <p class="box-label">Definition</p>
         <h3>Norm, and the \(L^p\) family</h3>
@@ -155,9 +142,12 @@
       \]
       <p>The fraction lies in \([-1, 1]\) exactly because of Cauchy–Schwarz, proved next. That bound is the reason a correlation, which is a cosine between centred variables, cannot exceed 1. The random-variable form is <a href="ch03.html#proof-covariance-bound">Proof 3.4</a>.</p>
 
-      <article class="proof" id="proof-cauchy-schwarz">
-        <p class="box-label">Proof 2.1</p>
-        <h3>Cauchy–Schwarz</h3>
+      <details class="proof" id="proof-cauchy-schwarz">
+        <summary>
+          <span class="box-label">Proof 2.1</span>
+          <span class="proof-name">Cauchy–Schwarz</span>
+        </summary>
+        <div class="proof-body">
         <div class="proof-links">
           <p><span class="link-label">Used by</span>
             <a rel="used-by" href="#proof-svd">SVD, the variational step</a>
@@ -178,7 +168,8 @@
           <li>Rearrange to \(\langle x, y \rangle^2 \le \lVert x \rVert^2 \lVert y \rVert^2\). Equality holds when \(x - ty = 0\), that is when \(x\) is a multiple of \(y\).</li>
           <li>The Euclidean case is the standard dot product. The same four lines, with \(\langle U, V \rangle = \mathbb{E}[UV]\), are the covariance bound in Chapter 3. The case of flattened matrices is \(|\operatorname{tr}(A^\top B)| \le \lVert A \rVert_F \lVert B \rVert_F\).</li>
         </ol>
-      </article>
+        </div>
+      </details>
 
       <p>Norms on a finite-dimensional space are equivalent: each is bounded by a constant times each of the others. In particular \(\lVert x \rVert_\infty \le \lVert x \rVert_2 \le \lVert x \rVert_1 \le \sqrt{n}\,\lVert x \rVert_2 \le n \lVert x \rVert_\infty\). Equivalence says “small” does not depend on which norm you picked. The constant does, and the constant can hide a factor of the dimension. That factor is one of the reasons a penalty that looks mild coordinatewise can be severe in a wide layer.</p>
       <p>A matrix norm can be built from a vector norm by asking how much the matrix stretches vectors. The operator norm induced by \(L^2\) is</p>
@@ -187,7 +178,7 @@
       \]
       <p><a href="#proof-svd">Proof 2.5</a> shows this number is the largest singular value. The Frobenius norm \(\lVert A \rVert_F = \sqrt{\sum_{ij} A_{ij}^2}\) treats the matrix as one long vector. It is easier to compute and larger than the operator norm: it adds the squared singular values instead of keeping only the biggest.</p>
 
-      <h2 id="sec-special">Special kinds of matrices and vectors</h2>
+      <h2 id="sec-special"><span class="sec-num">2.6</span> Special kinds of matrices and vectors</h2>
       <div class="definition" id="def-special">
         <p class="box-label">Definition</p>
         <h3>Diagonal, symmetric, orthogonal, definite</h3>
@@ -195,7 +186,7 @@
       </div>
       <p>Symmetric matrices are the ones with a full set of orthonormal eigenvectors. Covariance matrices, Hessians of twice differentiable functions at points where mixed partials agree, and Gram matrices \(X^\top X\) are all symmetric. Positive semi-definiteness of \(X^\top X\) is immediate: \(x^\top X^\top X x = \lVert Xx \rVert_2^2 \ge 0\). That one line is reused when least squares checks that a critical point is a minimum (<a href="ch04.html#proof-normal-equations">Proof 4.5</a>).</p>
 
-      <h2 id="sec-eigen">Eigendecomposition</h2>
+      <h2 id="sec-eigen"><span class="sec-num">2.7</span> Eigendecomposition</h2>
       <div class="definition" id="def-eigen">
         <p class="box-label">Definition</p>
         <h3>Eigenvector and eigenvalue</h3>
@@ -203,9 +194,12 @@
       </div>
       <p>Real matrices can have complex eigenvalues. Symmetric real matrices cannot. The next two arguments give a real eigenpair, then show that different eigenvalues force orthogonal directions, then assemble a full orthonormal basis.</p>
 
-      <article class="proof" id="proof-sphere-stationarity">
-        <p class="box-label">Proof 2.2</p>
-        <h3>A maximum on the sphere is an eigenvector</h3>
+      <details class="proof" id="proof-sphere-stationarity">
+        <summary>
+          <span class="box-label">Proof 2.2</span>
+          <span class="proof-name">A maximum on the sphere is an eigenvector</span>
+        </summary>
+        <div class="proof-body">
         <div class="proof-links">
           <p><span class="link-label">Used by</span>
             <a rel="used-by" href="#proof-spectral">spectral theorem</a>
@@ -221,11 +215,15 @@
           <li>Suppose \(2Av_\star\) is not parallel to \(v_\star\). Subtract its radial part and obtain a nonzero tangent vector \(d\) along which the directional derivative \(d^\top \nabla f(v_\star)\) is positive. Moving a short distance along the sphere in that direction, which is possible to first order, increases \(f\), contradicting maximality.</li>
           <li>Therefore \(Av_\star = \lambda v_\star\) for \(\lambda = v_\star^\top A v_\star\). A real symmetric matrix has at least one real eigenvector.</li>
         </ol>
-      </article>
+        </div>
+      </details>
 
-      <article class="proof" id="proof-distinct-eigenvectors">
-        <p class="box-label">Proof 2.3</p>
-        <h3>Distinct eigenvalues give orthogonal eigenvectors</h3>
+      <details class="proof" id="proof-distinct-eigenvectors">
+        <summary>
+          <span class="box-label">Proof 2.3</span>
+          <span class="proof-name">Distinct eigenvalues give orthogonal eigenvectors</span>
+        </summary>
+        <div class="proof-body">
         <div class="proof-links">
           <p><span class="link-label">Used by</span>
             <a rel="used-by" href="#proof-spectral">spectral theorem</a>
@@ -237,7 +235,8 @@
           <li>Symmetry gives \(v^\top A w = (Av)^\top w\), so \(\lambda v^\top w = \mu v^\top w\).</li>
           <li>Hence \((\lambda - \mu)\, v^\top w = 0\). Since \(\lambda \neq \mu\), the inner product is zero.</li>
         </ol>
-      </article>
+        </div>
+      </details>
 
       <div class="theorem" id="thm-spectral">
         <p class="box-label">Theorem</p>
@@ -245,9 +244,12 @@
         <p>Every real symmetric \(n \times n\) matrix \(A\) can be written \(A = Q \Lambda Q^\top\) with \(Q\) orthogonal and \(\Lambda\) diagonal. The diagonal entries of \(\Lambda\) are the eigenvalues, all real. The columns of \(Q\) are orthonormal eigenvectors. Equivalently, \(A = \sum_{i=1}^n \lambda_i q_i q_i^\top\).</p>
       </div>
 
-      <article class="proof" id="proof-spectral">
-        <p class="box-label">Proof 2.4</p>
-        <h3>Spectral theorem</h3>
+      <details class="proof" id="proof-spectral">
+        <summary>
+          <span class="box-label">Proof 2.4</span>
+          <span class="proof-name">Spectral theorem</span>
+        </summary>
+        <div class="proof-body">
         <div class="proof-links">
           <p><span class="link-label">Uses</span>
             <a rel="uses" href="#proof-sphere-stationarity">sphere stationarity</a>
@@ -267,7 +269,8 @@
           <li>If two of those eigenvalues differ, <a href="#proof-distinct-eigenvectors">Proof 2.3</a> says any eigenvectors attached to them — not only the ones this construction picked — are orthogonal. Inside a repeated eigenvalue the construction still produces an orthonormal basis of that eigenspace; a different basis of the same eigenspace would need to be orthonormalised by hand.</li>
           <li>Positive semi-definiteness is the statement that every \(\lambda_i \ge 0\), because \(x^\top A x = \sum_i \lambda_i (q_i^\top x)^2\). Positive definiteness is \(\lambda_i &gt; 0\) for every \(i\).</li>
         </ol>
-      </article>
+        </div>
+      </details>
 
       <div class="example">
         <p class="box-label">Example</p>
@@ -281,16 +284,19 @@
         <p>Along \((1, 1)\) the quadratic form grows three times as fast as \(\lVert x \rVert_2^2\). Along \((1, -1)\) it grows once as fast. Those two lines are the principal axes used again in <a href="#sec-pca">PCA</a>. Check the factorisation by multiplying, or check \(A(1, 1)^\top = 3(1, 1)^\top\).</p>
       </div>
 
-      <h2 id="sec-svd">Singular value decomposition</h2>
+      <h2 id="sec-svd"><span class="sec-num">2.8</span> Singular value decomposition</h2>
       <div class="definition" id="def-svd">
         <p class="box-label">Definition</p>
         <h3>Singular value decomposition</h3>
         <p>For \(A \in \mathbb{R}^{m \times n}\) an SVD is \(A = U \Sigma V^\top\) with \(U \in \mathbb{R}^{m \times m}\) and \(V \in \mathbb{R}^{n \times n}\) orthogonal and \(\Sigma\) rectangular diagonal, nonnegative, and sorted so \(\sigma_1 \ge \sigma_2 \ge \cdots \ge 0\). The \(\sigma_i\) are the <strong>singular values</strong>. Columns of \(U\) and \(V\) are left and right singular vectors.</p>
       </div>
 
-      <article class="proof" id="proof-svd">
-        <p class="box-label">Proof 2.5</p>
-        <h3>Existence of an SVD, and \(\lVert A \rVert_2 = \sigma_1\)</h3>
+      <details class="proof" id="proof-svd">
+        <summary>
+          <span class="box-label">Proof 2.5</span>
+          <span class="proof-name">Existence of an SVD, and \(\lVert A \rVert_2 = \sigma_1\)</span>
+        </summary>
+        <div class="proof-body">
         <div class="proof-links">
           <p><span class="link-label">Uses</span>
             <a rel="uses" href="#proof-spectral">spectral theorem</a>
@@ -316,7 +322,8 @@
           </li>
           <li>The bound is achieved at the first singular vectors, so \(\sup_{\lVert u \rVert=\lVert v \rVert=1} u^\top A v = \sigma_1\). The operator norm equals the same number, because \(\lVert Ax \rVert_2 = \sup_{\lVert u \rVert=1} u^\top A x\). If \(A\) is invertible, the singular values of \(A^{-1}\) are \(1/\sigma_i\), so \(\lVert A^{-1} \rVert_2 = 1/\sigma_n\).</li>
         </ol>
-      </article>
+        </div>
+      </details>
 
       <div class="example">
         <p class="box-label">Example</p>
@@ -330,16 +337,19 @@
         <p>up to completing \(U\) and \(V\) with an orthonormal second column. Indeed \(A^\top A = \operatorname{diag}(25, 0)\). The column space is the line through \((3, 4)\), and \(\lVert A \rVert_2 = 5\). Rank, number of nonzero singular values, and dimension of the column space agree.</p>
       </div>
 
-      <h2 id="sec-pseudo">The Moore–Penrose pseudoinverse</h2>
+      <h2 id="sec-pseudo"><span class="sec-num">2.9</span> The Moore–Penrose pseudoinverse</h2>
       <div class="definition" id="def-pseudoinverse">
         <p class="box-label">Definition</p>
         <h3>Pseudoinverse</h3>
         <p>From an SVD \(A = U \Sigma V^\top\), form \(\Sigma^+\) by reciprocating each positive singular value and leaving the zeros in place. The pseudoinverse is \(A^+ = V \Sigma^+ U^\top\). It agrees with \(A^{-1}\) when \(A\) is square and invertible.</p>
       </div>
 
-      <article class="proof" id="proof-pseudoinverse">
-        <p class="box-label">Proof 2.6</p>
-        <h3>Least squares and the full-rank formula</h3>
+      <details class="proof" id="proof-pseudoinverse">
+        <summary>
+          <span class="box-label">Proof 2.6</span>
+          <span class="proof-name">Least squares and the full-rank formula</span>
+        </summary>
+        <div class="proof-body">
         <div class="proof-links">
           <p><span class="link-label">Uses</span>
             <a rel="uses" href="#proof-svd">SVD</a>
@@ -362,18 +372,22 @@
           = A^+.
         \]
         <p>The left-hand side is the expression produced by calculus in <a href="ch04.html#proof-normal-equations">Proof 4.5</a>. The identity says the calculus solution and the SVD solution are the same matrix.</p>
-      </article>
+        </div>
+      </details>
 
-      <h2 id="sec-trace">The trace operator</h2>
+      <h2 id="sec-trace"><span class="sec-num">2.10</span> The trace operator</h2>
       <div class="definition" id="def-trace">
         <p class="box-label">Definition</p>
         <h3>Trace</h3>
         <p>The trace of a square matrix is the sum of its diagonal entries, \(\operatorname{tr}(A) = \sum_i A_{ii}\). It is linear. It is also the sum of the eigenvalues, once the spectral theorem applies: \(\operatorname{tr}(Q\Lambda Q^\top) = \operatorname{tr}(\Lambda)\).</p>
       </div>
 
-      <article class="proof" id="proof-trace-cycle">
-        <p class="box-label">Proof 2.7</p>
-        <h3>The trace is cyclic</h3>
+      <details class="proof" id="proof-trace-cycle">
+        <summary>
+          <span class="box-label">Proof 2.7</span>
+          <span class="proof-name">The trace is cyclic</span>
+        </summary>
+        <div class="proof-body">
         <div class="proof-links">
           <p><span class="link-label">Used by</span>
             <a rel="used-by" href="#proof-pca">principal components</a>
@@ -387,14 +401,18 @@
           <li>For three factors, \(\operatorname{tr}(ABC) = \operatorname{tr}(BCA) = \operatorname{tr}(CAB)\), by applying the two-factor identity to \((AB)\) and \(C\). In particular \(\operatorname{tr}(Q \Lambda Q^\top) = \operatorname{tr}(\Lambda Q^\top Q) = \operatorname{tr}(\Lambda)\) when \(Q\) is orthogonal.</li>
           <li>The Frobenius norm is a trace: \(\lVert A \rVert_F^2 = \operatorname{tr}(A^\top A) = \sum_i \sigma_i^2\), the last step by the SVD and the previous line.</li>
         </ol>
-      </article>
+        </div>
+      </details>
 
-      <h2 id="sec-det">The determinant</h2>
+      <h2 id="sec-det"><span class="sec-num">2.11</span> The determinant</h2>
       <p>The determinant of a square matrix is the signed volume of the parallelepiped spanned by its columns. It is zero exactly when the columns are dependent. It is multiplicative, \(\det(AB) = \det(A)\det(B)\), and \(\det(A^\top) = \det(A)\). For a triangular matrix it is the product of the diagonal entries. Those properties determine it; the eigenvalue formula is the one Chapter 3 needs for a Gaussian.</p>
 
-      <article class="proof" id="proof-det-eigenvalues">
-        <p class="box-label">Proof 2.8</p>
-        <h3>Determinant of a symmetric matrix</h3>
+      <details class="proof" id="proof-det-eigenvalues">
+        <summary>
+          <span class="box-label">Proof 2.8</span>
+          <span class="proof-name">Determinant of a symmetric matrix</span>
+        </summary>
+        <div class="proof-body">
         <div class="proof-links">
           <p><span class="link-label">Uses</span>
             <a rel="uses" href="#proof-spectral">spectral theorem</a>
@@ -409,19 +427,23 @@
           <li>\(\Lambda\) is diagonal, so \(\det(\Lambda) = \prod_i \lambda_i\). Therefore \(\det(A) = \prod_i \lambda_i\).</li>
           <li>The same identity reads on singular values, for a square matrix, as \(|\det(A)| = \prod_i \sigma_i\), because the eigenvalues of \(A^\top A\) are \(\sigma_i^2\) and \(\det(A^\top A) = \det(A)^2\).</li>
         </ol>
-      </article>
+        </div>
+      </details>
       <p>For a general real square matrix the determinant is still the product of the eigenvalues over \(\mathbb{C}\), counted with multiplicity. The symmetric case is the one used for covariance matrices, and it stays inside the reals. A matrix is invertible if and only if none of those factors is zero.</p>
 
-      <h2 id="sec-pca">Principal components analysis</h2>
+      <h2 id="sec-pca"><span class="sec-num">2.12</span> Principal components analysis</h2>
       <p>Suppose rows of \(X \in \mathbb{R}^{m \times n}\) are observations. Let \(\mu^\top\) be the average row and \(X_c\) the matrix with \(\mu\) removed from each row. The sample covariance is the symmetric positive semi-definite matrix</p>
       \[
         \Sigma = \frac{1}{m-1} X_c^\top X_c.
       \]
       <p>A unit vector \(w\) scores each centred example by the scalar \(x^\top w\). The sample variance of those scores is \(w^\top \Sigma w\). PCA asks for the directions that make this variance large, and that are orthogonal to the directions already chosen.</p>
 
-      <article class="proof" id="proof-pca">
-        <p class="box-label">Proof 2.9</p>
-        <h3>Principal components are eigenvectors</h3>
+      <details class="proof" id="proof-pca">
+        <summary>
+          <span class="box-label">Proof 2.9</span>
+          <span class="proof-name">Principal components are eigenvectors</span>
+        </summary>
+        <div class="proof-body">
         <div class="proof-links">
           <p><span class="link-label">Uses</span>
             <a rel="uses" href="#proof-spectral">spectral theorem</a>
@@ -444,7 +466,8 @@
           <li>Total variance is the trace. By <a href="#proof-trace-cycle">Proof 2.7</a>, \(\operatorname{tr}(\Sigma) = \operatorname{tr}(\Lambda) = \sum_i \lambda_i\). The first \(k\) components therefore keep the fraction \((\lambda_1 + \cdots + \lambda_k) / \sum_i \lambda_i\) of the total variance.</li>
           <li>The same axes come from the data matrix. An SVD \(X_c = U \Sigma_x V^\top\) has \(X_c^\top X_c = V \Sigma_x^\top \Sigma_x V^\top\), so the right singular vectors are the eigenvectors of the Gram matrix, hence of \(\Sigma\), and \(\lambda_i\) is proportional to \(\sigma_i^2\). Keeping the first \(k\) singular components is the rank-\(k\) reconstruction whose squared Frobenius error is the tail \(\sum_{i &gt; k} \sigma_i^2\), because \(\lVert X_c \rVert_F^2 = \sum_i \sigma_i^2\) by the trace identity in Proof 2.7.</li>
         </ol>
-      </article>
+        </div>
+      </details>
 
       <div class="remark">
         <p class="box-label">Remark</p>

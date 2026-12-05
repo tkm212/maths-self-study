@@ -227,6 +227,16 @@ h2 {
   padding-top: 0.4rem;
 }
 
+.sec-num {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+
 h3 { font-size: 1.25rem; margin: 1.6rem 0 0.4rem; }
 
 p { margin: 0.75rem 0; text-wrap: pretty; }
@@ -246,6 +256,49 @@ p { margin: 0.75rem 0; text-wrap: pretty; }
 .theorem { border-left: 4px solid var(--theorem); }
 .lemma { border-left: 4px solid var(--lemma); }
 .proof { background: var(--proof-bg); border-left: 4px solid var(--proof); }
+
+details.proof {
+  padding: 0;
+}
+
+details.proof summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.75rem;
+  padding: 0.8rem 1rem 0.8rem 0.85rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+details.proof summary::-webkit-details-marker { display: none; }
+
+details.proof summary::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-top: 0.15rem;
+  border-right: 2px solid var(--proof);
+  border-bottom: 2px solid var(--proof);
+  transform: rotate(-45deg);
+  flex: none;
+}
+
+details.proof[open] summary::before {
+  transform: rotate(45deg);
+  margin-top: 0;
+}
+
+.proof-name {
+  font-family: var(--display);
+  font-size: 1.15rem;
+  color: var(--ink);
+}
+
+.proof-body {
+  padding: 0.15rem 1.05rem 0.95rem;
+  border-top: 1px solid var(--line);
+}
 .example { border-left: 4px solid var(--faint); }
 .remark { border-style: dashed; }
 
@@ -268,7 +321,7 @@ p { margin: 0.75rem 0; text-wrap: pretty; }
   font-size: 1.2rem;
 }
 
-.proof > p {
+.proof-body > p {
   color: var(--ink);
 }
 
