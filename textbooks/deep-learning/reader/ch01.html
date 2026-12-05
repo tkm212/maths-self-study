@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 1. Introduction — Deep Learning, Part I</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("dl-theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560&family=Literata:ital,opsz,wght@0,7..72,460;0,7..72,650;1,7..72,460&family=Outfit:wght@450;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>
+  <script defer src="assets/reader.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html">Deep Learning · Part I</a>
+    <nav class="crumbs" aria-label="Chapters">
+      <a href="index.html">Contents</a>
+      <a href="ch01.html" aria-current="page">1</a>
+      <a href="ch02.html">2</a>
+      <a href="ch03.html">3</a>
+      <a href="ch04.html">4</a>
+      <a href="ch05.html">5</a>
+      <a href="proofs.html">Proofs</a>
+      <button id="theme-toggle" type="button">Dark mode</button>
+    </nav>
+  </header>
+  <div class="layout">
+    <nav class="toc" aria-label="On this page">
+      <p>Chapter 1</p>
+      <ol>
+        <li><a href="#sec-subject">The subject</a></li>
+        <li><a href="#sec-layers">Layers</a></li>
+        <li><a href="#sec-reader">Who it is for</a></li>
+        <li><a href="#sec-history">Three waves</a></li>
+        <li><a href="#sec-scale">Data, size, accuracy</a></li>
+        <li><a href="#sec-ahead">What follows</a></li>
+      </ol>
+    </nav>
+    <main id="content">
+      <p class="kicker">Chapter 1</p>
+      <h1>Introduction</h1>
+      <p class="lede">Deep learning is a way of building functions by stacking simple pieces, then fitting those pieces to data. This chapter says what that idea is for, why it returned after earlier winters, and which mathematical facts the rest of Part I has to earn.</p>
+
+      <h2 id="sec-subject">The subject</h2>
+      <p>A learning algorithm searches a family of functions for one that does well on a task, judged by a number computed from examples. The task might be naming the object in a photograph, predicting the next word, or scoring a trading signal. The number is a performance measure: error rate, log-likelihood, squared loss. The examples are the experience.</p>
+      <p>What makes the <em>deep</em> variant specific is the shape of the family. Instead of committing in advance to a fixed set of features — edges written by hand, word counts, financial ratios — the model is allowed to build intermediate representations. Each layer transforms the representation it receives. Training moves all of those transformations together.</p>
+      <div class="remark" id="remark-depth-collapses">
+        <p class="box-label">Remark</p>
+        <h3>Why the pieces cannot all be linear</h3>
+        <p>If every layer is a matrix multiplication, the whole stack is one matrix. For maps \(T\) and \(S\),</p>
+        \[
+          (T \circ S)(x) = T(S(x)),
+        \]
+        <p>and the composition of linear maps is linear. In coordinates, \((AB)x = A(Bx)\), so a product of weight matrices can be multiplied out before any data arrives. Depth, by itself, adds nothing until a layer does something a matrix cannot: a pointwise nonlinearity, a normalisation, a discrete choice. That identity is the first reason <a href="ch02.html#sec-product">matrix multiplication</a> and the later discussion of <a href="ch05.html#sec-challenges">what linear models cannot represent</a> belong in the same book. The algebraic check is the opening step of <a href="ch02.html#sec-product">§2.2</a>.</p>
+      </div>
+
+      <h2 id="sec-layers">Layers</h2>
+      <p>Think of a representation as a vector. A grayscale image might be flattened into one long vector, or kept as a grid with channels. A sentence might be a sequence of vectors. A network is then a recipe:</p>
+      \[
+        h^{(1)} = \phi^{(1)}(W^{(1)} x + b^{(1)}), \qquad
+        h^{(2)} = \phi^{(2)}(W^{(2)} h^{(1)} + b^{(2)}), \qquad
+        \hat y = \phi^{(L)}(W^{(L)} h^{(L-1)} + b^{(L)}).
+      \]
+      <p>\(W^{(\ell)}\) and \(b^{(\ell)}\) are parameters. \(\phi^{(\ell)}\) is a fixed nonlinearity, or an output map such as a softmax. Learning means choosing the parameters so that \(\hat y\) scores well under a loss, on examples drawn from the same process that will produce future inputs.</p>
+      <p>Nothing in that recipe is mysterious once three languages are in place. The parameters live in the linear algebra of <a href="ch02.html">Chapter 2</a>. The loss is a statement about probability, usually a likelihood, from <a href="ch03.html">Chapter 3</a>. Fitting the parameters is a numerical optimisation problem, from <a href="ch04.html">Chapter 4</a>. <a href="ch05.html">Chapter 5</a> assembles those pieces into the vocabulary of capacity, generalisation, and estimators.</p>
+
+      <h2 id="sec-reader">Who it is for</h2>
+      <p>The book this reader follows is written for people who will implement or modify learning algorithms, not only use a library. The mathematical prerequisites are calculus (derivatives, a little multivariable chain rule), comfort with matrices, and a first course in probability. Chapters 2–4 are those prerequisites, aimed at the facts the later chapters actually call.</p>
+      <p>You can read this document without the dashboards, and you can run the dashboards without this document. They meet at the same objects: an eigendecomposition is a plot in the Chapter 2 dashboard and a proof <a href="ch02.html#proof-spectral">here</a>.</p>
+
+      <h2 id="sec-history">Three waves</h2>
+      <p>The same stack of ideas has been fashionable under three names. The dates below are a sketch of emphasis, not a partition of history.</p>
+      <p><strong>Cybernetics, roughly the 1940s to the 1960s.</strong> Researchers built trainable linear models and simple networks, studied the perceptron, and connected learning to control and neuroscience. A single thresholded linear unit can represent some decision rules and not others. Once that limitation was clear, and once compute and data stayed small, the programme lost momentum.</p>
+      <p><strong>Connectionism, roughly the 1980s and early 1990s.</strong> Back-propagation made multilayer networks practical to train. Distributed representations — a concept spread across many units, instead of one unit per symbol — became a serious alternative to hand-built symbolic features. The algorithms worked. They did not, on the datasets and machines of the time, beat well-tuned classical methods often enough to carry the field.</p>
+      <p><strong>Deep learning, from about 2006.</strong> The name marks a return to deep stacks, first with a wave of unsupervised pretraining, then with a plainer recipe that turned out to be enough: large labelled sets, deeper and wider models, rectified linear units, better initialisation, and stochastic gradient methods on fast hardware. Speech and image benchmarks moved by margins that were hard to attribute to a single trick.</p>
+      <p>The useful lesson is not that one tribe won. It is that the same functional form can look useless or inevitable depending on the size of the data, the cost of a multiply, and the care taken with optimisation. Those three dependencies are why Part I spends a chapter on numerics and a chapter on generalisation before any particular architecture.</p>
+
+      <h2 id="sec-scale">Data, size, accuracy</h2>
+      <p>Three trends are usually cited together, and they pull in different directions.</p>
+      <p><strong>Datasets grew.</strong> A model with more capacity can fit more complicated structure, and it can also fit noise. More examples are what make the second effect smaller relative to the first. The precise split is the <a href="ch05.html#proof-bias-variance">bias–variance decomposition</a>: extra capacity can cut bias and raise variance, and variance is paid for with data. Benchmarks that jumped from tens of thousands of examples to millions changed which side of that trade was affordable.</p>
+      <p><strong>Models grew.</strong> Width adds parallel features. Depth adds successive transformations. Both add parameters, and both make the optimisation problem less like the convex least-squares problem solved in closed form by the <a href="ch04.html#proof-normal-equations">normal equations</a>. The numerical chapter exists because “make it bigger” is also “make the conditioning, the step size, and the initialisation matter.”</p>
+      <p><strong>Measured accuracy grew, and so did the cost of being wrong.</strong> Once systems were good enough to sit inside products — transcription, translation, recognition — the remaining errors stopped being a leaderboard detail. That is an engineering fact sitting on top of a statistical one: test error on a held-out set, as in <a href="ch05.html#sec-validation">validation</a>, is the number that has to move, not training error.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>A scale that changes the mathematics you reach for</h3>
+        <p>Solving a linear least-squares problem with \(m\) examples and \(n\) features by forming \(X^\top X\) and factorising it is reasonable when \(n\) is a few thousand. A convolutional network or a language model can have \(n\) in the millions or billions, and \(m\) larger still. Nobody forms the normal matrix. The algorithm that replaces it is <a href="ch05.html#proof-sgd-unbiased">stochastic gradient descent</a>, whose correctness is only that a random subset has the right average gradient. The passage from the closed form to the sample average is the plot of Chapters 4 and 5.</p>
+      </div>
+
+      <h2 id="sec-ahead">What follows</h2>
+      <p>Read in order if the subjects are rusty. If they are not, use the <a href="proofs.html">proof atlas</a> and drop into the argument you need. The dependencies worth knowing before you skip:</p>
+      <ul class="clean">
+        <li>PCA, conditioning, and the Hessian test for least squares all sit on the <a href="ch02.html#proof-spectral">spectral theorem</a>.</li>
+        <li>Bayes, maximum likelihood, and the reading of a posterior as a reweighted likelihood sit on the <a href="ch03.html#proof-chain-rule">chain rule for probabilities</a>.</li>
+        <li>Softmax, as implemented, sits on the <a href="ch04.html#proof-log-sum-exp">log-sum-exp shift</a>.</li>
+        <li>The claim that training error is the wrong thing to celebrate sits on <a href="ch05.html#proof-bias-variance">bias and variance</a> and on a <a href="ch05.html#sec-validation">validation set</a> that the optimiser never sees.</li>
+      </ul>
+      <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 1, <a href="https://www.deeplearningbook.org/contents/intro.html">deeplearningbook.org/contents/intro.html</a>. The historical sketch above is this reader’s summary of that chapter’s themes.</p>
+      <nav class="pager" aria-label="Chapter">
+        <a href="index.html">← Contents</a>
+        <a href="ch02.html">Chapter 2 →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>

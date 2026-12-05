@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 5. Machine learning basics — Deep Learning, Part I</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("dl-theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560&family=Literata:ital,opsz,wght@0,7..72,460;0,7..72,650;1,7..72,460&family=Outfit:wght@450;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>
+  <script defer src="assets/reader.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html">Deep Learning · Part I</a>
+    <nav class="crumbs" aria-label="Chapters">
+      <a href="index.html">Contents</a>
+      <a href="ch01.html">1</a>
+      <a href="ch02.html">2</a>
+      <a href="ch03.html">3</a>
+      <a href="ch04.html">4</a>
+      <a href="ch05.html" aria-current="page">5</a>
+      <a href="proofs.html">Proofs</a>
+      <button id="theme-toggle" type="button">Dark mode</button>
+    </nav>
+  </header>
+  <div class="layout">
+    <nav class="toc" aria-label="On this page">
+      <p>Chapter 5</p>
+      <ol>
+        <li><a href="#sec-algorithms">Learning algorithms</a></li>
+        <li><a href="#sec-capacity">Capacity</a></li>
+        <li><a href="#sec-validation">Validation</a></li>
+        <li><a href="#sec-estimators">Bias and variance</a></li>
+        <li><a href="#sec-mle">Maximum likelihood</a></li>
+        <li><a href="#sec-bayesian">Bayesian estimation</a></li>
+        <li><a href="#sec-supervised">Supervised methods</a></li>
+        <li><a href="#sec-unsupervised">Unsupervised methods</a></li>
+        <li><a href="#sec-sgd">Stochastic gradients</a></li>
+        <li><a href="#sec-recipe">A recipe</a></li>
+        <li><a href="#sec-challenges">Why depth</a></li>
+      </ol>
+    </nav>
+    <main id="content">
+      <p class="kicker">Chapter 5</p>
+      <h1>Machine learning basics</h1>
+      <p class="lede">The previous chapters built maps, probabilities, and a way to follow a gradient. This chapter says what it means for a map fitted on one set of examples to be any good on the next set, and it derives the losses that deep models actually train.</p>
+
+      <h2 id="sec-algorithms">Learning algorithms</h2>
+      <p>Mitchell’s checklist is still the cleanest definition. A learning algorithm improves a <strong>performance measure</strong> on a <strong>task</strong>, using <strong>experience</strong>. For the algorithms in this chapter the task is to predict a target from an input, or to describe the input itself. The experience is a data set of examples. The performance measure is a scalar we can estimate on data the optimiser was not allowed to fit.</p>
+      <div class="definition" id="def-example">
+        <p class="box-label">Definition</p>
+        <h3>Example, parameters, hypothesis</h3>
+        <p>An example is a vector \(x\), sometimes with a label \(y\). A hypothesis is a function \(f(x; \theta)\) from a family indexed by parameters \(\theta\). Fitting chooses \(\theta\) by optimising an objective built from the training examples. The objective is not the performance measure. Training loss is a surrogate computed on the training set. The performance measure is computed on fresh examples.</p>
+      </div>
+      <p>Experience comes in a few kinds. <strong>Supervised</strong> learning observes pairs \((x, y)\). <strong>Unsupervised</strong> learning observes \(x\) alone. <strong>Reinforcement</strong> learning observes the consequences of actions, often with a delay, and is outside this chapter. A semi-supervised set mixes a few labels into a large unlabelled collection. The mathematics of the first two already forces every idea that follows: capacity, a held-out set, and an estimator with bias and variance.</p>
+
+      <h2 id="sec-capacity">Capacity, overfitting, underfitting</h2>
+      <div class="definition" id="def-capacity">
+        <p class="box-label">Definition</p>
+        <h3>Capacity and generalisation</h3>
+        <p>The <strong>capacity</strong> of a hypothesis family is the richness of functions it contains. A family underfits when no member attains low training error: the task’s structure is outside the family, or the optimiser never found it. A family overfits when training error is low and error on new examples is high. <strong>Generalisation</strong> is the gap between those two errors, in the direction that matters: how much worse fresh data are than the data that were fitted.</p>
+      </div>
+      <p>Capacity is not a single integer, but several classical controls point the same way. Adding polynomial degree, adding hidden units, weakening a penalty, and training a model longer all tend to raise the set of functions the procedure can land on. A penalty such as \(\lVert w \rVert_2^2\) does not shrink the set of representable functions — a linear model with weight decay is still all linear functions — but it changes which of them the optimiser prefers, and that is capacity in the sense that matters for generalisation.</p>
+      <p>The no-free-lunch observation is the reason a capacity knob has to exist at all. Averaged over every possible labelling of a finite domain, every algorithm that has not seen a point has the same expected error on that point. Useful learning is possible only because real tasks are a thin subset of all labellings. Choosing a family is a bet on which subset. Depth is one such bet: functions that are compositions of simple maps, rather than arbitrary tables.</p>
+      <p>Two regimes are easy to name and easy to miss in a training curve. Underfitting: training error and test error are both high, and they sit near each other. Collecting more data does little; the family is the bottleneck. Overfitting: training error is low, test error is higher and may rise as training continues. A larger family is not the next move. More data, a stronger penalty, or an earlier stop is.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Polynomials on a line</h3>
+        <p>Fit \(y = \sin(2\pi x) + \varepsilon\) from ten points, with \(\varepsilon\) of standard deviation \(0.2\), by polynomials of degree 1, 4, and 9. Degree 1 cannot bend; both errors stay large. Degree 4 tracks the sine and misses the noise. Degree 9 can pass through every training point and then swings wildly between them. The training error of degree 9 is the smallest of the three. It is the worst predictor at a new \(x\). That ordering is the whole chapter in one picture.</p>
+      </div>
+
+      <h2 id="sec-validation">Hyperparameters and validation sets</h2>
+      <p>Parameters are set by the training objective. <strong>Hyperparameters</strong> choose the objective and the family: degree, penalty strength, width, learning rate, when to stop. If those choices are scored on the training set, the selection procedure will prefer the choice that memorised. If they are scored on the final test set, the published number memorises the test set instead. The fix is a third split.</p>
+      <div class="definition" id="def-validation">
+        <p class="box-label">Definition</p>
+        <h3>Training, validation, test</h3>
+        <p>The <strong>training set</strong> is used to fit \(\theta\). The <strong>validation set</strong> is used to choose hyperparameters and to estimate generalisation while those choices are still in play. The <strong>test set</strong> is used once, at the end, and is not a knob. A <strong>generalisation gap</strong> is the difference between training error and validation error.</p>
+      </div>
+      <p>When the data set is small, holding out a fixed validation block is noisy. <strong>\(k\)-fold cross-validation</strong> partitions the non-test data into \(k\) blocks, trains on \(k-1\) of them, scores the block that was left out, and rotates. The \(k\) scores share training examples, so they are dependent; their average is still a better use of a small sample than one split. Leave-one-out is the case \(k = m\). It is cheap only when fitting is cheap, as with the closed-form linear regression of the previous chapter.</p>
+      <p>A split has to respect the dependence in the data. Random rows from a time series leak the future into the past. Random patches from one image leak the image into both sides. The validation estimate is an estimate of error on the distribution the split actually simulated. If that is not the deployment distribution, the estimate answers a different question. No later theorem repairs a split that does not match the task.</p>
+
+      <h2 id="sec-estimators">Point estimation, bias, and variance</h2>
+      <p>An <strong>estimator</strong> is a function of a sample, written \(\hat\theta_m\) when it is built from \(m\) examples, intended to land near some quantity \(\theta\). The quantity might be a parameter of a distribution or the value of a regression function at a point. Bias and variance describe two different ways \(\hat\theta_m\) can miss.</p>
+      <div class="definition" id="def-bias-variance">
+        <p class="box-label">Definition</p>
+        <h3>Bias and variance of an estimator</h3>
+        <p>The bias at sample size \(m\) is \(\operatorname{Bias}(\hat\theta_m) = \mathbb{E}[\hat\theta_m] - \theta\). The variance is \(\operatorname{Var}(\hat\theta_m)\). An estimator is <strong>unbiased</strong> when the bias is zero. It is <strong>consistent</strong> when \(\hat\theta_m\) converges in probability to \(\theta\) as \(m \to \infty\). Unbiasedness at each \(m\) is not required for consistency, and it is not always desirable: the maximum-likelihood variance of a Gaussian divides by \(m\), is biased, and is consistent.</p>
+      </div>
+
+      <article class="proof" id="proof-bias-variance">
+        <p class="box-label">Proof 5.1</p>
+        <h3>Bias–variance decomposition of squared error</h3>
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="ch03.html#proof-linearity">linearity of expectation</a>
+            <a rel="uses" href="ch03.html#proof-variance">variance identity</a>
+          </p>
+        </div>
+        <p>Fix an input \(x_0\). Suppose \(y = f(x_0) + \varepsilon\) with \(\mathbb{E}[\varepsilon] = 0\), \(\operatorname{Var}(\varepsilon) = \sigma^2\), and \(\varepsilon\) independent of the fitted predictor \(\hat f(x_0)\). Then</p>
+        \[
+          \mathbb{E}\bigl[(y - \hat f(x_0))^2\bigr]
+          = \bigl(f(x_0) - \mathbb{E}[\hat f(x_0)]\bigr)^2
+          + \operatorname{Var}\bigl(\hat f(x_0)\bigr)
+          + \sigma^2.
+        \]
+        <ol class="steps">
+          <li>Expand \(y - \hat f = \bigl(f - \hat f\bigr) + \varepsilon\). The square is \((f - \hat f)^2 + \varepsilon^2 + 2\varepsilon(f - \hat f)\).</li>
+          <li>Take expectations. \(\mathbb{E}[\varepsilon^2] = \sigma^2\). The cross term has expectation zero because \(\mathbb{E}[\varepsilon] = 0\) and \(\varepsilon\) is independent of \(\hat f(x_0)\), so the expectation factors, using <a href="ch03.html#proof-linearity">linearity</a>.</li>
+          <li>What remains on the signal is \(\mathbb{E}[(f - \hat f)^2]\). Insert \(\bar f = \mathbb{E}[\hat f(x_0)]\), and expand \((f - \bar f + \bar f - \hat f)^2\).</li>
+          <li>The cross term is \(2(f - \bar f)\,\mathbb{E}[\bar f - \hat f]\). The second factor is zero by linearity: \(\mathbb{E}[\hat f - \bar f] = \mathbb{E}[\hat f] - \bar f = 0\). The first factor does not depend on the sample.</li>
+          <li>The squared bias \((f - \bar f)^2\) is left, plus \(\mathbb{E}[(\hat f - \bar f)^2]\), which is the variance. The identity \(\mathbb{E}[(Z - \mathbb{E} Z)^2] = \operatorname{Var}(Z)\) is the definition used in <a href="ch03.html#proof-variance">Proof 3.3</a>; the computational form \(\mathbb{E}[Z^2] - (\mathbb{E} Z)^2\) is the same quantity.</li>
+        </ol>
+      </article>
+      <p>Read the three terms as a budget. Irreducible noise \(\sigma^2\) is present even for the true \(f\). Bias is the systematic miss of a family that cannot represent \(f\), or of an estimator pulled toward a point by a penalty. Variance is the jitter of \(\hat f\) across possible training sets. A larger family can lower bias and raise variance. Data lowers variance. The polynomial example is this identity with the noise term held fixed.</p>
+      <p>Squared error is special because the cross term dies. Classification error does not split this cleanly. The design moral still travels: procedures that fit the training sample more tightly pay a variance cost, and the cost is invisible if you only look at training error.</p>
+
+      <h2 id="sec-mle">Maximum likelihood estimation</h2>
+      <div class="definition" id="def-likelihood">
+        <p class="box-label">Definition</p>
+        <h3>Likelihood</h3>
+        <p>For i.i.d. examples and a model \(p(x; \theta)\), the likelihood is \(L(\theta) = \prod_{i=1}^m p(x^{(i)}; \theta)\). The log-likelihood \(\ell(\theta) = \sum_i \log p(x^{(i)}; \theta)\) has the same maximisers and is the object that is differentiated. A conditional model \(p(y \mid x; \theta)\) uses \(\sum_i \log p(y^{(i)} \mid x^{(i)}; \theta)\) instead. The maximum likelihood estimate is any \(\hat\theta \in \arg\max_\theta \ell(\theta)\).</p>
+      </div>
+      <p>The log turns a product into a sum, which is why a training loss can be an average over examples. It also turns underflow of a product of many probabilities into a sum of moderate negative numbers. Maximising \(\ell\) is minimising \(-\ell\), and the negation is what gradient descent sees.</p>
+
+      <article class="proof" id="proof-gaussian-mle">
+        <p class="box-label">Proof 5.2</p>
+        <h3>Gaussian maximum likelihood</h3>
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="ch04.html#proof-descent-direction">gradient test</a>
+          </p>
+          <p><span class="link-label">Used by</span>
+            <a rel="used-by" href="#proof-linear-regression-mle">linear regression</a>
+          </p>
+          <p><span class="link-label">See</span>
+            <a rel="see" href="ch03.html#proof-posterior">posterior</a>
+          </p>
+        </div>
+        <p>For i.i.d. \(x^{(1)}, \ldots, x^{(m)}\) from \(\mathcal{N}(\mu, \sigma^2)\) with \(\sigma &gt; 0\) unknown,</p>
+        \[
+          \hat\mu = \frac{1}{m}\sum_{i=1}^m x^{(i)},
+          \qquad
+          \hat\sigma^2 = \frac{1}{m}\sum_{i=1}^m \bigl(x^{(i)} - \hat\mu\bigr)^2.
+        \]
+        <ol class="steps">
+          <li>The log-likelihood, up to an additive constant in the data, is</li>
+        </ol>
+        \[
+          \ell(\mu, \sigma^2)
+          = -\frac{m}{2}\log(2\pi)
+          - \frac{m}{2}\log \sigma^2
+          - \frac{1}{2\sigma^2}\sum_{i=1}^m (x^{(i)} - \mu)^2.
+        \]
+        <ol class="steps" start="2">
+          <li>Differentiate in \(\mu\): \(\partial \ell / \partial \mu = \sigma^{-2} \sum_i (x^{(i)} - \mu)\). <a href="ch04.html#proof-descent-direction">Proof 4.3</a> says an interior maximum has derivative zero, so \(\sum_i (x^{(i)} - \mu) = 0\), hence \(\hat\mu\) is the sample mean. The second derivative \(-m/\sigma^2\) is negative, so this critical point is a maximum in \(\mu\) for any fixed \(\sigma^2\).</li>
+          <li>Substitute \(\hat\mu\) and differentiate in \(v = \sigma^2\). Set \(\partial \ell / \partial v = -m/(2v) + (1/(2v^2))\sum_i (x^{(i)}-\hat\mu)^2\) to zero. Solve to obtain \(\hat\sigma^2\). The second-derivative test, or the observation that \(\ell \to -\infty\) as \(v \to 0^+\) and as \(v \to \infty\), confirms a maximum.</li>
+          <li>Dividing by \(m\) rather than by \(m-1\) is forced by the likelihood. The estimator is biased: \(\mathbb{E}[\hat\sigma^2] = ((m-1)/m)\sigma^2\). It is consistent. Unbiasedness was never the criterion.</li>
+        </ol>
+      </article>
+
+      <article class="proof" id="proof-linear-regression-mle">
+        <p class="box-label">Proof 5.3</p>
+        <h3>Least squares is Gaussian conditional maximum likelihood</h3>
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="#proof-gaussian-mle">Gaussian maximum likelihood</a>
+            <a rel="uses" href="ch04.html#proof-normal-equations">normal equations</a>
+          </p>
+          <p><span class="link-label">See</span>
+            <a rel="see" href="ch04.html#proof-newton">Newton on a quadratic</a>
+          </p>
+        </div>
+        <p>Suppose \(y^{(i)} = w^\top x^{(i)} + \varepsilon^{(i)}\) with i.i.d. \(\varepsilon^{(i)} \sim \mathcal{N}(0, \sigma^2)\) and \(\sigma\) known. The conditional maximum likelihood estimate of \(w\) is the least-squares solution \(w^\star = X^+ y\).</p>
+        <ol class="steps">
+          <li>The conditional density of \(y^{(i)}\) is Gaussian with mean \(w^\top x^{(i)}\) and variance \(\sigma^2\). The log-likelihood is the Gaussian log-likelihood from <a href="#proof-gaussian-mle">Proof 5.2</a>, with \(\mu\) replaced by a mean that depends on \(i\):</li>
+        </ol>
+        \[
+          \ell(w) = -\frac{m}{2}\log(2\pi\sigma^2) - \frac{1}{2\sigma^2}\sum_{i=1}^m \bigl(y^{(i)} - w^\top x^{(i)}\bigr)^2.
+        \]
+        <ol class="steps" start="2">
+          <li>The first term does not depend on \(w\). Maximising \(\ell(w)\) is therefore minimising \(\lVert Xw - y \rVert_2^2\).</li>
+          <li>That minimiser is \(w^\star\) from the <a href="ch04.html#proof-normal-equations">normal equations</a>, with the pseudoinverse form when a unique coefficient vector is not guaranteed. One Newton step on this quadratic reaches the same point, which is why the two proofs are linked as siblings.</li>
+        </ol>
+      </article>
+      <p>If \(\sigma\) is unknown it is estimated from the residuals exactly as in the unconditional formula, after \(w\) is plugged in. The maximiser of \(w\) does not change, because \(\sigma\) only scales a term that does not depend on the location of the minimum when it is profiled out. A different noise model produces a different loss. Laplace noise produces absolute loss. That is the whole design pattern: pick a conditional distribution, and the training loss is the negative log of it.</p>
+
+      <article class="proof" id="proof-mle-kl">
+        <p class="box-label">Proof 5.4</p>
+        <h3>Maximum likelihood minimises a divergence from the empirical distribution</h3>
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="ch03.html#proof-gibbs">Gibbs’ inequality</a>
+          </p>
+          <p><span class="link-label">Used by</span>
+            <a rel="used-by" href="#proof-logistic">logistic loss</a>
+          </p>
+        </div>
+        <p>Let \(\hat P\) put mass \(1/m\) on each sample point, and let \(P_\theta\) be a model on the same finite set. Then</p>
+        \[
+          \frac{1}{m}\ell(\theta) = - H(\hat P, P_\theta) = -H(\hat P) - D_{\mathrm{KL}}(\hat P \,\Vert\, P_\theta).
+        \]
+        <p>Maximising the likelihood minimises the divergence. The divergence cannot be negative.</p>
+        <ol class="steps">
+          <li>\(\frac{1}{m}\sum_i \log P_\theta(x^{(i)}) = \sum_x \hat P(x) \log P_\theta(x) = -H(\hat P, P_\theta)\).</li>
+          <li>By the definition that relates the three information quantities, \(H(\hat P, P_\theta) = H(\hat P) + D_{\mathrm{KL}}(\hat P \,\Vert\, P_\theta)\).</li>
+          <li>\(H(\hat P)\) does not depend on \(\theta\). The maximiser of \(\ell\) is the minimiser of the divergence.</li>
+          <li><a href="ch03.html#proof-gibbs">Gibbs’ inequality</a> says the divergence is at least zero, and is zero only when \(P_\theta = \hat P\). If the family contains the empirical distribution, the maximum is perfect in that sense. If it does not, the estimate is the projection of \(\hat P\) onto the family in the KL geometry, and the shortfall is exactly the extra cross-entropy.</li>
+        </ol>
+      </article>
+      <p>On a continuous space the empirical distribution is a set of point masses, and a density cannot match it. The same algebra applies to a conditional model over a finite label set, with \(\hat P\) the empirical distribution of labels at the inputs you saw, or, more carefully, the expected cross-entropy under the data distribution of \(x\). Training a classifier by cross-entropy is this proof with \(P_\theta(y)\) replaced by \(P_\theta(y \mid x)\).</p>
+
+      <article class="proof" id="proof-softmax">
+        <p class="box-label">Proof 5.5</p>
+        <h3>Softmax, and its stable form</h3>
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="ch04.html#proof-log-sum-exp">log-sum-exp</a>
+          </p>
+          <p><span class="link-label">Used by</span>
+            <a rel="used-by" href="#proof-logistic">logistic loss</a>
+          </p>
+        </div>
+        <p>For \(z \in \mathbb{R}^k\) let \(\operatorname{LSE}(z) = \log \sum_j e^{z_j}\). Then \(\operatorname{softmax}(z)_i = \exp\bigl(z_i - \operatorname{LSE}(z)\bigr)\), the coordinates are positive and sum to 1, and adding a constant to every coordinate of \(z\) does not change the vector.</p>
+        <ol class="steps">
+          <li>\(\exp(z_i - \operatorname{LSE}(z)) = e^{z_i} / \sum_j e^{z_j}\) because \(e^{\log s} = s\). That is the softmax definition, so the coordinates sum to 1.</li>
+          <li>By the <a href="ch04.html#proof-log-sum-exp">log-sum-exp shift</a>, \(\operatorname{LSE}(z) = c + \operatorname{LSE}(z - c\mathbf{1})\) with \(c = \max_j z_j\). Therefore \(\operatorname{softmax}(z)_i = \exp\bigl((z_i - c) - \operatorname{LSE}(z - c\mathbf{1})\bigr)\), which is the softmax of the shifted logits. Every exponential in the implementation is of a nonpositive number.</li>
+          <li>Shifting by any other constant is the same identity and cancels between the numerator and the denominator. The logits are only meaningful relative to each other. A network that emits logits has one degree of freedom that the loss cannot see.</li>
+        </ol>
+      </article>
+
+      <article class="proof" id="proof-logistic">
+        <p class="box-label">Proof 5.6</p>
+        <h3>Logistic regression is a Bernoulli likelihood</h3>
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="#proof-softmax">softmax</a>
+            <a rel="uses" href="#proof-mle-kl">likelihood as a divergence</a>
+          </p>
+        </div>
+        <p>For labels \(y \in \{0, 1\}\) and \(\phi = \sigma(w^\top x + b)\), the negative log-likelihood is the binary cross-entropy</p>
+        \[
+          -\ell = -\sum_i \Bigl( y^{(i)} \log \phi^{(i)} + (1 - y^{(i)}) \log (1 - \phi^{(i)}) \Bigr).
+        \]
+        <ol class="steps">
+          <li>A Bernoulli mass is \(P(y \mid x) = \phi^{y} (1-\phi)^{1-y}\). The log is the summand above. Negating turns maximum likelihood into a loss.</li>
+          <li>The sigmoid is a two-class softmax. From <a href="#proof-softmax">Proof 5.5</a>, \(\operatorname{softmax}(w^\top x,\, 0)_1 = e^{w^\top x} / (e^{w^\top x} + 1) = \sigma(w^\top x)\). Binary logistic regression is multinomial logistic regression with one logit pinned at zero, which is legal because softmax ignores a shared shift.</li>
+          <li>For each fixed \(x\), the labels at that \(x\) have an empirical frequency. <a href="#proof-mle-kl">Proof 5.4</a> says the loss, as a function of \(\phi\), is cross-entropy from that frequency to the Bernoulli(\(\phi\)) distribution, up to the entropy of the frequency. Matching \(\phi\) to the frequency would drive the divergence to zero. The model is not free to do that independently at every \(x\): \(\phi(x) = \sigma(w^\top x + b)\) has to be a sigmoid of a linear function, unless a deeper network produces the logit.</li>
+        </ol>
+      </article>
+
+      <h2 id="sec-bayesian">Bayesian statistics</h2>
+      <p>Maximum likelihood returns a point \(\hat\theta\). A Bayesian calculation returns the distribution \(p(\theta \mid x)\) from <a href="ch03.html#proof-posterior">Proof 3.7</a>. The likelihood is the same function. The prior \(p(\theta)\) is new, and the output is a whole measure rather than an argmax.</p>
+      <p>Predictions marginalise the parameter instead of plugging in a point:</p>
+      \[
+        p(y \mid x, \mathcal{D}) = \int p(y \mid x, \theta)\, p(\theta \mid \mathcal{D})\, d\theta.
+      \]
+      <p>The integral is the reason two estimates with the same mode can predict differently. A wide posterior averages the predictor over many parameters; a plug-in estimate uses one. When the posterior concentrates, the two agree, which is the large-sample excuse for maximum likelihood.</p>
+      <p>A prior is a hypothesis family with preferences, written as a density. A Gaussian prior on a weight vector has negative log proportional to \(\lVert w \rVert_2^2\), so the maximum of the posterior — the MAP estimate — is least squares plus an \(L^2\) penalty. Weight decay is that prior, seen from the optimisation side. The full posterior would also supply a variance on \(w\). MAP keeps the penalty and throws the variance away.</p>
+      <p>The practical objection is computation. The normalising constant of \(p(\theta \mid \mathcal{D})\) is an integral over every weight of a network. Approximations exist. Part I only needs the identity that makes them approximations of the right thing, and the warning that a flat improper prior does not always give a normalisable posterior. “Flat” is a coordinate-dependent claim: a uniform density on \(\sigma\) is not uniform on \(\log \sigma\).</p>
+
+      <h2 id="sec-supervised">Supervised learning algorithms</h2>
+      <p>The conditional-likelihood recipe specialises to the classical supervised methods. They differ in the family \(p(y \mid x; \theta)\), or in a surrogate loss when a likelihood is inconvenient.</p>
+      <p><strong>Linear regression</strong> is Proof 5.3. The function is linear in the weights, not necessarily in the raw input: polynomial features, splines, and fixed nonlinear embeddings are still linear regression. The normal equations apply as soon as the design matrix is what multiplies \(w\).</p>
+      <p><strong>Logistic regression</strong> is Proof 5.6. There is no closed form. The loss is convex in \(w\), so gradient methods reach the global minimum when one exists. Separation of the two classes sends \(\lVert w \rVert\) to infinity and the probabilities to 0 and 1; a penalty keeps the weights finite.</p>
+      <p><strong>Support vector machines</strong> replace the likelihood with a margin constraint. For linearly separable data the hard-margin problem minimises \(\lVert w \rVert_2\) subject to \(y^{(i)}(w^\top x^{(i)} + b) \ge 1\). That is an inequality-constrained quadratic, and the <a href="ch04.html#thm-kkt">KKT conditions</a> characterise it. The dual variables are zero for every example strictly beyond the margin, so the decision surface depends on the support vectors. A hinge loss plus an \(L^2\) penalty is the unconstrained form of the same idea, and it is what nonseparable data require. Kernel SVMs evaluate inner products in a feature space without writing the features down. They are linear models in that space, with a capacity controlled by the kernel and the penalty rather than by an explicit basis.</p>
+      <p><strong>\(k\)-nearest neighbours</strong> predicts, for a query, by the labels of the \(k\) closest training points in a chosen metric. There is no parametric \(\theta\). Capacity is controlled by \(k\) and by the metric: \(k = 1\) can memorise every training label, and large \(k\) averages toward the majority class. The method needs no optimisation and needs the entire training set at prediction time. In high dimension, “closest” becomes a weak notion, which is one of the challenges at the end of the chapter.</p>
+      <p><strong>Decision trees</strong> partition the input by a sequence of axis-aligned tests and predict a constant on each leaf. An unpruned tree has enough capacity to isolate single training points. Pruning, a minimum leaf size, or a random forest’s averaging are variance-reduction devices sitting on top of a high-variance base learner. The bias–variance split does not require the base learner to be a polynomial.</p>
+
+      <h2 id="sec-unsupervised">Unsupervised learning algorithms</h2>
+      <p>Without labels, the performance measure has to be a property of \(p(x)\) or of a representation of \(x\). Two standards cover a great deal.</p>
+      <p><strong>Principal components</strong> were derived in <a href="ch02.html#proof-pca">Proof 2.9</a>. The representation is the score vector \(z = W(x - \mu)\) of the first \(k\) eigenvectors of the covariance, and the reconstruction is linear. The kept fraction of trace is a performance measure that does not require labels. It is not a measure of downstream prediction quality. A direction of small variance can still be the direction that predicts \(y\).</p>
+      <p><strong>\(k\)-means</strong> seeks centres \(c_1, \ldots, c_k\) and assignments that minimise \(\sum_i \lVert x^{(i)} - c_{a(i)} \rVert_2^2\). Alternating between assigning each point to the nearest centre and replacing each centre by the mean of its points cannot increase the objective, and the objective is nonnegative, so the alternation converges to a point where neither step moves. The point need not be global. The objective is within-cluster variance, a relative of the trace identity in PCA, with the subspace constraint replaced by a discrete partition.</p>
+      <p>A density model — a mixture, a directed model with latent variables — is the unsupervised analogue of maximum likelihood. The likelihood is \(\prod_i p(x^{(i)}; \theta)\), often with latent variables marginalised. Learning the density and learning a representation are close when the representation is the latent variable that makes the conditional \(p(x \mid z)\) simple.</p>
+
+      <h2 id="sec-sgd">Stochastic gradient descent</h2>
+      <p>The losses above are averages over the training set. Their gradients are averages of per-example gradients. When \(m\) is large, computing the average exactly before every step is wasteful: the gradient of a million almost-duplicate terms is almost the gradient of a thousand of them.</p>
+      <div class="definition" id="def-sgd">
+        <p class="box-label">Definition</p>
+        <h3>Mini-batch update</h3>
+        <p>Draw a subset \(B\) of size \(k\) from the training index set. The mini-batch gradient of \(L(\theta) = \frac{1}{m}\sum_{i=1}^m \ell_i(\theta)\) is \(\frac{1}{k}\sum_{i \in B} \nabla \ell_i(\theta)\). The update is \(\theta \leftarrow \theta - \eta\) times that vector. The step length \(\eta\) may depend on the iteration. Batch size \(k = 1\) is the fully stochastic case. Batch size \(k = m\) is gradient descent.</p>
+      </div>
+
+      <article class="proof" id="proof-sgd-unbiased">
+        <p class="box-label">Proof 5.7</p>
+        <h3>A uniformly drawn example has the full gradient as its expectation</h3>
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="ch03.html#proof-linearity">linearity of expectation</a>
+          </p>
+        </div>
+        <ol class="steps">
+          <li>Let \(I\) be uniform on \(\{1, \ldots, m\}\) and independent of how \(\theta\) was produced from other data. The random vector \(\nabla \ell_I(\theta)\) has expectation \(\sum_{i=1}^m \frac{1}{m} \nabla \ell_i(\theta)\), which is \(\nabla L(\theta)\). The sum is <a href="ch03.html#proof-linearity">linearity</a> applied to the coordinates of the gradient, together with the definition of expectation under a uniform mass.</li>
+          <li>If \(I_1, \ldots, I_k\) are drawn independently in the same way, the average \(g = \frac{1}{k}\sum_{s=1}^k \nabla \ell_{I_s}(\theta)\) has expectation \(\nabla L(\theta)\) again, by linearity. The estimator is unbiased for the full gradient.</li>
+          <li>Sampling without replacement from a random permutation, one mini-batch at a time, is also unbiased at the moment the batch is drawn, provided the current \(\theta\) does not depend on the indices inside that batch. After the step, \(\theta\) has changed, so the next batch is unbiased for the new gradient, not for the old one.</li>
+          <li>Unbiasedness is not a small variance. The variance of \(g\) falls roughly like \(1/k\) for independent draws. Larger batches are a variance reduction on the gradient estimate. They are not a free reduction of the bias–variance tradeoff of the predictor: that tradeoff is about \(\hat f\) across training sets, not about noise inside one run.</li>
+        </ol>
+      </article>
+      <p>The algorithm needs a step length. A constant \(\eta\) small enough for a smooth strongly convex loss converges to a neighbourhood whose radius scales with \(\eta\) and with the gradient noise. A schedule \(\eta_t \to 0\) with \(\sum_t \eta_t = \infty\) and \(\sum_t \eta_t^2 &lt; \infty\) is the classical sufficient condition for convergence to the minimiser in the convex case. Deep learning practice uses weaker schedules — a constant rate, or a rate that drops a few times — because the loss is not convex and because the noise is sometimes helpful at saddles. The unbiasedness proof does not require convexity. Convergence proofs do.</p>
+
+      <h2 id="sec-recipe">Building a machine learning algorithm</h2>
+      <p>The pieces in this chapter assemble in a fixed order. Almost every method in the rest of the book is this list with a particular choice filled in.</p>
+      <ol class="steps">
+        <li><strong>A data set</strong>, and a split that matches the dependence you will face at prediction time.</li>
+        <li><strong>A family</strong> \(f(x; \theta)\) or \(p(y \mid x; \theta)\). Linear maps, kernels, trees, and layered networks are families.</li>
+        <li><strong>A loss</strong> \(L(\theta)\), usually a negative log-likelihood or a surrogate such as hinge loss, plus a penalty that is either a prior or an explicit capacity control.</li>
+        <li><strong>An optimiser</strong>, exact when the normal equations apply, and a mini-batch gradient method when they do not.</li>
+        <li><strong>A validation protocol</strong> for every choice that was not set by minimising \(L\) on the training set.</li>
+      </ol>
+      <p>Skipping a line is how the failure modes in this chapter are manufactured. A family with no capacity control, scored on the training loss, will report the polynomial of degree 9. An optimiser that cannot move a nonconvex loss will report underfitting that is really a failed search. A test set that was used as a validation set will report a generalisation gap that has already been fitted away.</p>
+
+      <h2 id="sec-challenges">Challenges that motivate depth</h2>
+      <p>The curse of dimensionality is a statement about volume. The volume of a cube of side 1 in \(\mathbb{R}^d\) stays 1, while the volume of an inscribed ball collapses toward 0, and the fraction of the cube within distance \(\varepsilon\) of any one training point collapses with it. A method that predicts by looking at nearby examples — local averaging, \(k\)-nearest neighbours, a histogram — needs a number of examples that grows exponentially with \(d\) to keep a neighbour nearby. Smoothness assumptions replace “nearby points have similar labels” with “the function does not change faster than a Lipschitz constant,” and the same exponential remains, because a Lipschitz function on a high-dimensional domain still has many almost-independent regions.</p>
+      <p>A linear model escapes the exponential by refusing most functions. It also refuses functions that real tasks seem to require. The <a href="ch01.html#remark-depth-collapses">composition remark</a> says a stack of linear maps is one linear map, so adding linear layers does not enlarge the family. Parity, a spiral, and a decision that depends on a conjunction of many raw coordinates are awkward for a single hyperplane and natural for a composition of simple nonlinear tests. Depth is a bet that the functions we care about factor this way: each layer builds a feature that makes the next layer’s job shorter.</p>
+      <div class="definition" id="def-manifold">
+        <p class="box-label">Definition</p>
+        <h3>Manifold hypothesis</h3>
+        <p>Data in \(\mathbb{R}^d\) are said to satisfy a manifold hypothesis when they concentrate near a set that is locally like \(\mathbb{R}^k\) for some \(k \ll d\), the image of a smooth map \(g: \mathbb{R}^k \to \mathbb{R}^d\). The integer \(k\) is an intrinsic dimension. Probability mass can sit on that set even though the set has volume zero in the ambient space.</p>
+      </div>
+      <p>The hypothesis, when it is true, is why a high-dimensional input is not automatically a curse. The relevant distances are distances along the set, not through the empty ambient volume. A local method still suffers if it uses ambient distance. A representation that straightens the set — the job claimed for hidden layers — converts the problem into one whose dimension is closer to \(k\). PCA is the linear special case, and it fails when \(g\) bends. That failure is a precise reason to leave the linear algebra of Chapter 2 without leaving the geometry it introduced.</p>
+      <p>None of this proves that a deep family will generalise. It says why a shallow local family and a purely linear family are the wrong capacity bets for the tasks deep learning is used on, and it points at the two controls that remain: the data have to cover the manifold, and the validation set has to be the thing that tells you the bet paid off.</p>
+
+      <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 5, <a href="https://www.deeplearningbook.org/contents/ml.html">deeplearningbook.org/contents/ml.html</a>.</p>
+      <nav class="pager" aria-label="Chapter">
+        <a href="ch04.html">← Chapter 4</a>
+        <a href="proofs.html">Proof atlas →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>
