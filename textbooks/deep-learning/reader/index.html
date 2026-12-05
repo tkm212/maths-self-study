@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Deep Learning, Part I — a reading companion</title>
+  <title>Deep Learning — a reading companion</title>
   <script>
     (function () {
       try {
@@ -25,14 +25,21 @@
 <body>
   <a class="skip" href="#content">Skip to content</a>
   <header class="topbar">
-    <a class="brand" href="index.html">Deep Learning · Part I</a>
+    <a class="brand" href="index.html">Deep Learning</a>
     <nav class="crumbs" aria-label="Chapters">
       <a href="index.html" aria-current="page">Contents</a>
+      <span class="crumb-part">I</span>
       <a href="ch01.html">1</a>
       <a href="ch02.html">2</a>
       <a href="ch03.html">3</a>
       <a href="ch04.html">4</a>
       <a href="ch05.html">5</a>
+      <span class="crumb-part">II</span>
+      <a href="ch06.html">6</a>
+      <a href="ch07.html">7</a>
+      <a href="ch08.html">8</a>
+      <a href="ch09.html">9</a>
+      <a href="ch10.html">10</a>
       <button id="theme-toggle" type="button" aria-pressed="false">Dark mode</button>
     </nav>
   </header>
@@ -41,15 +48,16 @@
       <p>On this page</p>
       <ol>
         <li><a href="#sec-read">How to read</a></li>
-        <li><a href="#sec-chapters">Chapters</a></li>
+        <li><a href="#sec-part-i">Part I</a></li>
+        <li><a href="#sec-part-ii">Part II</a></li>
         <li><a href="#sec-proofs">Proofs</a></li>
         <li><a href="#sec-source">Source</a></li>
       </ol>
     </nav>
     <main id="content">
       <p class="kicker">Goodfellow, Bengio &amp; Courville</p>
-      <h1>A reader for the first five chapters</h1>
-      <p class="lede">Linear algebra, probability, numerical computation, and the basic pattern of a learning algorithm — written out so the proofs can be followed, and so each proof can point at the ones it depends on.</p>
+      <h1>A reader for the first ten chapters</h1>
+      <p class="lede">The applied mathematics and the basic pattern of a learning algorithm, then the feedforward, regularised, convolutional, and recurrent models that pattern is used to train. Proofs sit in the subsection they belong to, and each one points at the results it uses.</p>
 
       <h2 id="sec-read">How to read</h2>
       <p>These notes follow the chapter plan of <em>Deep Learning</em> (MIT Press, 2016). They are an original exposition of that plan, not a copy of the book. When a derivation matters, it is written as a proof with two kinds of links:</p>
@@ -61,7 +69,7 @@
       <p>Each chapter is split into the book’s subsections, numbered 2.1, 5.1, and so on. A proof sits in the subsection it belongs to, closed until you open it. The links sit on the proof itself, so you can jump from the spectral theorem to PCA, or from Gibbs’ inequality to why maximum likelihood is a divergence. Opening a link opens the dropdown.</p>
       <p>Press <kbd>T</kbd> or use the button in the header to switch light and dark mode. The choice is remembered in this browser. Displayed mathematics is set with KaTeX and needs a network connection the first time the fonts load.</p>
 
-      <h2 id="sec-chapters">Chapters</h2>
+      <h2 id="sec-part-i"><span class="sec-num">Part I</span> Applied math and machine learning basics</h2>
       <div class="cards">
         <a class="card" href="ch01.html"><strong>1. Introduction</strong><span>Why layered models, what changed in data and compute, and which later proofs that story depends on.</span></a>
         <a class="card" href="ch02.html"><strong>2. Linear algebra</strong><span>Arrays, norms, orthogonality, the spectral theorem, SVD, the pseudoinverse, and PCA.</span></a>
@@ -70,17 +78,27 @@
         <a class="card" href="ch05.html"><strong>5. Machine learning basics</strong><span>Capacity, validation, the bias–variance decomposition, maximum likelihood, and stochastic gradients.</span></a>
       </div>
 
+      <h2 id="sec-part-ii"><span class="sec-num">Part II</span> Modern practical networks</h2>
+      <div class="cards">
+        <a class="card" href="ch06.html"><strong>6. Deep feedforward networks</strong><span>XOR, output units, hidden units, a constructive approximation result, and back-propagation.</span></a>
+        <a class="card" href="ch07.html"><strong>7. Regularisation</strong><span>Weight decay, early stopping, noise, bagging, dropout, and penalties that prefer flat functions.</span></a>
+        <a class="card" href="ch08.html"><strong>8. Optimisation</strong><span>Why training is not pure optimisation, momentum, initialisation scale, and Adam’s bias correction.</span></a>
+        <a class="card" href="ch09.html"><strong>9. Convolutional networks</strong><span>Cross-correlation, equivariance, pooling, and sharing as a prior on functions.</span></a>
+        <a class="card" href="ch10.html"><strong>10. Sequence modelling</strong><span>Unfolded recurrences, the Jacobian product, and gated cells that add instead of multiply.</span></a>
+      </div>
+
       <h2 id="sec-proofs">Proofs</h2>
-      <p>There are thirty-one numbered proofs. A short path through the ones that hold the rest up:</p>
+      <p>A short path through the arguments that hold the rest up:</p>
       <ul class="clean">
         <li><a href="ch02.html#proof-spectral">Spectral theorem</a> feeds the <a href="ch02.html#proof-svd">SVD</a>, <a href="ch02.html#proof-pca">PCA</a>, <a href="ch02.html#proof-det-eigenvalues">determinants</a>, and the Hessian test in <a href="ch04.html#proof-normal-equations">least squares</a>.</li>
         <li><a href="ch03.html#proof-gibbs">Gibbs’ inequality</a> is why <a href="ch05.html#proof-mle-kl">likelihood cannot beat the entropy of the data</a>.</li>
         <li><a href="ch03.html#proof-linearity">Linearity of expectation</a> is the step that makes a <a href="ch05.html#proof-sgd-unbiased">mini-batch gradient unbiased</a> and splits <a href="ch05.html#proof-bias-variance">squared error into bias, variance, and noise</a>.</li>
-        <li><a href="ch04.html#proof-log-sum-exp">Log-sum-exp</a> is the stable form of the <a href="ch05.html#proof-softmax">softmax</a>.</li>
+        <li><a href="ch04.html#proof-log-sum-exp">Log-sum-exp</a> is the stable form of the <a href="ch05.html#proof-softmax">softmax</a>, whose cross-entropy gradient is the residual <a href="ch06.html#proof-backprop">back-propagation</a> starts from.</li>
+        <li>The same chain, repeated over time, is why a <a href="ch10.html#proof-vanish">recurrent product vanishes</a> unless a <a href="ch10.html#proof-lstm-additive">gated cell</a> is allowed to add.</li>
       </ul>
 
       <h2 id="sec-source">Source</h2>
-      <p class="source">Syllabus: Ian Goodfellow, Yoshua Bengio, and Aaron Courville, <em>Deep Learning</em>, MIT Press, 2016, chapters 1–5. The book is available to read at <a href="https://www.deeplearningbook.org/">deeplearningbook.org</a>. This reader does not reproduce it. The interactive dashboards under <code>textbooks/deep-learning/</code> cover the same chapters with plots; this document is the long-form argument.</p>
+      <p class="source">Syllabus: Ian Goodfellow, Yoshua Bengio, and Aaron Courville, <em>Deep Learning</em>, MIT Press, 2016, chapters 1–10. The book is available to read at <a href="https://www.deeplearningbook.org/">deeplearningbook.org</a>. This reader does not reproduce it. The interactive dashboards under <code>textbooks/deep-learning/</code> cover the same chapters with plots; this document is the long-form argument.</p>
     </main>
   </div>
 </body>

@@ -115,6 +115,13 @@ a:hover { text-decoration-thickness: 2px; }
   font-size: 0.92rem;
 }
 
+.crumb-part {
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  color: var(--faint);
+  padding: 0 0.15rem 0 0.35rem;
+}
+
 .crumbs a {
   text-decoration: none;
   color: var(--muted);
