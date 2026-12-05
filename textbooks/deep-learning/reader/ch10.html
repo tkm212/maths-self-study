@@ -420,6 +420,17 @@
       </figure>
       <p>A read is a weighted sum of slots, with weights from a content score (similarity of a query to each slot) or from a location the controller names. A write is an erase followed by an add, each gated by the same kind of weighting. Because the weighting is a softmax, the whole read and write is differentiable, and the loss on the controller’s output trains the addressing. The practical failure is an addressing distribution that collapses onto one slot and never learns to keep a second piece of information, or a write that erases the slot it just needed. The architecture removes the product \(W^{T-t}\). It does not remove the need for the loss to care about the long dependency.</p>
 
+      <div class="remark">
+        <p class="box-label">Closed book</p>
+        <h3>Redo these without the page</h3>
+        <ul>
+          <li>Write the gradient through a linear recurrence as a product of Jacobians, and replace that product by \(\lambda^{T-t}\) when each Jacobian is multiplication by \(\lambda\). Compare \(1.5^{40}\) with \(0.5^{40}\).</li>
+          <li>For a leak \(\alpha\), compute \(\alpha^{20}\) at \(0.5\), \(0.95\), and \(0.995\). A gate that is merely “close to one” is not a gate that remembers.</li>
+          <li>Show that a forget gate held at \(1\) adds the cell state instead of multiplying it, which is why the product in Proof 10.2 no longer forces the early gradient to vanish.</li>
+          <li>Teacher forcing trains on the true prefix and tests on the model’s own tokens. Name the prefix training never saw, and why a low loss under the true prefix need not survive the first mistake.</li>
+        </ul>
+      </div>
+
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 10, <a href="https://www.deeplearningbook.org/contents/rnn.html">deeplearningbook.org/contents/rnn.html</a>.</p>
       <nav class="pager" aria-label="Chapter">
         <a href="ch09.html">← Chapter 9</a>

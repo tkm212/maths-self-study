@@ -512,6 +512,17 @@
       </div>
       <p>In a network, the same arithmetic shows up whenever a covariance or a Gram matrix is diagonalised: whitening the input, looking at the Hessian of a quadratic loss, or reading the singular values of a weight matrix to see which input directions survive the layer.</p>
 
+      <div class="remark">
+        <p class="box-label">Closed book</p>
+        <h3>Redo these without the page</h3>
+        <ul>
+          <li>From \(x^\top A x = \sum_i \lambda_i (q_i^\top x)^2\) in Proof 2.4, conclude that a symmetric matrix is positive definite exactly when every eigenvalue is positive. A single zero eigenvalue is only semi-definite, and the quadratic form is blind to that axis.</li>
+          <li>State \(\lVert A \rVert_2 = \sigma_1\) and why the rank-\(k\) truncation’s squared Frobenius error is the tail \(\sum_{i &gt; k} \sigma_i^2\).</li>
+          <li>Cycle the trace to get \(\operatorname{tr}(AB) = \operatorname{tr}(BA)\), then apply it to \(\Sigma = Q \Lambda Q^\top\).</li>
+          <li>Write the full-rank pseudoinverse, and say what changes when a singular value is zero: that direction is dropped, not inverted.</li>
+        </ul>
+      </div>
+
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 2, <a href="https://www.deeplearningbook.org/contents/linear_algebra.html">deeplearningbook.org/contents/linear_algebra.html</a>.</p>
       <nav class="pager" aria-label="Chapter">
         <a href="ch01.html">← Chapter 1</a>

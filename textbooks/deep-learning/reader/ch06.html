@@ -178,7 +178,7 @@
       <p>Architecture means anything about \(f\) that is chosen before the training loop writes into \(\theta\): depth, width, which layers connect to which, and which parameters are tied. The loss and the optimiser then search inside that family. A wider layer can represent more functions of its input. A deeper stack can represent some functions with far fewer units than a wide shallow stack, and it can also be harder to optimise. Both effects are real. The approximation effect is the subject of the next subsection. The optimisation effect is Chapter 8.</p>
 
       <h2 id="sec-universal"><span class="sec-num">6.4.1</span> Universal approximation and depth</h2>
-      <p>A single hidden layer is already dense in the continuous functions on a compact set, for the usual nonlinearities. Density is an existence statement. It does not bound the width, it does not say gradient descent will find the approximating network, and it does not say a deep network is unnecessary. It says the reason to add a second hidden layer is not “the family was missing some continuous function.”</p>
+      <p>A single hidden layer is already dense in the continuous functions on a compact set, for the usual nonlinearities. The statement is narrower than the slogan, and this reader does not prove the general case. If the activation is continuous and not a polynomial, then maps of the form \(x \mapsto a^\top \sigma(Wx + b)\), with finitely many hidden units, are dense in the continuous real functions on any compact subset of \(\mathbb{R}^n\), in the uniform norm. Density means that for every such target and every \(\varepsilon &gt; 0\) some finite network stays within \(\varepsilon\) everywhere on the compact set. It does not exhibit that network, it does not bound the width by anything tolerable, and it says nothing about gradient descent. The reason to add a second hidden layer is not “the family was missing some continuous function.” The reason is the width, the depth, and whether the algorithm can find the weights. The constructive case one can carry out by hand is the next proof: piecewise-linear targets on a line, with a rectifier.</p>
       <details class="proof" id="proof-relu-pwl">
         <summary>
           <span class="box-label">Proof 6.3</span>
@@ -274,6 +274,17 @@
       <h2 id="sec-history"><span class="sec-num">6.6</span> Historical notes</h2>
       <p>The early linear threshold units could represent half-spaces and could be trained by a mistake-driven rule when the data were separable. XOR, and the observation that a stack of linear units is still one linear unit, ended the claim that those devices were a general learning machine. Hidden layers answered the representation objection and removed the simple training rule: the internal targets that a mistake-driven rule would have needed are not observed.</p>
       <p>Reverse-mode differentiation of a layered network was written down several times and became a standard training method in the 1980s, usually with sigmoid hidden units and squared error or cross-entropy. The method then sat in a difficult regime: narrow data, saturating units, and optimisation that stalled. The later return to the same architecture is mostly a change in those three conditions — rectifiers, larger datasets, and the tricks in Chapters 7 and 8 — rather than a different theorem about what a hidden layer can represent. The representation theorem was already the one in 6.4.1.</p>
+
+      <div class="remark">
+        <p class="box-label">Closed book</p>
+        <h3>Redo these without the page</h3>
+        <ul>
+          <li>Separate XOR with two rectifier hinges, and say why no linear score can. Then state the universal-approximation hypotheses: continuous non-polynomial activation, uniform norm, compact domain. Density does not bound the width.</li>
+          <li>Differentiate the softmax cross-entropy and obtain \(\hat y - y\). The same pattern is the logistic gradient.</li>
+          <li>Count the cost of reverse-mode back-propagation against one forward pass, and against a finite-difference estimate with one probe per parameter.</li>
+          <li>Build the piecewise-linear match of Proof 6.3: slope changes \(\alpha_i = s_i - s_{i-1}\) at the knots. Check it on a two-piece function before trusting the index.</li>
+        </ul>
+      </div>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 6, <a href="https://www.deeplearningbook.org/contents/mlp.html">deeplearningbook.org/contents/mlp.html</a>.</p>
       <nav class="pager" aria-label="Chapter">

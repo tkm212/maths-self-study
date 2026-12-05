@@ -138,6 +138,12 @@
 
       <h2 id="sec-noise"><span class="sec-num">7.5</span> Noise robustness</h2>
       <p>Noise injected into the input, the hidden units, or the weights changes the expected cost. Input noise of small variance, for squared error, is approximately the original cost plus a penalty on the squared norm of the input Jacobian. The network is asked not only to hit the labels but to have a flat prediction in a neighbourhood of each training point. That is the same geometric wish as tangent propagation, later in this chapter, bought with samples instead of an explicit derivative.</p>
+      <p>The expansion is short enough to redo by hand. Let the prediction \(\hat y(x)\) be scalar and differentiable, and let \(\varepsilon\) have mean zero and covariance \(\sigma^2 I\). The first-order expansion is \(\hat y(x+\varepsilon) = \hat y(x) + \nabla \hat y(x)^\top \varepsilon + r(\varepsilon)\), with \(r(\varepsilon)/\|\varepsilon\| \to 0\) as \(\varepsilon \to 0\). Square the error against a fixed target \(y\), drop \(r\), and take the expectation. The cross term \(2(\hat y - y)\, \nabla\hat y^\top \varepsilon\) has mean zero. The quadratic term has mean \(\mathbb{E}[(\nabla\hat y^\top \varepsilon)^2] = \sigma^2 \lVert \nabla \hat y \rVert_2^2\), because the coordinates of \(\varepsilon\) are uncorrelated. So</p>
+      \[
+        \mathbb{E}\big[(\hat y(x+\varepsilon) - y)^2\big]
+        \approx \big(\hat y(x) - y\big)^2 + \sigma^2 \lVert \nabla_x \hat y(x) \rVert_2^2.
+      \]
+      <p>For a linear \(\hat y\) the remainder is zero and the identity is exact. For a nonlinear network it is a small-noise approximation: \(\sigma\) has to be small compared with the scale on which \(\nabla \hat y\) itself changes. The second term is a penalty on sensitivity to the input. It is not a penalty on \(W\). A large weight that the next layer cancels can leave \(\nabla_x \hat y\) small, and a modest weight in a steep region can leave it large.</p>
       <p>Noise on the weights is approximately a penalty that depends on the curvature of the loss: directions in which a small weight change swings the prediction are expensive. Noise on hidden units is the family that dropout belongs to, with a particular distribution — a unit is kept or zeroed — rather than a Gaussian jitter.</p>
 
       <h2 id="sec-semi"><span class="sec-num">7.6</span> Semi-supervised learning</h2>
@@ -230,11 +236,27 @@
 
       <h2 id="sec-adversarial"><span class="sec-num">7.13</span> Adversarial training</h2>
       <p>A network can assign a confident class to an input and a different confident class to a visually indistinguishable neighbour. The neighbour is built by stepping the input, not the weights, in the direction that increases the training loss, and stopping after a small step. The resulting point is an adversarial example. It is evidence that the function has a large input-gradient somewhere near the data, even when the training loss is small.</p>
+      <p>The linear case shows why a tiny step can be enough, and it is the calculation to memorise. Let the score be \(w^\top x + b\), and constrain the perturbation by \(\lVert \delta \rVert_\infty \le \varepsilon\). Then \(w^\top(x+\delta) = w^\top x + w^\top \delta\), and</p>
+      \[
+        \max_{\lVert \delta \rVert_\infty \le \varepsilon} w^\top \delta = \varepsilon \lVert w \rVert_1,
+      \]
+      <p>achieved at \(\delta_i = \varepsilon \operatorname{sign}(w_i)\). Each coordinate of \(\delta\) is at most \(\varepsilon\), often a fraction of a grey level, but the score moves by \(\varepsilon\) times the sum of absolute weights. A large \(\lVert w \rVert_1\) makes the model locally sensitive even though no single pixel moved much. For a differentiable nonlinear score the same first-order problem, maximising \(\nabla_x J^\top \delta\) under the infinity-norm budget, has the solution \(\delta = \varepsilon \operatorname{sign}(\nabla_x J)\). One gradient evaluation builds the neighbour. The linear formula is what that step becomes when the score is linear and the loss grows with the score of the wrong class.</p>
       <p>Adversarial training adds those points to the training set with the original label, or penalises the loss at the perturbed input. The network is asked to be constant in the directions an attacker would choose. That is a stronger demand than isotropic input noise, because the direction is the worst local direction rather than a random one. It is also not a proof of robustness against an attacker who knows the defence. It is regularisation aimed at a real failure mode of the functions gradient descent tends to find.</p>
 
       <h2 id="sec-tangent"><span class="sec-num">7.14</span> Tangent distance, tangent prop, and the manifold tangent classifier</h2>
       <p>Many label-preserving transformations are smooth in a parameter. Rotating a digit by an angle \(\alpha\) traces a curve in pixel space. At \(\alpha = 0\) that curve has a tangent vector \(\tau(x)\). Tangent distance measures how far two images are after each is allowed to move a short distance along its own tangent. Tangent propagation penalises the derivative of the network’s output along \(\tau(x)\), so the prediction is flat in the direction of the transformation one already believes is irrelevant.</p>
       <p>The manifold tangent classifier estimates \(\tau(x)\) from the data rather than from a known generator of rotations and shifts. It looks for directions, near \(x\), in which the input density changes slowly, and it penalises the network’s derivative in those directions. The assumption is the manifold hypothesis from <a href="ch05.html#sec-challenges">Chapter 5</a>: the label should vary across the manifold’s normal directions, where the data stop, and should be stable along the manifold. A penalty cannot fix the assumption when it is wrong. It can spend the network’s capacity on the directions that the assumption calls irrelevant.</p>
+
+      <div class="remark">
+        <p class="box-label">Closed book</p>
+        <h3>Redo these without the page</h3>
+        <ul>
+          <li>Derive weight decay as the MAP estimate under an isotropic Gaussian prior, and the early-stopping correspondence for a quadratic.</li>
+          <li>Expand squared error under small isotropic input noise and obtain \(\sigma^2 \lVert \nabla_x \hat y \rVert_2^2\). The identity is exact for a linear \(\hat y\) and only approximate once the gradient itself varies.</li>
+          <li>Maximise \(w^\top \delta\) for \(\lVert \delta \rVert_\infty \le \varepsilon\). The maximiser is \(\varepsilon \operatorname{sign}(w)\) and the score moves by \(\varepsilon \lVert w \rVert_1\). The same first-order problem with \(\nabla_x J\) in place of \(w\) is the fast gradient sign step.</li>
+          <li>Show that keeping units with probability \(p\) multiplies a linear activation’s conditional expectation by \(p\), so the deterministic test-time pass multiplies by \(p\). Inverted dropout moves that factor into training. A rectifier after the sum does not commute with the expectation. Averaging \(k\) uncorrelated errors cuts variance by \(k\) and leaves a shared bias untouched. Correlation \(\rho\) puts a floor \(v\rho\) under the variance.</li>
+        </ul>
+      </div>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 7, <a href="https://www.deeplearningbook.org/contents/regularization.html">deeplearningbook.org/contents/regularization.html</a>.</p>
       <nav class="pager" aria-label="Chapter">
