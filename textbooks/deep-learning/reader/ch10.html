@@ -142,19 +142,159 @@
         </div>
       </details>
       <p>A sequence model can also emit a sequence and stop, or accept a sequence and emit one vector, or do both. The recurrence itself is the same transition. What changes is where the loss is attached.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 168" role="img" aria-label="The same recurrence with the loss on the last step, on the outputs of a single input, or on every step">
+          <g class="fill-soft accent" stroke-width="1.4">
+            <rect x="36" y="28" width="36" height="22" rx="5"/>
+            <rect x="84" y="28" width="36" height="22" rx="5"/>
+            <rect x="132" y="28" width="36" height="22" rx="5"/>
+            <rect x="248" y="28" width="36" height="22" rx="5"/>
+            <rect x="400" y="28" width="36" height="22" rx="5"/>
+            <rect x="448" y="28" width="36" height="22" rx="5"/>
+            <rect x="496" y="28" width="36" height="22" rx="5"/>
+          </g>
+          <rect class="fill-soft proof" x="132" y="62" width="36" height="18" rx="4" stroke-width="1.4"/>
+          <rect class="fill-soft proof" x="248" y="62" width="36" height="18" rx="4" stroke-width="1.4"/>
+          <rect class="fill-soft proof" x="296" y="62" width="36" height="18" rx="4" stroke-width="1.4"/>
+          <rect class="fill-soft proof" x="344" y="62" width="36" height="18" rx="4" stroke-width="1.4"/>
+          <g class="fill-soft proof" stroke-width="1.4">
+            <rect x="400" y="62" width="36" height="18" rx="4"/>
+            <rect x="448" y="62" width="36" height="18" rx="4"/>
+            <rect x="496" y="62" width="36" height="18" rx="4"/>
+          </g>
+          <text x="84" y="122" text-anchor="middle" font-size="13">many to one</text>
+          <text x="292" y="122" text-anchor="middle" font-size="13">one to many</text>
+          <text x="448" y="122" text-anchor="middle" font-size="13">many to many</text>
+        </svg>
+        <figcaption>Filled states are the recurrence. The lower marks are where a loss is attached. Many-to-one scores only the last state. One-to-many unfolds an output from a single vector. Many-to-many scores every step.</figcaption>
+      </figure>
+      <p>Many-to-one is a label for a whole recording or a whole sentence. One-to-many starts from a class, or from an encoder state, and emits a sequence whose each step is conditioned on what has already been emitted. Many-to-many scores an aligned target at every time, as in a framewise tag. When the input length and the output length are different numbers, the aligned picture is the wrong graph, and the encoder–decoder below is the one that fits. Teacher forcing belongs to any of these that consume their own previous output: the training input is the true previous token, and the test input is the token the model just produced. A loss that looks excellent under the true prefix can collapse as soon as one early mistake puts the recurrence on a prefix it never trained on.</p>
 
       <h2 id="sec-birnn"><span class="sec-num">10.3</span> Bidirectional RNNs</h2>
       <p>A forward recurrence at time \(t\) has seen \(x^{(1)}, \ldots, x^{(t)}\). Many labelling tasks — a phoneme given the whole utterance, a tag given the whole sentence — are allowed to see the future. A backward recurrence runs the same kind of transition from the end of the sequence toward the start. The prediction at \(t\) reads both states. The two directions do not share the job of causality. A bidirectional net is the wrong model for a system that must act before the sequence ends. It is the natural model for an annotation of a complete sequence.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 150" role="img" aria-label="A forward chain and a backward chain meet at each label">
+          <g class="accent" fill="none" stroke-width="1.5">
+            <path d="M90 36 H150"/>
+            <path d="M140 30 l12 6 -12 6"/>
+            <path d="M230 36 H290"/>
+            <path d="M280 30 l12 6 -12 6"/>
+            <path d="M370 36 H430"/>
+            <path d="M420 30 l12 6 -12 6"/>
+          </g>
+          <g class="proof" fill="none" stroke-width="1.5">
+            <path d="M150 96 H90"/>
+            <path d="M100 90 l-12 6 12 6"/>
+            <path d="M290 96 H230"/>
+            <path d="M240 90 l-12 6 12 6"/>
+            <path d="M430 96 H370"/>
+            <path d="M380 90 l-12 6 12 6"/>
+          </g>
+          <g class="fill-soft accent" stroke-width="1.4">
+            <rect x="48" y="24" width="42" height="24" rx="6"/>
+            <rect x="188" y="24" width="42" height="24" rx="6"/>
+            <rect x="328" y="24" width="42" height="24" rx="6"/>
+            <rect x="468" y="24" width="42" height="24" rx="6"/>
+          </g>
+          <g class="fill-soft proof" stroke-width="1.4">
+            <rect x="48" y="84" width="42" height="24" rx="6"/>
+            <rect x="188" y="84" width="42" height="24" rx="6"/>
+            <rect x="328" y="84" width="42" height="24" rx="6"/>
+            <rect x="468" y="84" width="42" height="24" rx="6"/>
+          </g>
+          <text x="560" y="42" font-size="13">forward</text>
+          <text x="560" y="102" font-size="13">backward</text>
+        </svg>
+        <figcaption>Each label at time \(t\) may read the forward state, which has seen the past, and the backward state, which has seen the future. A system that must act at \(t\) does not have the lower chain.</figcaption>
+      </figure>
+      <p>The two recurrent matrices are different parameters. Tying them would force the same dynamics to run against the sequence and with it, which is a stronger assumption than “the future is informative.” The output at \(t\) is usually an affine map of the concatenation of the two states, then a softmax. Training is ordinary back-propagation through time on each direction, and the two products in Proof 10.1 do not mix: a forward state is never a parent of a backward state. They meet only at the loss.</p>
 
       <h2 id="sec-encdec"><span class="sec-num">10.4</span> Encoder–decoder sequence-to-sequence architectures</h2>
       <p>Translation and other sequence-to-sequence tasks have an input length and an output length that differ, with no natural alignment given in advance. An encoder recurrence reads the input and compresses it into a state. A decoder recurrence starts from that state and produces the output one token at a time, each token conditioned on the tokens already produced and on the encoder state. The whole system is one computational graph, trained by the sum of token log-likelihoods.</p>
       <p>A single fixed vector between encoder and decoder is a narrow bottleneck. Attention, in the form that became standard just as this architecture settled, lets the decoder weight every encoder state at every output step, instead of rereading one vector. The weighting is a softmax over scores between the decoder state and the encoder states. It is a learned, differentiable alignment. The training loss does not change. The path by which a source token reaches a target token gets shorter than “through one vector at the end of the encoder.”</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 150" role="img" aria-label="Each decoder step takes a weighted sum of every encoder state">
+          <g class="fill-soft accent" stroke-width="1.4">
+            <rect x="40" y="24" width="52" height="26" rx="6"/>
+            <rect x="108" y="24" width="52" height="26" rx="6"/>
+            <rect x="176" y="24" width="52" height="26" rx="6"/>
+            <rect x="244" y="24" width="52" height="26" rx="6"/>
+          </g>
+          <g class="fill-soft proof" stroke-width="1.4">
+            <rect x="400" y="78" width="52" height="26" rx="6"/>
+            <rect x="480" y="78" width="52" height="26" rx="6"/>
+            <rect x="560" y="78" width="52" height="26" rx="6"/>
+          </g>
+          <g class="accent" fill="none" stroke-width="1.2">
+            <path d="M66 50 C120 90, 400 70, 426 78"/>
+            <path d="M202 50 C260 100, 470 70, 506 78"/>
+            <path d="M270 50 C340 110, 540 80, 586 78"/>
+          </g>
+          <text x="148" y="18" text-anchor="middle" font-size="13">encoder states</text>
+          <text x="506" y="124" text-anchor="middle" font-size="13">decoder steps</text>
+        </svg>
+        <figcaption>Without attention every source token has to survive inside the last encoder state. With it, a decoder step builds a new context as a softmax-weighted sum of those states, and a source token has a direct path to the output that uses it.</figcaption>
+      </figure>
+      <p>Write the encoder states \(h^{(1)}, \ldots, h^{(S)}\) and the decoder state \(s^{(t)}\) before emitting the \(t\)-th target token. A score \(a(s^{(t)}, h^{(s)})\) is a small network or a dot product. The weights are \(\alpha^{(t)} = \operatorname{softmax}(a(s^{(t)}, h^{(1)}), \ldots, a(s^{(t)}, h^{(S)}))\), and the context is \(\sum_s \alpha^{(t)}_s h^{(s)}\). The decoder then reads the context together with \(s^{(t)}\). The softmax is the same map as in Chapter 6, so the weights are positive and sum to one, and the gradient of a target log-likelihood flows back to every encoder state that received weight. Alignment is not a separate latent to be summed over. It is this set of weights, recomputed at every output step.</p>
 
       <h2 id="sec-deep-rnn"><span class="sec-num">10.5</span> Deep recurrent networks</h2>
       <p>One transition can be a deep feedforward map, or several recurrent layers can be stacked, each taking the previous layer’s state sequence as its input sequence. Depth in the stack is a different axis from depth through time. The stack builds a hierarchy of timescales when the upper layers move more slowly, and it is ordinary depth when each layer is updated every step. The gradient must cross both axes. Skipping a state forward in time, or reading a lower layer directly from a higher one, is the recurrent version of a skip connection.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 130" role="img" aria-label="Three recurrent layers. Time runs to the right. Depth runs upward.">
+          <g class="fill-soft accent" stroke-width="1.3">
+            <rect x="40" y="88" width="36" height="22" rx="5"/>
+            <rect x="110" y="88" width="36" height="22" rx="5"/>
+            <rect x="180" y="88" width="36" height="22" rx="5"/>
+            <rect x="40" y="48" width="36" height="22" rx="5"/>
+            <rect x="110" y="48" width="36" height="22" rx="5"/>
+            <rect x="180" y="48" width="36" height="22" rx="5"/>
+            <rect x="40" y="8" width="36" height="22" rx="5"/>
+            <rect x="110" y="8" width="36" height="22" rx="5"/>
+            <rect x="180" y="8" width="36" height="22" rx="5"/>
+          </g>
+          <path class="accent" fill="none" stroke-width="1.2" d="M76 99 H110 M146 99 H180 M76 59 H110 M146 59 H180 M76 19 H110 M146 19 H180"/>
+          <path class="proof" fill="none" stroke-width="1.2" d="M58 88 V70 M128 88 V70 M198 88 V70 M58 48 V30 M128 48 V30 M198 48 V30"/>
+          <text x="280" y="24" font-size="13">depth: a new layer</text>
+          <text x="280" y="100" font-size="13">time: the same layer, next step</text>
+        </svg>
+        <figcaption>A loss at the top right depends on a product along time and a product up the stack. A skip from the bottom layer to the output removes some of the vertical factors and none of the horizontal ones.</figcaption>
+      </figure>
+      <p>Stacking is not the same as making the transition \(f\) a deep feedforward net inside one layer. In the second design there is one state sequence, and the depth is inside the map from \((h^{(t-1)}, x^{(t)})\) to \(h^{(t)}\). The hidden units of that map are not carried forward; only \(h^{(t)}\) is. In a stack, each layer has its own state and its own recurrent matrix, and layer \(\ell\) at time \(t\) reads layer \(\ell\) at time \(t-1\) and layer \(\ell-1\) at time \(t\). The upper layer can be updated every \(k\) steps rather than every step, which is a cheap way to give it a slower clock. The gradient into an early time then has a path of length about \(T/k\) through the slow layer and a path of length \(T\) through the fast one. Gating still matters on both, for the reason in Proof 10.2.</p>
 
       <h2 id="sec-recursive"><span class="sec-num">10.6</span> Recursive neural networks</h2>
       <p>A recursive network applies a shared transition on a tree rather than on a chain. A node’s state is a function of its children’s states. Unfolding follows the tree. The same transition that a recurrent net applies to a left-to-right chain is applied to subject and object, or to the two halves of a scene. The tree has to come from somewhere: a parser, a fixed balanced tree, or a latent tree inside the model. A chain is the special case of a tree in which every node has one child. The long-dependency problem does not vanish. A balanced tree shortens the longest path from \(O(T)\) to \(O(\log T)\), which is the computational reason to prefer a tree when the data have one.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 160" role="img" aria-label="Four leaves in a chain have a path of length three. The same leaves in a balanced tree have a path of length two.">
+          <g class="fill-soft accent" stroke-width="1.3">
+            <rect x="36" y="36" width="28" height="18" rx="3"/>
+            <rect x="80" y="36" width="28" height="18" rx="3"/>
+            <rect x="124" y="36" width="28" height="18" rx="3"/>
+            <rect x="168" y="36" width="28" height="18" rx="3"/>
+          </g>
+          <path class="accent" fill="none" stroke-width="1.3" d="M64 45 H80 M108 45 H124 M152 45 H168"/>
+          <text x="116" y="78" text-anchor="middle" font-size="13">3 edges</text>
+          <g class="fill-soft proof" stroke-width="1.3">
+            <rect x="360" y="112" width="28" height="16" rx="3"/>
+            <rect x="420" y="112" width="28" height="16" rx="3"/>
+            <rect x="500" y="112" width="28" height="16" rx="3"/>
+            <rect x="560" y="112" width="28" height="16" rx="3"/>
+            <rect x="384" y="64" width="40" height="16" rx="3"/>
+            <rect x="524" y="64" width="40" height="16" rx="3"/>
+            <rect x="454" y="20" width="40" height="16" rx="3"/>
+          </g>
+          <g class="proof" fill="none" stroke-width="1.3">
+            <path d="M374 112 V80 H384"/>
+            <path d="M434 112 V80 H424"/>
+            <path d="M514 112 V80 H524"/>
+            <path d="M574 112 V80 H564"/>
+            <path d="M404 64 V36 H454"/>
+            <path d="M544 64 V36 H494"/>
+          </g>
+          <text x="474" y="150" text-anchor="middle" font-size="13">2 edges</text>
+        </svg>
+        <figcaption>The product in Proof 10.1 has one factor per edge from a leaf to the loss. On the chain the first leaf crosses three edges. On the balanced tree every leaf crosses two. The tree has to be known, or inferred, before this saving exists.</figcaption>
+      </figure>
+      <p>The saving is real only for the pairs the tree places near each other. A balanced binary tree on a sentence puts the first and last words \(\lceil \log_2 T \rceil\) compositions apart, whether or not those two words were the dependent pair. A linguistic tree shortens the subject–verb path and can lengthen a path the grammar treats as remote. Choosing the tree is choosing which long products one is willing to keep. A latent tree, inferred inside the model, moves that choice into the parameters and into an inference problem of the kind Chapter 19 studies.</p>
 
       <h2 id="sec-long"><span class="sec-num">10.7</span> The challenge of long-term dependencies</h2>
       <p>A dependency between \(x^{(t)}\) and a loss at time \(T\), with \(T \gg t\), is carried by the product in Proof 10.1. Products of many matrices tend to grow or shrink exponentially. The informal version — “gradients vanish or explode” — is a spectral statement.</p>
@@ -185,9 +325,15 @@
 
       <h2 id="sec-echo"><span class="sec-num">10.8</span> Echo state networks</h2>
       <p>An echo state network draws the recurrent matrix at random, scales it so that the spectral radius sits near the stable side of 1, and trains only the map from the state trajectory to the target. The random recurrence is a dynamical system with a fading memory. Fitting the readout is a linear regression, the problem Chapter 4 solved in closed form. The restriction is the point: one gives up on learning the transition, and in exchange one never back-propagates through the product. The reservoir has to be large, because its features were not chosen for the task. When the task needs a transition the random draw does not contain, no readout can invent it.</p>
+      <p>The echo-state condition is what makes the reservoir a feature map rather than a chaotic system of its own. For a contraction, two trajectories driven by the same input and started from different \(h^{(0)}\) forget their initial conditions, so the state at time \(t\) is a function of the recent input. Scaling \(W\) to spectral radius \(\rho < 1\) is a convenient sufficient control in the linear case, and only a heuristic once a tanh wraps the recurrence. The readout \(o^{(t)} = V h^{(t)}\) is then fit by least squares against the target, often with a ridge penalty because \(h^{(t)}\) is high-dimensional and collinear. The normal equations of Chapter 4 apply with the reservoir states as the design matrix. No gradient enters \(W\). If the best linear readout still cannot track the target, the missing function is in the reservoir, and drawing a larger random \(W\) is a gamble that the required feature is somewhere in a bigger random basis. It is not a search for that feature.</p>
 
       <h2 id="sec-leaky"><span class="sec-num">10.9</span> Leaky units and other strategies for multiple time scales</h2>
       <p>A leaky unit mixes the new candidate state with the old one, \(h^{(t)} = (1 - \alpha) h^{(t-1)} + \alpha\, \tilde h^{(t)}\), with \(\alpha \in (0, 1]\) fixed or learned. The linearised memory of a past input decays as \((1-\alpha)^{T-t}\) rather than as a wild product of data-dependent Jacobians. Choosing \(\alpha\) chooses a timescale. Several groups of units with different leak rates give the model several timescales without a deep stack. Skip connections through time — adding \(h^{(t-d)}\) into the update at \(t\), for a delay \(d\) — are the same idea in discrete form. They shorten some paths and leave the one-step path in place.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Three leak rates, one sequence</h3>
+        <p>Take \(\alpha \in \{0.5,\, 0.05,\, 0.005\}\) and a unit impulse in \(\tilde h\) at time 0, with \(\tilde h = 0\) afterwards. The state is \((1-\alpha)^t\) times the impulse. At \(t = 20\) the three memories are about \(10^{-6}\), \(0.36\), and \(0.90\). The fast unit has forgotten the impulse. The slow unit still carries almost all of it and has barely noticed anything that happened since. A loss that depends on an event 20 steps ago gets a gradient through the slow unit of order \(0.9\), and a gradient through the fast unit of numerical zero. Putting all three in one layer, and letting the readout mix them, gives the model a short, a medium, and a long path without a gated cell and without a stack. It does not give a path whose length the data can choose: \(\alpha\) is a constant, or a parameter shared across time, not a function of \(x^{(t)}\). The forget gate of the next section is that function.</p>
+      </div>
 
       <h2 id="sec-lstm"><span class="sec-num">10.10</span> The long short-term memory and other gated RNNs</h2>
       <p>A gate is a sigmoid vector, depending on the current input and the previous state, multiplied elementwise onto a path in the transition. The long short-term memory cell keeps a state \(c^{(t)}\) that is not passed through a squashing nonlinearity. A forget gate scales the old cell, an input gate scales a candidate update, and an output gate scales what is exposed as the hidden state.</p>
@@ -233,9 +379,46 @@
 
       <h2 id="sec-opt-long"><span class="sec-num">10.11</span> Optimisation for long-term dependencies</h2>
       <p>Clipping the gradient holds the exploding side of Proof 10.2 at bay: if \(\lVert g \rVert\) exceeds a threshold, replace \(g\) by \(\tau g / \lVert g \rVert\). The direction of a useful large signal is kept; the step length is not allowed to throw the parameters into overflow. Clipping does nothing for a vanished gradient, which is already numerically zero. Regularising the singular values of the transition, initialising \(W\) as orthogonal, and preferring gated cells are attempts on the vanishing side. Truncated back-propagation through time stops the product after a fixed number of steps. It makes the update cheaper and biased: dependencies longer than the truncation do not contribute to the gradient, even if the forward state still carries them.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 140" role="img" aria-label="A gradient longer than the threshold is rescaled onto the circle. Its direction is unchanged.">
+          <circle class="fill-none faint" cx="200" cy="74" r="46" stroke-width="1.5"/>
+          <line class="lemma" x1="200" y1="74" x2="360" y2="28" stroke-width="1.6"/>
+          <line class="accent" x1="200" y1="74" x2="236" y2="56" stroke-width="2.2"/>
+          <text x="300" y="24" font-size="13">raw gradient</text>
+          <text x="248" y="64" font-size="13">clipped</text>
+          <text x="420" y="78" font-size="14">same direction, length \(\tau\)</text>
+        </svg>
+        <figcaption>Clipping replaces \(g\) by \(\tau g / \lVert g \rVert\) when \(\lVert g \rVert &gt; \tau\). A short gradient is left alone. A gradient that has already underflowed to zero is still zero after the rescaling.</figcaption>
+      </figure>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>A product that overflows, and a window that forgets</h3>
+        <p>Take a scalar recurrence \(h^{(t)} = 1.5\, h^{(t-1)}\) and a loss on \(h^{(40)}\). The factor \(1.5^{40}\) is about \(1.1 \times 10^{7}\). A unit gradient at the loss arrives at the first state already large enough to kick a learning rate of \(10^{-3}\) into a nonsense step. Clipping at \(\tau = 1\) keeps that direction and throws away the magnitude. The same recurrence with multiplier \(0.5\) delivers \(0.5^{40} \approx 9 \times 10^{-13}\), which is zero in single precision long before the clip could notice. Truncation at 20 steps would also have reported zero for the early state, and it would have reported zero even in the exploding case, because the early factors were never multiplied in. Truncation is a modelling choice about which dependencies count. Clipping is a numerical guard on the ones that were counted.</p>
+      </div>
 
       <h2 id="sec-memory"><span class="sec-num">10.12</span> Explicit memory</h2>
-      <p>A gated cell is a memory of fixed size, mixed into the state at every step. An explicit memory is an array the network reads and writes through an attention-like weighting, as in the encoder–decoder alignment. The array can be larger than the state, and a write can leave an entry untouched for a long time, which is a forget gate applied to a chosen slot rather than to the whole state. Neural Turing machines and memory networks are this pattern: a controller recurrence, a content-addressed store, and a differentiable read and write so that the log-likelihood still provides a gradient. The store is a architectural answer to the product in Proof 10.1. Information that sits in a slot and is not multiplied by \(W\) every step does not have to survive that product.</p>
+      <p>A gated cell is a memory of fixed size, mixed into the state at every step. An explicit memory is an array the network reads and writes through an attention-like weighting, as in the encoder–decoder alignment. The array can be larger than the state, and a write can leave an entry untouched for a long time, which is a forget gate applied to a chosen slot rather than to the whole state. Neural Turing machines and memory networks are this pattern: a controller recurrence, a content-addressed store, and a differentiable read and write so that the log-likelihood still provides a gradient. The store is an architectural answer to the product in Proof 10.1. Information that sits in a slot and is not multiplied by \(W\) every step does not have to survive that product.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 130" role="img" aria-label="A small controller reads and writes a larger array of slots. Untouched slots stay as they were.">
+          <rect class="fill-soft accent" x="36" y="44" width="120" height="40" rx="8" stroke-width="1.5"/>
+          <text x="96" y="68" text-anchor="middle" font-size="14">controller</text>
+          <g class="fill-none faint" stroke-width="1.4">
+            <rect x="280" y="36" width="44" height="56"/>
+            <rect x="324" y="36" width="44" height="56"/>
+            <rect x="368" y="36" width="44" height="56"/>
+            <rect x="412" y="36" width="44" height="56"/>
+            <rect x="456" y="36" width="44" height="56"/>
+            <rect x="500" y="36" width="44" height="56"/>
+          </g>
+          <rect class="fill-soft proof" x="368" y="36" width="44" height="56" stroke-width="1.6"/>
+          <path class="accent" fill="none" stroke-width="1.4" d="M156 56 H280"/>
+          <path class="proof" fill="none" stroke-width="1.4" d="M280 72 H156"/>
+          <text x="390" y="112" text-anchor="middle" font-size="13">one slot written</text>
+          <text x="520" y="112" font-size="13">left alone</text>
+        </svg>
+        <figcaption>The controller is a recurrent state of modest size. The array is addressed by a weighting, as attention addresses encoder states. A slot that receives zero write weight is copied forward, which is a forget gate of 1 on that slot alone.</figcaption>
+      </figure>
+      <p>A read is a weighted sum of slots, with weights from a content score (similarity of a query to each slot) or from a location the controller names. A write is an erase followed by an add, each gated by the same kind of weighting. Because the weighting is a softmax, the whole read and write is differentiable, and the loss on the controller’s output trains the addressing. The practical failure is an addressing distribution that collapses onto one slot and never learns to keep a second piece of information, or a write that erases the slot it just needed. The architecture removes the product \(W^{T-t}\). It does not remove the need for the loss to care about the long dependency.</p>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 10, <a href="https://www.deeplearningbook.org/contents/rnn.html">deeplearningbook.org/contents/rnn.html</a>.</p>
       <nav class="pager" aria-label="Chapter">

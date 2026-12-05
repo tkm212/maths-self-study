@@ -72,6 +72,23 @@
 
       <h2 id="sec-inf-opt"><span class="sec-num">19.1</span> Inference as optimisation</h2>
       <p>Exact inference minimises a divergence from \(p(h \mid x)\) over the set of all distributions on \(h\). The minimum is zero only at the posterior itself, which does not help one compute it. Restricting the set — factorised distributions, Gaussians with a given covariance, point masses — makes the minimum attainable and makes it wrong in a controlled way. The divergence one minimises decides the flavour of the error. A KL divergence \(D_{\mathrm{KL}}(q \,\|\, p)\) penalises \(q\) for placing mass where \(p\) has none, and it is willing to ignore a mode of \(p\) that \(q\) never visits. The opposite KL covers every mode of \(p\) and can put mass in the gaps. Variational inference in this chapter uses the first one, because it produces the evidence lower bound.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 130" role="img" aria-label="Mode-seeking q covers one mode of p. Mode-covering q spreads across both and the gap.">
+          <g class="fill-none proof" stroke-width="1.6">
+            <ellipse cx="150" cy="58" rx="36" ry="22"/>
+            <ellipse cx="250" cy="58" rx="36" ry="22"/>
+          </g>
+          <ellipse class="fill-soft accent" cx="150" cy="58" rx="28" ry="16" stroke-width="1.6"/>
+          <g class="fill-none proof" stroke-width="1.6">
+            <ellipse cx="430" cy="58" rx="36" ry="22"/>
+            <ellipse cx="530" cy="58" rx="36" ry="22"/>
+          </g>
+          <ellipse class="fill-none accent" cx="480" cy="58" rx="90" ry="28" stroke-width="1.8"/>
+          <text x="200" y="112" text-anchor="middle" font-size="13">\(D_{\mathrm{KL}}(q \,\|\, p)\)</text>
+          <text x="480" y="112" text-anchor="middle" font-size="13">\(D_{\mathrm{KL}}(p \,\|\, q)\)</text>
+        </svg>
+        <figcaption>The outline is the posterior, with two modes. The filled or heavy curve is \(q\). Matching \(q\) to \(p\) in the first order lets \(q\) pick one mode. The opposite order punishes any mode \(q\) missed, and \(q\) pays by covering the gap as well.</figcaption>
+      </figure>
 
       <h2 id="sec-em"><span class="sec-num">19.2</span> Expectation maximisation</h2>
       <p>Expectation maximisation fits a latent-variable model by alternating an inference and an update. The inference, in the exact algorithm, sets \(q(h) = p(h \mid x; \theta)\). The update maximises the expected complete log-likelihood under that \(q\). The reason the observed-data likelihood does not decrease is an identity, not a property of Gaussians.</p>
@@ -133,6 +150,11 @@
 
       <h2 id="sec-vi"><span class="sec-num">19.4</span> Variational inference and learning</h2>
       <p>Mean-field variational inference takes \(q(h) = \prod_i q_i(h_i)\) and maximises the evidence lower bound. The optimal factor \(q_i\), with the others held fixed, is a normalised exponential of the expected log joint, the expectation being over \(q_{-i}\). Coordinate ascent on the factors is the inference. It converges to a stationary point of the bound, not to the posterior, and the factorisation cannot represent posterior dependence. If two latent bits are tied in the posterior, a mean-field \(q\) will pick one configuration or smear them independently. The bound can look healthy while the approximation has dropped a dependence the downstream sample will need.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Two bits that always match</h3>
+        <p>Suppose the posterior is \(\tfrac12\) on \((0,0)\) and \(\tfrac12\) on \((1,1)\), and zero on the mixed states. Any mean-field \(q(h_1) q(h_2)\) that puts mass \(a\) on \(h_1 = 1\) and \(b\) on \(h_2 = 1\) assigns probability \(a(1-b)\) to \((1,0)\), which the posterior forbids. The KL \(D_{\mathrm{KL}}(q \,\|\, p)\) is infinite whenever that happens. The finite options are the point masses on \((0,0)\) and on \((1,1)\), each of which drops half the posterior, and mixtures that still leak onto the forbidden states if both factors are non-degenerate. Coordinate ascent will settle on one of the two points. A sample from \(q\) then always reports the bits equal, which is right, and always reports the same value, which is the half it dropped. The evidence lower bound at that \(q\) is \(\log p(x)\) minus \(\log 2\), a constant gap. The bound cannot see the missing mode because \(q\) never visits it, which is the mode-seeking picture above. A downstream draw that needed both explanations of \(x\) will not get them from this \(q\).</p>
+      </div>
       <p>Learning and inference can be interleaved. A gradient step on \(\theta\) at fixed \(q\), followed by an update of \(q\) at fixed \(\theta\), is approximate EM. A single gradient step on both, with \(q\) parameterised, is the setup of the next section. The bound remains the quantity being differentiated. The likelihood is still on the other side of a nonnegative gap.</p>
 
       <h2 id="sec-learned-inf"><span class="sec-num">19.5</span> Learned approximate inference</h2>
