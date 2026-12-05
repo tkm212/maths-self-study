@@ -58,6 +58,7 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 8</p>
       <ol>
+        <li><a href="#def-notation">Notation</a></li>
         <li><a href="#sec-differs">8.1 Learning is not pure optimisation</a></li>
         <li><a href="#sec-challenges">8.2 Challenges</a></li>
         <li><a href="#sec-basic">8.3 Basic algorithms</a></li>
@@ -72,7 +73,19 @@
       <h1>Optimisation for training deep models</h1>
       <p class="lede">Training minimises a surrogate on a finite sample. The surrogate is not the quantity one cares about, the minimum one finds is not global, and the gradient one steps along is a noisy estimate. This chapter is the catalogue of what still works.</p>
 
+      <div class="definition" id="def-notation">
+        <p class="box-label">Notation</p>
+        <h3>Letters for this chapter</h3>
+        <ul class="clean">
+          <li>\(\theta\) is the parameter. \(g_t\) is a mini-batch gradient at step \(t\). \(\eta\) is a step length.</li>
+          <li>\(v_t\) is a velocity. \(\rho \in [0, 1)\) is its decay. In the Adam section the two decays are \(\beta_1\) and \(\beta_2\), and the hats \(\hat m_t\), \(\hat s_t\) are the bias-corrected moments.</li>
+          <li>\(H\) is a Hessian. A product \(Hv\) is computed without storing \(H\).</li>
+          <li>The condition number and the singular values \(\sigma\) keep the meaning they had in Chapter 4. A variance \(\sigma^2\) appears only inside batch normalisation, where the section says so.</li>
+        </ul>
+      </div>
+
       <h2 id="sec-differs"><span class="sec-num">8.1</span> How learning differs from pure optimisation</h2>
+      <p>What is being differentiated, and why is a minimiser of that function not yet a good predictor?</p>
       <p>Pure optimisation wants a minimiser of a known function \(J(\theta)\). Learning wants a predictor that is good on new draws from the same process. The function one can differentiate is an empirical cost \(J(\theta) = \tfrac{1}{m}\sum_i L(f(x^{(i)}; \theta), y^{(i)})\), sometimes plus a regulariser. A minimiser of \(J\) can be a poor predictor, which is overfitting. An algorithm that stops short of that minimiser can be a better predictor, which is why early stopping is rational and also why “did the optimiser converge?” is the wrong success test.</p>
       <p>A second gap is the batch. The gradient of \(J\) costs a pass over the training set. <a href="ch05.html#proof-sgd-unbiased">Proof 5.7</a> says a mini-batch gradient is unbiased for the full gradient when the batch is drawn uniformly and the current parameters do not depend on that batch. Unbiasedness is enough to aim the step. It does not make the step small in variance, and it does not make \(J\) convex.</p>
       <div class="definition" id="def-surrogate">
@@ -82,6 +95,7 @@
       </div>
 
       <h2 id="sec-challenges"><span class="sec-num">8.2</span> Challenges in neural network optimisation</h2>
+      <p>Which obstacles show up on a network loss that a quadratic bowl does not have?</p>
       <p>The loss surfaces that arise in practice are not the textbook bowls of Chapter 4. Several obstacles show up often enough to have names.</p>
       <p><strong>Ill-conditioning.</strong> If the Hessian has eigenvalues spread over many orders of magnitude, gradient descent oscillates in the sharp directions long before it has moved in the flat ones. The condition number is the ratio <a href="ch04.html#proof-condition">Proof 4.2</a> identified for a linear map. Momentum and adaptive methods are attempts to take longer steps in the flat directions without diverging in the sharp ones.</p>
       <p><strong>Local minima.</strong> A critical point where every eigenvalue of the Hessian is positive is a local minimum. In a deep network many critical points are saddles instead: the Hessian has both signs. A local minimum that is only slightly worse than the global one is not, by itself, a failure. A local minimum that memorizes the training set and predicts badly is a generalisation failure, not an optimisation failure. A useful heuristic, not a theorem about networks, comes from random symmetric matrices: if the Hessian at a random critical point behaved like a Gaussian orthogonal ensemble, the chance that all \(n\) eigenvalues are positive would be tiny once \(n\) is in the thousands. The operational content is modest. \(\nabla J = 0\) does not certify a minimum. A direction \(v\) with \(v^\top H v &lt; 0\) is an escape, and <a href="ch02.html#proof-spectral">the spectral theorem</a> says that direction can be taken as a real eigenvector. Whether neural-network Hessians are like random matrices is a modelling assumption one checks by looking at curvature, not something the loss formula forces.</p>
@@ -89,6 +103,7 @@
       <p><strong>Inexact gradients.</strong> A mini-batch, a stochastic regulariser such as dropout, or a model whose forward pass samples latent variables, all return a random vector whose mean is the gradient one wanted, or an approximation of it. The theory that needs an exact line search does not apply. The algorithms below assume only that the noise is not systematically uphill.</p>
 
       <h2 id="sec-basic"><span class="sec-num">8.3</span> Basic algorithms</h2>
+      <p>Which single number sets the step, and why does one step length fail when the axes have different curvature?</p>
       <p>Stochastic gradient descent updates \(\theta \leftarrow \theta - \eta_t g_t\) with \(g_t\) a mini-batch gradient. The learning rate \(\eta_t\) is the only knob. A schedule that decays \(\eta_t\) is the classical condition for convergence on a convex average of losses. In deep learning a rate that is constant for a long time, then dropped, is the usual schedule, because one is not converging to a minimiser of a fixed convex \(J\). One is tracking a moving, noisy estimate.</p>
       <div class="example">
         <p class="box-label">Example</p>
@@ -127,6 +142,11 @@
         </ol>
         </div>
       </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>A constant gradient, decay one half</h3>
+        <p>Let \(\rho = \tfrac12\), \(\eta = 1\), \(v_0 = 0\), and let every gradient be the scalar \(g = 1\). Then \(v_1 = -1\) and \(v_2 = \tfrac12(-1) - 1 = -\tfrac32\). The infinite-horizon velocity is \(-\eta g / (1-\rho) = -2\). After two steps the velocity is already three quarters of the way there. A gradient that flips sign each step, \(+1, -1, +1, \ldots\), gives \(v_1 = -1\), \(v_2 = \tfrac12(-1) - (-1) = \tfrac12\), and \(v_3 = \tfrac12\cdot\tfrac12 - 1 = -\tfrac34\). The oscillating part stays bounded by 1 and does not run off to \(-2\). Momentum amplifies a direction that persists. It does not amplify a direction that changes its mind. If the noise is biased uphill, the average keeps that bias.</p>
+      </div>
       <p>Nesterov momentum evaluates the gradient at the point where the current velocity would land, then corrects. One common form, with the same \(\rho\) and \(\eta\) as the heavy-ball update, is</p>
       \[
         v_t = \rho v_{t-1} - \eta\, \nabla J(\theta_{t-1} + \rho v_{t-1}), \qquad \theta_t = \theta_{t-1} + v_t.
@@ -134,6 +154,7 @@
       <p>The gradient is taken at a lookahead point, so the correction knows the slope where the momentum was about to arrive. On a smooth convex function this is the version with the sharper convergence bound. On a nonconvex network loss the two updates are close. They are not close in code: batch normalisation makes the lookahead a different batch statistic, and mixing the two formulas by applying \(\rho\) twice is a common bug. Prefer the form a codebase has tested over a transcription of the convex proof.</p>
 
       <h2 id="sec-init"><span class="sec-num">8.4</span> Parameter initialisation strategies</h2>
+      <p>What fails if every weight starts at zero, and which variance keeps a linear layer from exploding?</p>
       <p>Initialisation chooses the point where the first gradient is evaluated. Zero weights make every hidden unit in a layer identical, and identical units receive identical gradients, so the symmetry never breaks. Random weights break it. The scale of the randomness decides whether the forward activations explode or vanish before any learning happens, which is the same product of Jacobians that Chapter 10 studies over time.</p>
       <details class="proof" id="proof-xavier">
         <summary>
@@ -154,9 +175,15 @@
         </ol>
         </div>
       </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Fan-in 3, fan-out 5</h3>
+        <p>The forward-only scale is \(v = 1/n_{\mathrm{in}} = \tfrac13\). A layer with three independent inputs of variance \(1\) then has output variance \(3 \cdot \tfrac13 \cdot 1 = 1\). The Glorot compromise is \(v = 2/(3+5) = \tfrac14\), which leaves the forward variance at \(3/4\) and the backward variance, through five outputs, at \(5/4\). Neither side is exactly preserved. The He scale for a rectifier replaces \(n_{\mathrm{in}}\) by \(n_{\mathrm{in}}/2\), so \(v = 2/3\). It is the wrong scale for a tanh layer, whose linearisation does not zero half the units. Zero weights give variance \(0\) and, worse, identical gradients for every unit in the layer, so the symmetry never breaks.</p>
+      </div>
       <p>Biases can start at zero. A positive bias on a rectifier is sometimes used to keep units in the active side early in training. Batch normalisation, which recentres and rescales a layer’s pre-activations, makes the initial scale less delicate and does not remove the need for a non-zero random start: symmetry breaking is still required before the normaliser has statistics worth using.</p>
 
       <h2 id="sec-adaptive"><span class="sec-num">8.5</span> Algorithms with adaptive learning rates</h2>
+      <p>How can each coordinate take a step matched to its own gradient history, and what is wrong with the average before the correction?</p>
       <p>A single \(\eta\) is a blunt instrument when different parameters have different curvatures and different gradient scales. Adaptive methods give each coordinate a step length built from the history of gradients in that coordinate.</p>
       <p>AdaGrad accumulates the sum of squared gradients and divides the step by the square root of that sum. Coordinates that have already moved a lot, or that are noisy, take shorter steps. The sum never forgets, so the rate tends to die on a long run. RMSProp replaces the sum by an exponential moving average of squared gradients, with decay \(\rho\). The rate can shrink and recover.</p>
       <details class="proof" id="proof-adam-bias">
@@ -178,14 +205,21 @@
         </ol>
         </div>
       </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>The first Adam step</h3>
+        <p>Let \(\beta_1 = \tfrac9{10}\) and let the first gradient be the constant \(g_1 = 2\), with \(m_0 = 0\). Then \(m_1 = (1-\beta_1) \cdot 2 = \tfrac15\). The constant-mean calculation says \(\mathbb{E}[m_1] = 2 \cdot (1 - \beta_1^1) = \tfrac15\), so the raw moment is a tenth of the gradient’s mean, not the mean itself. Dividing by \(1 - \beta_1 = \tfrac1{10}\) returns \(\hat m_1 = 2\). At step \(t = 2\) with the same gradient, \(m_2 = \tfrac9{10}\cdot\tfrac15 + \tfrac1{10}\cdot 2 = \tfrac{19}{50}\), and \(1 - \beta_1^2 = 1 - \tfrac{81}{100} = \tfrac{19}{100}\), so \(\hat m_2 = 2\) again. Skip the division and the first step is ten times too small. The same arithmetic corrects the second-moment estimate. The correction tends to 1 only after \(\beta^t\) has become negligible.</p>
+      </div>
       <p>Adaptive methods are not uniformly more reliable than well-tuned momentum SGD. They move quickly when gradient scales differ across layers, and they can generalise worse on some vision losses if the effective regularisation of a large constant learning rate is part of what made SGD succeed. The learning rate \(\eta\) is still a hyperparameter. Adaptivity rescales coordinates; it does not choose the overall pace.</p>
 
       <h2 id="sec-second"><span class="sec-num">8.6</span> Approximate second-order methods</h2>
+      <p>What would Newton’s method need that a wide network cannot store, and which product replaces it?</p>
       <p>Newton’s method multiplies the gradient by the inverse Hessian. On the quadratic of <a href="ch04.html#proof-newton">Proof 4.6</a> one step is enough, and the inverse automatically takes a long step in a flat direction. A deep network’s Hessian is the size of \(\theta\) by \(\theta\). Forming it is impossible, and it is not positive definite at saddles, so the raw Newton step can point uphill.</p>
       <p>The product \(Hv\) never needs the matrix. Differentiate the scalar \(v^\top \nabla J(\theta)\) in \(\theta\), or equivalently differentiate \(\nabla J(\theta + \alpha v)\) in the scalar \(\alpha\) at \(\alpha = 0\). Either way the result is \(Hv\), and reverse-mode automatic differentiation computes it for a few times the cost of \(\nabla J\), independent of the dimension of \(\theta\). Conjugate gradients then solve \(H d = \nabla J\) by a short sequence of such products, and the step is \(\theta \leftarrow \theta - d\). The same product is how one checks the escape direction of a saddle: \(v^\top H v &lt; 0\).</p>
       <p>BFGS and its limited-memory form, L-BFGS, build a low-rank picture of the inverse Hessian from secant pairs \((\theta_t - \theta_{t-1},\, g_t - g_{t-1})\). L-BFGS wants those pairs to satisfy the curvature inequality \((\theta_t - \theta_{t-1})^\top (g_t - g_{t-1}) &gt; 0\). Mini-batch noise ruins them, so L-BFGS is most at home on a full-batch loss or a large batch. A damping term that adds \(\alpha I\) to the Hessian, or that trusts the quadratic model only inside a small region, keeps a Newton-like step from following a negative curvature direction to infinity. Those are real algorithms for moderate models. For the widest networks, the methods of 8.5 win because each step stays at the cost of the gradient.</p>
 
       <h2 id="sec-meta"><span class="sec-num">8.7</span> Optimisation strategies and meta-algorithms</h2>
+      <p>Which tricks sit around the update, and which of them makes the training function differ from the test function?</p>
       <p>Several ideas sit around the update rule rather than inside it.</p>
       <p><strong>Batch normalisation</strong> recentres and rescales the pre-activations of a layer on each batch, then applies a learned scale and shift. On a batch of vectors \(h^{(1)}, \ldots, h^{(m)}\), write \(\mu\) and \(\sigma^2\) for the coordinatewise mean and variance. The layer emits</p>
       \[

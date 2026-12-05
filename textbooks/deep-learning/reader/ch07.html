@@ -58,6 +58,7 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 7</p>
       <ol>
+        <li><a href="#def-notation">Notation</a></li>
         <li><a href="#sec-norm">7.1 Parameter norm penalties</a></li>
         <li><a href="#sec-constrained">7.2 Penalties as constraints</a></li>
         <li><a href="#sec-under">7.3 Under-constrained problems</a></li>
@@ -79,7 +80,19 @@
       <h1>Regularisation for deep learning</h1>
       <p class="lede">A deep network can fit a training set and still be wrong on the next example. Regularisation is any change to the family, the data, or the stopping rule that is meant to shrink that gap, usually by preferring some functions inside a family that is already too large.</p>
 
+      <div class="definition" id="def-notation">
+        <p class="box-label">Notation</p>
+        <h3>Letters for this chapter</h3>
+        <ul class="clean">
+          <li>\(J(\theta)\) is the training cost. \(\Omega\) is a penalty that does not look at the labels. \(\alpha \ge 0\) is its strength, chosen on a validation set.</li>
+          <li>\(w\) is a weight vector or the entries of a weight matrix. Biases are usually left out of \(\Omega\).</li>
+          <li>\(p\) is a keep-probability in the dropout section. Elsewhere \(p\) remains a probability model, as in Chapter 3.</li>
+          <li>\(\varepsilon\) in the adversarial section is a budget on the input perturbation, not a numerical tolerance.</li>
+        </ul>
+      </div>
+
       <h2 id="sec-norm"><span class="sec-num">7.1</span> Parameter norm penalties</h2>
+      <p>What term is added when the training loss alone would fit the sample too closely, and which directions does it crush?</p>
       <p>The simplest regulariser adds a term that depends only on the weights,</p>
       \[
         \tilde J(\theta) = J(\theta) + \alpha\,\Omega(\theta),
@@ -122,21 +135,30 @@
         </ol>
         </div>
       </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>One sharp direction, one flat direction</h3>
+        <p>Let the Hessian be diagonal with eigenvalues \(\lambda_1 = 4\) and \(\lambda_2 = \tfrac14\), and let \(\alpha = 1\). The unpenalised optimum is shrunk by \(\lambda / (\lambda + \alpha)\). The sharp coordinate keeps \(4/5\) of its value. The flat coordinate keeps \(\tfrac14 / \tfrac54 = 1/5\). A coordinate the data barely determine is pulled most of the way to the origin. If \(\alpha = 0\) both coordinates stay where the training loss put them, including the one that was mostly noise. The penalty fails when the flat direction was the signal: a small eigenvalue is not, by itself, a direction one should delete.</p>
+      </div>
       <p>At a minimum of a quadratic approximation \(J(w) \approx J(w^\star) + \tfrac12 (w - w^\star)^\top H (w - w^\star)\), the penalised solution moves \(w^\star\) by \((H + \alpha I)^{-1}\). Along an eigenvector of \(H\) with eigenvalue \(\lambda\), the coordinate is shrunk by \(\lambda / (\lambda + \alpha)\). Directions that the data determine sharply (\(\lambda \gg \alpha\)) barely move. Directions the data barely determine (\(\lambda \ll \alpha\)) are crushed toward the origin. That is why weight decay is a conditioning intervention as well as a preference for small weights: it lifts the tiny eigenvalues of the Hessian that <a href="ch04.html#sec-conditioning">poor conditioning</a> warned about.</p>
 
       <h2 id="sec-constrained"><span class="sec-num">7.2</span> Norm penalties as constrained optimisation</h2>
+      <p>When is a penalty the same geometry as a hard limit on the weights?</p>
       <p>Minimising \(J(w) + \alpha \Omega(w)\) is the Lagrangian form of minimising \(J\) subject to \(\Omega(w) \le r\), for an \(r\) that depends on \(\alpha\) and on the solution. The penalty form is what training codes actually step. The constraint form explains the geometry: \(L^2\) confines the weights to a Euclidean ball, \(L^1\) confines them to a cross-polytope whose corners sit on the axes, and a solution that lands on a corner is sparse.</p>
       <p>A hard constraint is sometimes the implementation. Renormalising a weight vector to a fixed Euclidean length after every step is projected gradient descent on that sphere. It keeps a softmax or a linear unit from growing its weights in order to sharpen a sigmoid, which is a failure mode the penalty also fights and the projection forbids outright. The Lagrange picture in <a href="ch04.html#proof-lagrange">Proof 4.4</a> is the same split between a constraint and a multiplier. Here the multiplier is \(\alpha\), chosen on the validation set rather than solved for.</p>
 
       <h2 id="sec-under"><span class="sec-num">7.3</span> Regularisation and under-constrained problems</h2>
+      <p>Why can a model have more parameters than examples and still need a rule that picks one function out of many?</p>
       <p>Many deep models are under-determined in a precise sense: more parameters than training points, and a loss that is constant along some directions. Several different weight vectors realise the same function, because a ReLU network can rescale one layer up and the next layer down. Along those directions the data provide no curvature. A norm penalty, or a constraint on the scale of each layer, picks one representative. Without it the optimiser can wander off to huge weights that represent the same training predictions and behave badly under a small input change.</p>
       <p>Under-determination is also why “the number of parameters is larger than the sample” does not by itself mean the model will overfit. Many of those parameters are symmetries of the representation, and many others are in directions the regulariser sets near zero. Capacity is the size of the set of functions the procedure can reach, not the length of \(\theta\). Chapter 5 already said this. Weight decay is one way the procedure refuses functions.</p>
 
       <h2 id="sec-augment"><span class="sec-num">7.4</span> Dataset augmentation</h2>
+      <p>Which invented training pairs shrink the set of functions consistent with the labels, and which inventions teach the wrong invariance?</p>
       <p>Augmentation invents training pairs by transforming inputs in ways that should not change the label. A translated, slightly rotated, or mildly rescaled digit is still that digit. A sentence with a synonym swapped is often still the same class. Each invented pair is a demand that the function be constant along that transformation. The demand is enforced by the loss, on extra samples, rather than by a penalty on \(\theta\).</p>
       <p>The transformations have to be label-preserving. Vertical flips help photographs of animals and destroy photographs of digits. Noise drawn from a distribution that the test data will never see teaches the network to ignore a nuisance that is not the real nuisance. Augmentation is regularisation because it enlarges the training set in directions the designer believes are irrelevant, which shrinks the set of functions consistent with the data.</p>
 
       <h2 id="sec-noise"><span class="sec-num">7.5</span> Noise robustness</h2>
+      <p>What extra penalty does small input noise impose on a squared-error fit?</p>
       <p>Noise injected into the input, the hidden units, or the weights changes the expected cost. Input noise of small variance, for squared error, is approximately the original cost plus a penalty on the squared norm of the input Jacobian. The network is asked not only to hit the labels but to have a flat prediction in a neighbourhood of each training point. That is the same geometric wish as tangent propagation, later in this chapter, bought with samples instead of an explicit derivative.</p>
       <p>The expansion is short enough to redo by hand. Let the prediction \(\hat y(x)\) be scalar and differentiable, and let \(\varepsilon\) have mean zero and covariance \(\sigma^2 I\). The first-order expansion is \(\hat y(x+\varepsilon) = \hat y(x) + \nabla \hat y(x)^\top \varepsilon + r(\varepsilon)\), with \(r(\varepsilon)/\|\varepsilon\| \to 0\) as \(\varepsilon \to 0\). Square the error against a fixed target \(y\), drop \(r\), and take the expectation. The cross term \(2(\hat y - y)\, \nabla\hat y^\top \varepsilon\) has mean zero. The quadratic term has mean \(\mathbb{E}[(\nabla\hat y^\top \varepsilon)^2] = \sigma^2 \lVert \nabla \hat y \rVert_2^2\), because the coordinates of \(\varepsilon\) are uncorrelated. So</p>
       \[
@@ -147,14 +169,17 @@
       <p>Noise on the weights is approximately a penalty that depends on the curvature of the loss: directions in which a small weight change swings the prediction are expensive. Noise on hidden units is the family that dropout belongs to, with a particular distribution — a unit is kept or zeroed — rather than a Gaussian jitter.</p>
 
       <h2 id="sec-semi"><span class="sec-num">7.6</span> Semi-supervised learning</h2>
+      <p>What can an input without a label tell the model, and when is that belief false?</p>
       <p>A semi-supervised training set has a few labelled pairs and a large collection of inputs alone. The unlabelled inputs cannot tell the network the class. They can tell it where the data concentrate. If the label is believed to be constant on the region where the inputs actually live, then a function that changes only across the gaps between those regions is preferred to a function that wiggles inside a cluster. That belief is a regulariser. It is false when the classes interleave in the same region of input space, and no amount of unlabelled data repairs a false belief about where the label is constant.</p>
       <p>The usual implementations attach an extra term: a reconstruction of \(x\), a prediction that two augmentations of the same \(x\) match, or a generative model of \(x\) whose features are shared with the classifier. The supervised loss remains the one in Chapter 6. The extra term is there to shape the representation when labels are scarce.</p>
 
       <h2 id="sec-multitask"><span class="sec-num">7.7</span> Multitask learning</h2>
+      <p>When do shared hidden layers help every task, and when do they hold each task away from its own minimum?</p>
       <p>Several tasks that share an input, and share some hidden layers, regularise each other when the shared layers are forced to be useful for every task at once. A feature that helps one task and hurts another is a bad compromise under the sum of losses. A feature that helps all of them is cheap, because it is paid for once. The penalty is not a formula added to \(J\). It is the architecture: parameters that would have been free to specialise are tied by being the same variable in several losses.</p>
       <p>The gain disappears when the tasks want different features. Sharing then acts as a constraint that keeps each task away from its own minimum. A validation comparison against separate networks is the test, not a prior conviction that related-sounding tasks share a representation.</p>
 
       <h2 id="sec-early"><span class="sec-num">7.8</span> Early stopping</h2>
+      <p>Which iteration should be returned, and why is the validation number then a little too optimistic?</p>
       <p>Training error tends to fall for as long as one is willing to optimise. Validation error typically falls and then rises. Early stopping returns the parameters from the iteration with the best validation error, and it stops the run when validation error has failed to improve for a fixed patience. The validation set is doing two jobs: choosing the iteration, and estimating how good that iteration is. Using it for both makes the reported validation number slightly optimistic. A final test set, touched once, is still required.</p>
       <details class="proof" id="proof-early-stopping-l2">
         <summary>
@@ -175,17 +200,25 @@
         </ol>
         </div>
       </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>One step from the origin</h3>
+        <p>Let one coordinate have \(\lambda = 1\), optimum \(w^\star = 4\), and step \(\eta = \tfrac12\). After a single step from zero, \(w = 4\big(1 - (1 - \tfrac12)^1\big) = 2\). The \(L^2\) shrink factor \(\lambda/(\lambda+\alpha)\) equals \(\tfrac12\) when \(\alpha = 1\). One step of gradient descent and a penalty of strength \(1\) land on the same point. A second step gives \(w = 4\big(1 - (\tfrac12)^2\big) = 3\), which matches \(\alpha = \tfrac13\). The matching penalty gets weaker as training continues. The match is this quadratic, started at the origin. A non-quadratic loss, or a start far from zero, does not inherit the same \(\alpha\).</p>
+      </div>
       <p>The practical advantage of early stopping is that the “\(\alpha\)” is chosen automatically, by watching validation error, and that it costs one training run rather than a grid of penalties. The practical advantage of an explicit penalty is that training can then use every labelled example, with no examples held out to decide when to stop. A common compromise is to stop early, remember the number of iterations, and retrain on the full labelled set for that many iterations.</p>
 
       <h2 id="sec-tying"><span class="sec-num">7.9</span> Parameter tying and parameter sharing</h2>
+      <p>What is the difference between setting two parameters equal and using one parameter in many places?</p>
       <p>Parameter tying sets two parameters equal. Parameter sharing uses one parameter in many places. A convolutional kernel is the second kind: the same weights are applied at every spatial position. The unconstrained model could have learned that equality from data, given enough data. Sharing imposes it, and the number of free parameters drops from one kernel per position to one kernel. Chapter 9 is that idea as an architecture. Here it is the regularisation view: sharing is a constraint that the validation set can reject by preferring an untied model.</p>
       <p>Tying also appears as a soft penalty, \(\lVert w^{(a)} - w^{(b)} \rVert^2\), when two models should be similar but need not be identical. Domain adaptation and the early layers of a network copied from another task are in this family. The copied weights are a start, and a penalty keeps them from forgetting the source task entirely while they fit the target.</p>
 
       <h2 id="sec-sparse"><span class="sec-num">7.10</span> Sparse representations</h2>
+      <p>What is being made sparse: a weight, or the hidden vector on one input?</p>
       <p>An \(L^1\) penalty on the weights makes parameters sparse. A penalty on the hidden activations makes the representation sparse: many units are near zero on a given input, and which units those are depends on the input. The second kind is a statement about \(h(x)\), not about \(W\). It is useful when the hidden vector is itself the object one will inspect or feed to a linear model, and it is the penalty behind sparse coding in Chapter 13.</p>
       <p>Sparsity of activations is not sparsity of the function in the input. A network can use a different small subset of units in every region and still implement a complicated function. The saving is interpretability and, sometimes, a cheaper downstream linear classifier. It is not an automatic reduction in generalisation error.</p>
 
       <h2 id="sec-bagging"><span class="sec-num">7.11</span> Bagging and other ensemble methods</h2>
+      <p>When does an average of predictors have lower variance than one of them, and what does the average leave untouched?</p>
       <p>An ensemble averages several predictors. Bagging builds them by training the same algorithm on bootstrap resamples of the training set. If the errors of the members are not perfectly correlated, the average has a lower variance than a typical member. The bias of the average is about the bias of the members. Bagging helps when the algorithm is unstable — neural nets with different initialisations, trees — and does little when every resample produces the same function.</p>
       <details class="proof" id="proof-bagging-variance">
         <summary>
@@ -209,9 +242,15 @@
         </ol>
         </div>
       </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Two uncorrelated errors, and two copies</h3>
+        <p>Let each error be \(+1\) or \(-1\) with equal probability, so the bias is \(0\) and the variance is \(1\). The average of two independent copies is \(+1\), \(0\), or \(-1\) with probabilities \(\tfrac14\), \(\tfrac12\), \(\tfrac14\). Its variance is \(\tfrac12\), which is \(v/k\). If the two errors are the same random variable, the average equals either one of them and the variance is still \(1\). Correlation \(\rho = 1\) puts the floor at \(v\), and no amount of averaging moves it. Bagging helps the first pair. It does nothing for the second.</p>
+      </div>
       <p>Training \(k\) deep networks is expensive. The cheap approximations are: several random initialisations of one architecture, a committee of checkpoints along one training run, and dropout, which shares one set of parameters across a combinatorial family of sub-networks and averages them at test time by a scaling rule.</p>
 
       <h2 id="sec-dropout"><span class="sec-num">7.12</span> Dropout</h2>
+      <p>Why does randomly zeroing hidden units train one set of weights as many networks, and what scaling makes the test pass match their average?</p>
       <p>Dropout, on each training step, multiplies each hidden unit by an independent Bernoulli random variable. A unit is kept with probability \(p\) and zeroed otherwise. The network that receives the gradient is a thinned network. The next step thins it differently. One set of weights is therefore trained to be useful inside many different sub-networks, which is a parameter-sharing version of the ensemble above.</p>
       <details class="proof" id="proof-dropout-scale">
         <summary>
@@ -232,18 +271,30 @@
         </ol>
         </div>
       </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>A keep-probability of one half</h3>
+        <p>Let \(w = 4\), \(h = 2\), and \(p = \tfrac12\). The thinned activation is \(4 \cdot m \cdot 2\), which is \(8\) or \(0\). The conditional expectation is \(4\). Multiplying the weight by \(p\) at test time gives \(2 \cdot 2 = 4\), the same number. Inverted dropout divides the kept unit by \(p\) during training. A kept step sees \(4 \cdot (2 / \tfrac12) = 16\), and the expectation over the coin flip is \(\tfrac12 \cdot 16 = 8\), which is the untouched product \(w h\). The test pass computes that product and does not divide by \(p\). A rectifier wrapped around the sum does not preserve the equality: \(\mathbb{E}[\operatorname{ReLU}(a)]\) is not \(\operatorname{ReLU}(\mathbb{E}[a])\). The scaled pass is then an approximation of the ensemble mean.</p>
+      </div>
       <p>Dropout is strongest in layers that would otherwise co-adapt: a unit can rely on a partner being present, and the partner is randomly absent. It is weak, and often omitted, in narrow convolutional layers where the spatial sharing already constrains the features, and in very large batches of modern architectures that use other regularisers. The validation set remains the reason to keep a rate or drop it.</p>
 
       <h2 id="sec-adversarial"><span class="sec-num">7.13</span> Adversarial training</h2>
+      <p>How can a change smaller than one grey level flip a confident score?</p>
       <p>A network can assign a confident class to an input and a different confident class to a visually indistinguishable neighbour. The neighbour is built by stepping the input, not the weights, in the direction that increases the training loss, and stopping after a small step. The resulting point is an adversarial example. It is evidence that the function has a large input-gradient somewhere near the data, even when the training loss is small.</p>
       <p>The linear case shows why a tiny step can be enough, and it is the calculation to memorise. Let the score be \(w^\top x + b\), and constrain the perturbation by \(\lVert \delta \rVert_\infty \le \varepsilon\). Then \(w^\top(x+\delta) = w^\top x + w^\top \delta\), and</p>
       \[
         \max_{\lVert \delta \rVert_\infty \le \varepsilon} w^\top \delta = \varepsilon \lVert w \rVert_1,
       \]
       <p>achieved at \(\delta_i = \varepsilon \operatorname{sign}(w_i)\). Each coordinate of \(\delta\) is at most \(\varepsilon\), often a fraction of a grey level, but the score moves by \(\varepsilon\) times the sum of absolute weights. A large \(\lVert w \rVert_1\) makes the model locally sensitive even though no single pixel moved much. For a differentiable nonlinear score the same first-order problem, maximising \(\nabla_x J^\top \delta\) under the infinity-norm budget, has the solution \(\delta = \varepsilon \operatorname{sign}(\nabla_x J)\). One gradient evaluation builds the neighbour. The linear formula is what that step becomes when the score is linear and the loss grows with the score of the wrong class.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Three weights, a tenth of a grey level</h3>
+        <p>Let \(w = (1, -2, \tfrac12)\) and \(\varepsilon = \tfrac1{10}\). Then \(\lVert w \rVert_1 = \tfrac72\), and the worst perturbation \(\delta = \varepsilon \operatorname{sign}(w) = (\tfrac1{10}, -\tfrac1{10}, \tfrac1{10})\) moves the score by \(\varepsilon \lVert w \rVert_1 = 0.35\). No coordinate of \(\delta\) exceeds a tenth, and the score moves by more than three times that. A weight vector with a larger \(L^1\) norm moves the score further under the same pixel budget. The linear formula is exact. A nonlinear score uses the same step with \(\nabla_x J\) in place of \(w\), and that step is only first-order: a large \(\varepsilon\) walks off the region where the gradient is a fair summary.</p>
+      </div>
       <p>Adversarial training adds those points to the training set with the original label, or penalises the loss at the perturbed input. The network is asked to be constant in the directions an attacker would choose. That is a stronger demand than isotropic input noise, because the direction is the worst local direction rather than a random one. It is also not a proof of robustness against an attacker who knows the defence. It is regularisation aimed at a real failure mode of the functions gradient descent tends to find.</p>
 
       <h2 id="sec-tangent"><span class="sec-num">7.14</span> Tangent distance, tangent prop, and the manifold tangent classifier</h2>
+      <p>Which direction should the prediction be flat in, if a known transformation must not change the label?</p>
       <p>Many label-preserving transformations are smooth in a parameter. Rotating a digit by an angle \(\alpha\) traces a curve in pixel space. At \(\alpha = 0\) that curve has a tangent vector \(\tau(x)\). Tangent distance measures how far two images are after each is allowed to move a short distance along its own tangent. Tangent propagation penalises the derivative of the network’s output along \(\tau(x)\), so the prediction is flat in the direction of the transformation one already believes is irrelevant.</p>
       <p>The manifold tangent classifier estimates \(\tau(x)\) from the data rather than from a known generator of rotations and shifts. It looks for directions, near \(x\), in which the input density changes slowly, and it penalises the network’s derivative in those directions. The assumption is the manifold hypothesis from <a href="ch05.html#sec-challenges">Chapter 5</a>: the label should vary across the manifold’s normal directions, where the data stop, and should be stable along the manifold. A penalty cannot fix the assumption when it is wrong. It can spend the network’s capacity on the directions that the assumption calls irrelevant.</p>
 

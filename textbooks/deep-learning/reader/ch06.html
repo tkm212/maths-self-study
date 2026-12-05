@@ -58,6 +58,7 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 6</p>
       <ol>
+        <li><a href="#def-notation">Notation</a></li>
         <li><a href="#sec-xor">6.1 Learning XOR</a></li>
         <li><a href="#sec-gradient-learning">6.2 Gradient-based learning</a></li>
         <li><a href="#sec-cost">6.2.1 Cost functions</a></li>
@@ -75,7 +76,19 @@
       <h1>Deep feedforward networks</h1>
       <p class="lede">A feedforward network is a function built by composing simple maps. This chapter says which maps, which loss makes the output mean something, and how the gradient of that loss is computed without writing a derivative by hand for every architecture.</p>
 
+      <div class="definition" id="def-notation">
+        <p class="box-label">Notation</p>
+        <h3>Letters for this chapter</h3>
+        <ul class="clean">
+          <li>\(x\) is an input and \(y\) is a target. \(\hat y\) is the network’s prediction. A one-hot label is also written \(y\).</li>
+          <li>\(h^{(\ell)}\) is the output of layer \(\ell\), with \(h^{(0)} = x\). \(z^{(\ell)}\) is the pre-activation, before the nonlinearity \(g\).</li>
+          <li>\(\theta\) collects the weights and biases. \(J(\theta)\) is the scalar cost. \(\delta^{(\ell)} = \nabla_{z^{(\ell)}} J\).</li>
+          <li>\(\sigma\) is the logistic sigmoid, as in Chapter 3. A rectifier is written \(\operatorname{ReLU}\), not \(\sigma\).</li>
+        </ul>
+      </div>
+
       <h2 id="sec-xor"><span class="sec-num">6.1</span> Example: learning XOR</h2>
+      <p>What is the smallest labelling that no straight cut can get right, and which two hinges fix it?</p>
       <p>XOR is the smallest function that shows why a hidden layer exists. The four points \((0,0),\ (0,1),\ (1,0),\ (1,1)\) should be labelled \(0, 1, 1, 0\). A linear score \(w_1 x_1 + w_2 x_2 + b\) cannot put the two positive points on one side of a threshold and the two negative points on the other. The positive class is not a half-space.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 230" role="img" aria-label="The four XOR corners. Filled points are the positive class and sit on a diagonal.">
@@ -122,10 +135,12 @@
       <p>The construction is a solution, not a training run. Gradient descent on a larger random initialisation usually finds some solution of the same shape, and sometimes a solution that uses the two hidden units differently. The example’s job is to show that the family without a hidden layer does not contain the target, which is the underfitting half of <a href="ch05.html#sec-capacity">capacity</a>.</p>
 
       <h2 id="sec-gradient-learning"><span class="sec-num">6.2</span> Gradient-based learning</h2>
+      <p>Once the family can represent the target, which parameter does the training procedure actually return?</p>
       <p>Once the family is large enough to contain useful functions, the design problem moves from “can this family represent the target?” to “which parameter does the training procedure actually return?”. Feedforward networks are trained by following a gradient of a scalar cost. The cost is chosen so that a small value means the network’s output is a good prediction, in the sense of Chapter 5: usually a negative log-likelihood.</p>
       <p>The procedure is the one already used for logistic regression and for least squares. Compute \(\nabla_\theta J(\theta)\) on a batch, step \(\theta \leftarrow \theta - \eta g\). What changes is that \(J\) is no longer convex in \(\theta\). A hidden layer’s weights are multiplied by a later layer’s weights, so the cost has saddle points and flat regions. Chapter 8 is about living with that. This chapter only needs the cost to be differentiable almost everywhere, which ReLU is: the kink at zero is a single point and does not stop a subgradient step.</p>
 
       <h2 id="sec-cost"><span class="sec-num">6.2.1</span> Cost functions</h2>
+      <p>Which cost is minimised when the network outputs the parameters of a conditional distribution, and when is squared error the wrong one?</p>
       <p>The default cost is the conditional log-likelihood. If the network outputs the parameters of \(p(y \mid x; \theta)\), training minimises</p>
       \[
         J(\theta) = -\mathbb{E}_{x, y \sim \hat p_{\mathrm{data}}} \log p(y \mid x; \theta).
@@ -134,6 +149,7 @@
       <p>Squared error is the conditional log-likelihood when \(p(y \mid x)\) is Gaussian with fixed variance and a mean equal to the network output. It is a poor cost when the output is a probability squeezed through a sigmoid, because the gradient of \((\sigma(z) - y)^2\) carries a factor \(\sigma'(z)\) that vanishes for large \(|z|\), even when the prediction is confidently wrong. Cross-entropy cancels that factor. The next subsection computes the cancellation.</p>
 
       <h2 id="sec-output"><span class="sec-num">6.2.2</span> Output units</h2>
+      <p>Which three maps turn the last hidden layer into a prediction, and why does the gradient that training sees simplify on the logit?</p>
       <div class="definition" id="def-output-units">
         <p class="box-label">Definition</p>
         <h3>Linear, sigmoid, and softmax outputs</h3>
@@ -162,9 +178,15 @@
         </ol>
         </div>
       </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Two logits, a one-hot label</h3>
+        <p>Let \(z = (0, 0)\) and let \(y = (1, 0)\). Then \(\hat y = (\tfrac12, \tfrac12)\) and the gradient in the logits is \(\hat y - y = (-\tfrac12, \tfrac12)\). Move the same label to \(z = (0, 4)\). Now \(\hat y_1 = 1/(1+e^{4})\), about \(0.018\), and \(\hat y_2\) is about \(0.982\). The gradient is about \((-0.982,\, 0.982)\). The wrong class is confident, and the true-class logit still receives a gradient of size about \(1\). Squared error on \(\hat y\) would have multiplied by the softmax Jacobian, which is small precisely when the prediction is this saturated. The cancellation is the reason the loss is applied to the log-probabilities.</p>
+      </div>
       <p>The Bernoulli case is the same arithmetic with two classes tied together: if \(\hat y = \sigma(z)\) and \(J = -y \log \hat y - (1-y)\log(1-\hat y)\), then \(dJ/dz = \hat y - y\). A linear output trained with squared error has gradient \(\hat y - y\) as well, with \(\hat y\) the linear prediction. The three standard output layers all hand the hidden layers a residual. That is why back-propagation starts from a simple vector.</p>
 
       <h2 id="sec-hidden"><span class="sec-num">6.3</span> Hidden units</h2>
+      <p>Where does a hidden unit’s gradient vanish, and which default keeps slope 1 on half the line?</p>
       <p>A hidden unit applies a scalar nonlinearity \(g\) elementwise to an affine image of the previous layer. The choice of \(g\) decides where the gradient vanishes and what functions a shallow network can bend into.</p>
       <div class="definition" id="def-hidden">
         <p class="box-label">Definition</p>
@@ -175,9 +197,11 @@
       <p>Sigmoids remain the right nonlinearity at a Bernoulli output. Using one in every hidden layer is a different choice, and it is the choice that made very deep sigmoid networks hard to train: each layer multiplies the backward signal by a number at most \(1/4\). Chapter 10 meets the same product again, over time instead of over layers.</p>
 
       <h2 id="sec-architecture"><span class="sec-num">6.4</span> Architecture design</h2>
+      <p>What about the network is fixed before the training loop is allowed to write into the weights?</p>
       <p>Architecture means anything about \(f\) that is chosen before the training loop writes into \(\theta\): depth, width, which layers connect to which, and which parameters are tied. The loss and the optimiser then search inside that family. A wider layer can represent more functions of its input. A deeper stack can represent some functions with far fewer units than a wide shallow stack, and it can also be harder to optimise. Both effects are real. The approximation effect is the subject of the next subsection. The optimisation effect is Chapter 8.</p>
 
       <h2 id="sec-universal"><span class="sec-num">6.4.1</span> Universal approximation and depth</h2>
+      <p>Does one hidden layer already contain every continuous function on a compact set, and what does that existence fail to promise?</p>
       <p>A single hidden layer is already dense in the continuous functions on a compact set, for the usual nonlinearities. The statement is narrower than the slogan, and this reader does not prove the general case. If the activation is continuous and not a polynomial, then maps of the form \(x \mapsto a^\top \sigma(Wx + b)\), with finitely many hidden units, are dense in the continuous real functions on any compact subset of \(\mathbb{R}^n\), in the uniform norm. Density means that for every such target and every \(\varepsilon &gt; 0\) some finite network stays within \(\varepsilon\) everywhere on the compact set. It does not exhibit that network, it does not bound the width by anything tolerable, and it says nothing about gradient descent. The reason to add a second hidden layer is not “the family was missing some continuous function.” The reason is the width, the depth, and whether the algorithm can find the weights. The constructive case one can carry out by hand is the next proof: piecewise-linear targets on a line, with a rectifier.</p>
       <details class="proof" id="proof-relu-pwl">
         <summary>
@@ -200,13 +224,20 @@
         </ol>
         </div>
       </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>One kink, then a change of slope</h3>
+        <p>Let \(f(x) = \operatorname{ReLU}(x) - 2\operatorname{ReLU}(x - 1)\). Left of \(0\) both rectifiers are zero, so \(f\) is \(0\). Between \(0\) and \(1\), \(f(x) = x\). Right of \(1\), \(f(x) = x - 2(x-1) = 2 - x\). The slopes are \(0\), then \(1\), then \(-1\), and the coefficients on the hinges are the slope changes \(1 - 0\) and \(-1 - 1\). A target with a hundred knots needs a hundred hinges and still only one hidden layer. The construction says nothing about whether gradient descent finds those hinges, and nothing about a function that does not factor into slope changes along a line.</p>
+      </div>
       <p>Depth earns its place on functions that factor. A map that is a composition of \(L\) simple pieces can be written with \(L\) layers of modest width. Unfolding it into a single hidden layer pays for every combination of those pieces. The XOR network is the smallest picture. A parity function on \(d\) bits, or a function that sums \(d\) distant local features, has the same shape: shallow representations exist and are exponentially large, deep representations follow the composition. Chapter 15 makes the counting argument. Nothing here says the deep representation is the one gradient descent finds.</p>
 
       <h2 id="sec-other-arch"><span class="sec-num">6.4.2</span> Other architectural considerations</h2>
+      <p>Which choices sit beside depth and width, and which of them is a constraint the loss cannot undo?</p>
       <p>A few choices sit beside depth and width. Layers need not be fully connected: a convolutional layer, Chapter 9, connects each unit to a local window and ties those weights across windows. A layer may read an earlier layer as well as the one before it, which is a skip. The output type fixes the last nonlinearity, as in 6.2.2, and it should not be chosen to match a hidden-unit fashion. Memory decides width more often than approximation theory does. A layer of width \(n\) stored as activations for a batch, and a matrix of shape \(n \times n\) between two such layers, are the quantities that have to fit on the device.</p>
       <p>Multiple outputs can share hidden layers. That is the architecture behind the multitask penalty in Chapter 7: the shared layers are pressured by every task’s loss, which is useful when the tasks really do share features and harmful when they do not. The architecture cannot discover that sharing was a mistake except by making the joint loss worse than separate networks.</p>
 
       <h2 id="sec-backprop"><span class="sec-num">6.5</span> Back-propagation and other differentiation algorithms</h2>
+      <p>What does the backward walk compute, and why is it not itself a training algorithm?</p>
       <p>Back-propagation is the chain rule, applied to a scalar cost and organised so that each operation is visited twice: once forward, to store the values the local derivative needs, and once backward, to multiply an incoming gradient by that local derivative. It is not a training algorithm. Gradient descent, or any method in Chapter 8, consumes the gradient that back-propagation computes.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 150" role="img" aria-label="Values move left to right. Gradients of the scalar cost move right to left.">
@@ -269,9 +300,15 @@
         </ol>
         </div>
       </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>One weight, one multiplication</h3>
+        <p>Let \(x = 2\), \(w = 3\), \(\hat y = wx\), and \(J = \tfrac12 (\hat y - 1)^2\). Then \(\hat y = 6\) and the residual is \(\delta = \hat y - 1 = 5\). The parameter gradient is the outer product of that residual with the stored input, which here is the product \(5 \cdot 2 = 10\). Differentiating \(J = \tfrac12 (3\cdot 2 - 1)^2\) in \(w\) gives the same \(10\). A second layer would take this \(\delta\), multiply by the transpose of its own weight, and by the local slope \(g'\). If that slope is a rectifier sitting on a negative pre-activation, the product is zero and \(w\) receives no gradient on this example. The unit is not wrong. The path is closed.</p>
+      </div>
       <p>The recurrence is the whole algorithm. Frameworks implement it by attaching a local vector-Jacobian product to each operation, then calling those products in reverse order. A new layer is correct when its local product agrees with a finite difference and when the global gradient on a tiny network agrees with a derivative written by hand. The product rule for two branches that both read the same tensor is addition of the two incoming gradients. That is the only extra bookkeeping a skip connection needs.</p>
 
       <h2 id="sec-history"><span class="sec-num">6.6</span> Historical notes</h2>
+      <p>Why did a hidden layer answer the representation objection and remove the simple training rule?</p>
       <p>The early linear threshold units could represent half-spaces and could be trained by a mistake-driven rule when the data were separable. XOR, and the observation that a stack of linear units is still one linear unit, ended the claim that those devices were a general learning machine. Hidden layers answered the representation objection and removed the simple training rule: the internal targets that a mistake-driven rule would have needed are not observed.</p>
       <p>Reverse-mode differentiation of a layered network was written down several times and became a standard training method in the 1980s, usually with sigmoid hidden units and squared error or cross-entropy. The method then sat in a difficult regime: narrow data, saturating units, and optimisation that stalled. The later return to the same architecture is mostly a change in those three conditions — rectifiers, larger datasets, and the tricks in Chapters 7 and 8 — rather than a different theorem about what a hidden layer can represent. The representation theorem was already the one in 6.4.1.</p>
 
