@@ -92,6 +92,26 @@
         \hat y = \phi^{(L)}(W^{(L)} h^{(L-1)} + b^{(L)}).
       \]
       <p>\(W^{(\ell)}\) and \(b^{(\ell)}\) are parameters. \(\phi^{(\ell)}\) is a fixed nonlinearity, or an output map such as a softmax. Learning means choosing the parameters so that \(\hat y\) scores well under a loss, on examples drawn from the same process that will produce future inputs.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 118" role="img" aria-label="A feedforward stack: input, two hidden maps, then the prediction">
+          <g class="fill-soft accent" stroke-width="1.6">
+            <rect x="16" y="36" width="110" height="46" rx="10"/>
+            <rect x="182" y="36" width="120" height="46" rx="10"/>
+            <rect x="358" y="36" width="120" height="46" rx="10"/>
+            <rect x="524" y="36" width="100" height="46" rx="10"/>
+          </g>
+          <g class="accent" stroke-width="1.6" fill="none">
+            <path d="M126 59 H168 M148 52 l12 7 -12 7"/>
+            <path d="M302 59 H344 M332 52 l12 7 -12 7"/>
+            <path d="M478 59 H510 M498 52 l12 7 -12 7"/>
+          </g>
+          <text x="71" y="64" text-anchor="middle" class="fill-ink" font-size="15">x</text>
+          <text x="242" y="64" text-anchor="middle" font-size="15">layer 1</text>
+          <text x="418" y="64" text-anchor="middle" font-size="15">layer 2</text>
+          <text x="574" y="64" text-anchor="middle" font-size="15">ŷ</text>
+        </svg>
+        <figcaption>Each layer is an affine map and a fixed nonlinearity. The parameters sit in the arrows; the nonlinearities are what stop the whole stack from collapsing into one matrix.</figcaption>
+      </figure>
       <p>Nothing in that recipe is mysterious once three languages are in place. The parameters live in the linear algebra of <a href="ch02.html">Chapter 2</a>. The loss is a statement about probability, usually a likelihood, from <a href="ch03.html">Chapter 3</a>. Fitting the parameters is a numerical optimisation problem, from <a href="ch04.html">Chapter 4</a>. <a href="ch05.html">Chapter 5</a> assembles those pieces into the vocabulary of capacity, generalisation, and estimators.</p>
 
       <h2 id="sec-reader"><span class="sec-num">1.3</span> Who it is for</h2>

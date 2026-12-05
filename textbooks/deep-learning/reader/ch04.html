@@ -114,6 +114,25 @@
         <h3>Condition number</h3>
         <p>For an invertible matrix \(A\), the condition number relative to the operator norm is \(\kappa(A) = \lVert A \rVert \, \lVert A^{-1} \rVert\). For the \(L^2\) operator norm, the SVD supplies \(\kappa_2(A) = \sigma_{\max} / \sigma_{\min}\). A problem is poorly conditioned when small relative changes in the data can produce large relative changes in the answer. \(\kappa\) is a bound on that amplification for linear systems, not a probability.</p>
       </div>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 210" role="img" aria-label="Gradient steps on round level sets, and a zigzag on skinny level sets">
+          <g class="faint" fill="none" stroke-width="1.4">
+            <circle cx="150" cy="108" r="28"/>
+            <circle cx="150" cy="108" r="52"/>
+            <circle cx="150" cy="108" r="76"/>
+          </g>
+          <polyline class="accent" fill="none" stroke-width="2" points="78,108 150,108"/>
+          <text x="150" y="28" text-anchor="middle" font-size="14">well conditioned</text>
+          <g class="faint" fill="none" stroke-width="1.4">
+            <ellipse cx="470" cy="108" rx="92" ry="18"/>
+            <ellipse cx="470" cy="108" rx="118" ry="32"/>
+            <ellipse cx="470" cy="108" rx="140" ry="48"/>
+          </g>
+          <polyline class="accent" fill="none" stroke-width="2" points="360,78 430,128 400,92 455,122 430,100 470,112"/>
+          <text x="470" y="28" text-anchor="middle" font-size="14">poorly conditioned</text>
+        </svg>
+        <figcaption>On round level sets a gradient step points at the minimum. On a long thin valley the same step overshoots the steep direction and barely moves along the flat one.</figcaption>
+      </figure>
 
       <details class="proof" id="proof-condition">
         <summary>

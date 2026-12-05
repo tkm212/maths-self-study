@@ -100,6 +100,23 @@
 
       <h2 id="sec-more-data"><span class="sec-num">11.3</span> Determining whether to gather more data</h2>
       <p>Training error and validation error answer the question, and they answer different questions. If training error is already high on the metric one cares about, more data from the same distribution will not invent a function the family cannot represent or the optimiser cannot find. The next move is a richer family, a better optimisation, or a different labelling of the task. If training error is low and validation error is high, the model has capacity to spare and the sample is the bottleneck. More data, a stronger regulariser, or a smaller family are the moves that match that gap.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 180" role="img" aria-label="High training error leads to a richer model. Low training error with high validation error leads to more data or a stronger penalty.">
+          <g class="fill-soft accent" stroke-width="1.6">
+            <rect x="220" y="16" width="200" height="40" rx="8"/>
+            <rect x="36" y="112" width="250" height="48" rx="8"/>
+            <rect x="354" y="112" width="250" height="48" rx="8"/>
+          </g>
+          <path class="accent" fill="none" stroke-width="1.5" d="M280 56 V84 H160 V112"/>
+          <path class="accent" fill="none" stroke-width="1.5" d="M360 56 V84 H480 V112"/>
+          <text x="320" y="42" text-anchor="middle" font-size="14">compare the two errors</text>
+          <text x="161" y="132" text-anchor="middle" font-size="13">train error high</text>
+          <text x="161" y="150" text-anchor="middle" font-size="13">change the family or the fit</text>
+          <text x="479" y="132" text-anchor="middle" font-size="13">train low, validation high</text>
+          <text x="479" y="150" text-anchor="middle" font-size="13">more data, or regularise</text>
+        </svg>
+        <figcaption>More data from the same distribution does not repair a model that cannot fit the training set. It is the right next spend when the training set is already fit and fresh data are not.</figcaption>
+      </figure>
       <p>The two errors have to be measured on the metric, not only on the surrogate. A network can have a small cross-entropy gap and a large accuracy gap when it is confidently wrong on a few classes. Looking at those examples — the confusion, the input, the predicted probability — is more informative than another epoch.</p>
 
       <h2 id="sec-hyper"><span class="sec-num">11.4</span> Selecting hyperparameters</h2>

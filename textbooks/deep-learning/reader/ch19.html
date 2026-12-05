@@ -75,6 +75,16 @@
 
       <h2 id="sec-em"><span class="sec-num">19.2</span> Expectation maximisation</h2>
       <p>Expectation maximisation fits a latent-variable model by alternating an inference and an update. The inference, in the exact algorithm, sets \(q(h) = p(h \mid x; \theta)\). The update maximises the expected complete log-likelihood under that \(q\). The reason the observed-data likelihood does not decrease is an identity, not a property of Gaussians.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 110" role="img" aria-label="The log likelihood is the evidence lower bound plus a nonnegative KL gap">
+          <rect class="fill-soft accent" x="40" y="36" width="360" height="36" stroke-width="1.6"/>
+          <rect class="fill-soft proof" x="400" y="36" width="200" height="36" stroke-width="1.6"/>
+          <text x="220" y="59" text-anchor="middle" font-size="14">evidence lower bound</text>
+          <text x="500" y="59" text-anchor="middle" font-size="14">KL gap</text>
+          <text x="320" y="96" text-anchor="middle" font-size="13">log p(x)</text>
+        </svg>
+        <figcaption>The bound is what training can see. The gap is the divergence from the approximate posterior to the true one, and it is zero only when those two agree.</figcaption>
+      </figure>
       <details class="proof" id="proof-elbo">
         <summary>
           <span class="box-label">Proof 19.1</span>

@@ -149,6 +149,29 @@
 
       <h2 id="sec-directed"><span class="sec-num">20.10</span> Directed generative nets</h2>
       <p>A directed generative net samples ancestors first. A variational autoencoder samples \(h\) from a prior, usually a standard normal, and decodes \(x\) from \(h\) with a neural likelihood. A sigmoid belief net does the same with binary layers. An autoregressive net has no latent variables at all: it factorises \(p(x) = \prod_i p(x_i \mid x_{&lt;i})\) and lets a network compute each conditional. Autoregressive models have a tractable likelihood and an ancestral sample that costs one step per coordinate. Latent-variable models have a cheaper sample and an intractable likelihood, which is why they train on a bound.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 110" role="img" aria-label="A variational autoencoder encodes data into a code and decodes it. A GAN pits a generator against a discriminator.">
+          <g class="fill-soft accent" stroke-width="1.5">
+            <rect x="24" y="28" width="70" height="32" rx="7"/>
+            <rect x="140" y="28" width="70" height="32" rx="7"/>
+            <rect x="256" y="28" width="70" height="32" rx="7"/>
+          </g>
+          <path class="accent" fill="none" stroke-width="1.4" d="M94 44 H140 M210 44 H256"/>
+          <text x="59" y="49" text-anchor="middle" font-size="13">x</text>
+          <text x="175" y="49" text-anchor="middle" font-size="13">q(h|x)</text>
+          <text x="291" y="49" text-anchor="middle" font-size="13">p(x|h)</text>
+          <text x="175" y="22" text-anchor="middle" font-size="12">VAE</text>
+          <g class="fill-soft proof" stroke-width="1.5">
+            <rect x="400" y="28" width="80" height="32" rx="7"/>
+            <rect x="516" y="28" width="108" height="32" rx="7"/>
+          </g>
+          <path class="proof" fill="none" stroke-width="1.4" d="M480 44 H516"/>
+          <text x="440" y="49" text-anchor="middle" font-size="13">G(ε)</text>
+          <text x="570" y="49" text-anchor="middle" font-size="13">discriminator</text>
+          <text x="490" y="22" text-anchor="middle" font-size="12">GAN</text>
+        </svg>
+        <figcaption>The autoencoder trains a bound on the likelihood. The adversarial pair trains a classifier to tell data from samples, and the generator trains to make that classifier fail.</figcaption>
+      </figure>
       <details class="proof" id="proof-vae">
         <summary>
           <span class="box-label">Proof 20.3</span>
