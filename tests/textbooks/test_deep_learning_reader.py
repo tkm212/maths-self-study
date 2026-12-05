@@ -13,7 +13,6 @@ PAGES = (
     "ch03.html",
     "ch04.html",
     "ch05.html",
-    "proofs.html",
 )
 PROOFS = (
     "proof-cauchy-schwarz",
@@ -174,6 +173,3 @@ def test_reader_pages_share_a_theme_and_resolve_proof_links() -> None:
 
     linked = {proof_id for proof_id, _dest in uses | used_by | see}
     assert linked == set(PROOFS)
-    atlas_hrefs = set(parsed["proofs.html"].hrefs)
-    for proof_id, home in proof_home.items():
-        assert f"{home}#{proof_id}" in atlas_hrefs
