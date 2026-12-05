@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 12. Applications — Deep Learning</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("dl-theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560&family=Literata:ital,opsz,wght@0,7..72,460;0,7..72,650;1,7..72,460&family=Outfit:wght@450;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>
+  <script defer src="assets/reader.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html">Deep Learning</a>
+    <nav class="crumbs" aria-label="Chapters">
+      <a href="index.html">Contents</a>
+      <span class="crumb-part">I</span>
+      <a href="ch01.html">1</a>
+      <a href="ch02.html">2</a>
+      <a href="ch03.html">3</a>
+      <a href="ch04.html">4</a>
+      <a href="ch05.html">5</a>
+      <span class="crumb-part">II</span>
+      <a href="ch06.html">6</a>
+      <a href="ch07.html">7</a>
+      <a href="ch08.html">8</a>
+      <a href="ch09.html">9</a>
+      <a href="ch10.html">10</a>
+      <span class="crumb-part">III</span>
+      <a href="ch11.html">11</a>
+      <a href="ch12.html" aria-current="page">12</a>
+      <a href="ch13.html">13</a>
+      <a href="ch14.html">14</a>
+      <a href="ch15.html">15</a>
+      <a href="ch16.html">16</a>
+      <a href="ch17.html">17</a>
+      <a href="ch18.html">18</a>
+      <a href="ch19.html">19</a>
+      <a href="ch20.html">20</a>
+      <button id="theme-toggle" type="button">Dark mode</button>
+    </nav>
+  </header>
+  <div class="layout">
+    <nav class="toc" aria-label="On this page">
+      <p>Chapter 12</p>
+      <ol>
+        <li><a href="#sec-scale-dl">12.1 Large-scale deep learning</a></li>
+        <li><a href="#sec-vision">12.2 Computer vision</a></li>
+        <li><a href="#sec-speech">12.3 Speech recognition</a></li>
+        <li><a href="#sec-nlp">12.4 Natural language processing</a></li>
+        <li><a href="#sec-other-app">12.5 Other applications</a></li>
+      </ol>
+    </nav>
+    <main id="content">
+      <p class="kicker">Chapter 12</p>
+      <h1>Applications</h1>
+      <p class="lede">The same training loop meets different grids: images, spectrograms, and token sequences. What changes is the architecture that respects the grid, and the engineering that keeps a gradient step cheap enough to run on the data one actually has.</p>
+
+      <h2 id="sec-scale-dl"><span class="sec-num">12.1</span> Large-scale deep learning</h2>
+      <p>A step of stochastic gradient descent needs a forward pass, a backward pass, and an update of \(\theta\). At the scale where the model or the batch no longer fits on one device, those three pieces are split. Data parallelism copies the model and gives each copy a different batch. Model parallelism cuts the model itself across devices when a single copy does not fit. The first is the common one, and it is only correct if the averaged gradient is still a gradient.</p>
+      <details class="proof" id="proof-data-parallel">
+        <summary>
+          <span class="box-label">Proof 12.1</span>
+          <span class="proof-name">Averaging data-parallel gradients preserves unbiasedness</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="ch03.html#proof-linearity">linearity of expectation</a>
+          </p>
+        </div>
+        <p>Let \(r\) devices each draw an independent mini-batch gradient \(g^{(s)}\), and let \(g = r^{-1}\sum_{s=1}^r g^{(s)}\).</p>
+        <ol class="steps">
+          <li>If each batch is drawn as in <a href="ch05.html#proof-sgd-unbiased">Proof 5.7</a>, then \(\mathbb{E}[g^{(s)} \mid \theta] = \nabla J(\theta)\).</li>
+          <li><a href="ch03.html#proof-linearity">Linearity</a> gives \(\mathbb{E}[g \mid \theta] = \nabla J(\theta)\). The average of unbiased estimators is unbiased. Data parallelism does not change the direction one is estimating.</li>
+          <li>The variance of \(g\) is about \(1/r\) times the variance of one device’s gradient when the batches are independent and the same size. The communication cost is the all-reduce of a vector the size of \(\theta\). Overlapping that reduction with the next forward pass is an implementation detail. It does not change the expectation.</li>
+        </ol>
+        </div>
+      </details>
+      <p>Asynchronous updates let a device write a step computed from a slightly stale \(\theta\). The estimator is then biased for the gradient at the current parameter, by an amount that grows with how far the parameter has moved. Synchronous all-reduce avoids that bias and waits for the slowest device. Which one wins is a measurement, not a theorem. Sparse gradients, quantised gradients, and updates that touch only the rows a mini-batch used are further ways to make the vector being reduced smaller than \(\theta\).</p>
+
+      <h2 id="sec-vision"><span class="sec-num">12.2</span> Computer vision</h2>
+      <p>Image tasks differ in the shape of the output more than in the first layers. Classification emits one distribution over labels, built from a convolutional stack whose last map has been pooled over space. Detection emits a variable set of boxes and labels. Segmentation emits a label per pixel, so the stack must restore spatial resolution, by a learned upsampling or by keeping skip connections from early maps. A keypoint heatmap is a dense output with a different loss.</p>
+      <p>The shared inductive bias is Chapter 9: local detectors, tied across the grid, followed by enough depth that the receptive field covers the object. The failures that remain are the ones the bias does not cover. A class that depends on a small object in a large scene needs the early resolution that pooling threw away. A class that depends on counting needs a representation that did not max-pool the count into a single bit. Looking at those errors is the methodology of Chapter 11 applied to a conv net.</p>
+
+      <h2 id="sec-speech"><span class="sec-num">12.3</span> Speech recognition</h2>
+      <p>Speech is a sequence whose alignment to phonemes or characters is not given at the sample level. The classical pipeline cut the waveform into frames, modelled each frame, and then decoded a path with a language model. A deep model can replace the frame classifier and leave the decoder, or it can emit a character sequence directly and let a differentiable alignment — a forward-backward over blank-augmented paths, or an attention decoder — absorb the unknown timing.</p>
+      <p>The input grid is either the waveform or a time-frequency image. A convolutional front end on that image is the same equivariance argument as in vision, along time and frequency. A recurrent or attention layer then carries identities that last longer than a frame: a vowel, a word, a speaker trait one may or may not have wanted the model to use. Speaker dependence is a reminder that a lower error can be a model that memorised a nuisance. The test set has to contain speakers, channels, and noise the training speakers did not.</p>
+
+      <h2 id="sec-nlp"><span class="sec-num">12.4</span> Natural language processing</h2>
+      <p>Tokens are discrete, and the first layer of a language model is an embedding that the rest of the network treats as a vector. An \(n\)-gram model is the baseline: the next token is a table of counts given the previous \(n-1\) tokens, and the table is mostly zeros. A neural language model replaces the table by a function of the embeddings, so that “cat sat” and “dog sat” can share statistical strength. The function may be a feedforward window, a recurrent net, or a convolution over the token axis.</p>
+      <p>Machine translation is the sequence-to-sequence problem of Chapter 10. Tagging is a label at each token, often bidirectional because the whole sentence is available. The metric is rarely the token log-likelihood one trained. A translation is judged by a comparison to references, a tagger by span accuracy. Chapter 11’s warning applies directly: early stopping on the surrogate will keep a model the metric does not prefer. Subword vocabularies, shared across languages or not, are a hyperparameter of the input representation, and they decide whether a rare word is a single vector or a composition the model has to learn.</p>
+
+      <h2 id="sec-other-app"><span class="sec-num">12.5</span> Other applications</h2>
+      <p>Recommendation, reinforcement learning, and scientific measurements reuse the same pieces with a different likelihood. A recommender predicts a click or a rating from a pair of embeddings. The loss is a classification or regression loss. The distinctive bug is leakage: a feature that contains the future, or a random split that puts the same user on both sides of the cut, produces a number that will not survive contact with next week’s data. The fix is a split that matches the deployment, which is a Chapter 11 decision, not a new architecture.</p>
+      <p>A policy network maps a state to an action and is trained from a reward that arrives late. The gradient estimate is noisier than a supervised mini-batch, and the data distribution depends on the policy one is changing. Neither fact changes back-propagation through the network. Both facts change how much one should trust a single learning curve. In the sciences — a density, a force, a diagnosis — the output layer should be a distribution one is willing to report, and the input layer should respect whatever grid or symmetry the measurement has. The chapters after this one are what to do when that distribution is itself a complicated latent-variable model rather than a softmax.</p>
+
+      <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 12, <a href="https://www.deeplearningbook.org/contents/applications.html">deeplearningbook.org/contents/applications.html</a>.</p>
+      <nav class="pager" aria-label="Chapter">
+        <a href="ch11.html">← Chapter 11</a>
+        <a href="ch13.html">Chapter 13 →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>

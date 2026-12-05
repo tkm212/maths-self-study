@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 11. Practical methodology — Deep Learning</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("dl-theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560&family=Literata:ital,opsz,wght@0,7..72,460;0,7..72,650;1,7..72,460&family=Outfit:wght@450;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>
+  <script defer src="assets/reader.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html">Deep Learning</a>
+    <nav class="crumbs" aria-label="Chapters">
+      <a href="index.html">Contents</a>
+      <span class="crumb-part">I</span>
+      <a href="ch01.html">1</a>
+      <a href="ch02.html">2</a>
+      <a href="ch03.html">3</a>
+      <a href="ch04.html">4</a>
+      <a href="ch05.html">5</a>
+      <span class="crumb-part">II</span>
+      <a href="ch06.html">6</a>
+      <a href="ch07.html">7</a>
+      <a href="ch08.html">8</a>
+      <a href="ch09.html">9</a>
+      <a href="ch10.html">10</a>
+      <span class="crumb-part">III</span>
+      <a href="ch11.html" aria-current="page">11</a>
+      <a href="ch12.html">12</a>
+      <a href="ch13.html">13</a>
+      <a href="ch14.html">14</a>
+      <a href="ch15.html">15</a>
+      <a href="ch16.html">16</a>
+      <a href="ch17.html">17</a>
+      <a href="ch18.html">18</a>
+      <a href="ch19.html">19</a>
+      <a href="ch20.html">20</a>
+      <button id="theme-toggle" type="button">Dark mode</button>
+    </nav>
+  </header>
+  <div class="layout">
+    <nav class="toc" aria-label="On this page">
+      <p>Chapter 11</p>
+      <ol>
+        <li><a href="#sec-metrics">11.1 Performance metrics</a></li>
+        <li><a href="#sec-baseline">11.2 Default baselines</a></li>
+        <li><a href="#sec-more-data">11.3 Whether to gather more data</a></li>
+        <li><a href="#sec-hyper">11.4 Selecting hyperparameters</a></li>
+        <li><a href="#sec-debug">11.5 Debugging strategies</a></li>
+        <li><a href="#sec-digits">11.6 Multi-digit number recognition</a></li>
+      </ol>
+    </nav>
+    <main id="content">
+      <p class="kicker">Chapter 11</p>
+      <h1>Practical methodology</h1>
+      <p class="lede">The previous chapters supply families, penalties, and optimisers. This chapter is the order in which to use them: which number to optimise, which simple model to beat, and how to tell a bug from a model that needs more data.</p>
+
+      <h2 id="sec-metrics"><span class="sec-num">11.1</span> Performance metrics</h2>
+      <p>Accuracy is the wrong default as soon as the classes are unbalanced or the costs of the two errors differ. A detector that always says “no disease” can be accurate and useless. Precision, recall, and the curve traced by moving a threshold are the numbers that see the trade. A single summary such as average precision collapses that curve only after one has decided that every threshold matters in the way the summary assumes.</p>
+      <p>The metric used to choose a model has to be computable on the validation set, and it has to be the metric the deployment will be judged by. Training still uses a surrogate — usually cross-entropy — because the metric itself is often a step function. Early stopping and model selection watch the metric, not the surrogate. A model with a worse loss and a better metric is the one to keep.</p>
+      <details class="proof" id="proof-test-reuse">
+        <summary>
+          <span class="box-label">Proof 11.1</span>
+          <span class="proof-name">Picking the best of \(k\) models on the test set biases the reported error</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">See</span>
+            <a rel="see" href="ch05.html#proof-bias-variance">bias–variance</a>
+          </p>
+        </div>
+        <p>Let \(k\) fixed models have test errors \(E_1, \ldots, E_k\) on one test set, and write \(E_{(1)}\) for the smallest of them. Suppose that, over a fresh test set drawn the same way, each \(E_j\) would be unbiased for that model’s true error \(e_j\).</p>
+        <ol class="steps">
+          <li>Unbiasedness says \(\mathbb{E}[E_j] = e_j\) for each \(j\) separately. It does not say \(\mathbb{E}[E_{(1)}] = e_{j^\star}\) for the index \(j^\star\) that won on this test set.</li>
+          <li>\(E_{(1)} \le E_j\) for every \(j\), so \(\mathbb{E}[E_{(1)}] \le \min_j e_j\) is not the claim. The claim is about the winner’s true error. Let \(J = \arg\min_j E_j\). Then \(\mathbb{E}[E_J - e_J] \le 0\), because \(E_J - e_J = \min_j (E_j - e_j + e_j) - e_J\) and the selection prefers models that were lucky on this draw. A short exact case: two models with the same true error \(e\), and \(E_1, E_2\) independent and symmetric about \(e\). Then \(E_{(1)}\) has mean strictly below \(e\) whenever the two estimates are not almost surely equal.</li>
+          <li>The published number is an estimate of the selected model’s error that has been allowed to peek at the noise in the same estimate. <a href="ch05.html#proof-bias-variance">Proof 5.3</a> splits error into bias, variance, and noise for a predictor fit on a training set. Reusing the test set adds a third fitting step, with the model index as the parameter. A set touched once, after the choice is frozen, is what keeps that step from happening.</li>
+        </ol>
+        </div>
+      </details>
+
+      <h2 id="sec-baseline"><span class="sec-num">11.2</span> Default baseline models</h2>
+      <p>A deep network is not the first model to train. A useful baseline uses the same metric, the same split, and a family small enough that a failure is interpretable. For vector inputs that is a linear model or a small multilayer perceptron with rectifiers. For images it is a shallow convolutional net, or a linear model on a simple pooled feature, before a deep stack. For sequences it is an \(n\)-gram or a small gated recurrent net. The baseline’s job is a number the larger model has to beat by enough to pay for itself.</p>
+      <p>The baseline should be tuned. An untuned linear model is a straw man, and beating it does not say the problem needed depth. It should also be allowed the same data augmentation and the same early stopping. What it should not be given is the deep model’s mistakes as features, unless that stacked system is the thing one actually intends to ship.</p>
+
+      <h2 id="sec-more-data"><span class="sec-num">11.3</span> Determining whether to gather more data</h2>
+      <p>Training error and validation error answer the question, and they answer different questions. If training error is already high on the metric one cares about, more data from the same distribution will not invent a function the family cannot represent or the optimiser cannot find. The next move is a richer family, a better optimisation, or a different labelling of the task. If training error is low and validation error is high, the model has capacity to spare and the sample is the bottleneck. More data, a stronger regulariser, or a smaller family are the moves that match that gap.</p>
+      <p>The two errors have to be measured on the metric, not only on the surrogate. A network can have a small cross-entropy gap and a large accuracy gap when it is confidently wrong on a few classes. Looking at those examples — the confusion, the input, the predicted probability — is more informative than another epoch.</p>
+
+      <h2 id="sec-hyper"><span class="sec-num">11.4</span> Selecting hyperparameters</h2>
+      <p>Hyperparameters choose the family and the optimiser: depth, width, learning rate, penalty strength, dropout rate, when the learning rate drops. They are not gradients of the training loss. Scoring them on the training loss selects the setting that memorised. The validation set from <a href="ch05.html#sec-validation">Chapter 5</a> is the score.</p>
+      <p>A grid is honest and wasteful when many hyperparameters barely matter and one of them, usually the learning rate, matters enormously. Random search spends trials across the range of each coordinate and finds a good value of the important one sooner. The range should be logarithmic for rates and penalties. A trial that diverges is a result: that region of the learning rate is too high. Adaptive optimisers do not remove the search. They move it.</p>
+      <p>Manual tuning is reasonable when one can watch the loss curve and name the failure: divergence, a flat training loss, a widening generalisation gap. It is not reasonable as a silent search over the test set. Every setting one rejects after seeing a number has consumed that number. The discipline is to decide in advance which set is allowed to be seen more than once.</p>
+
+      <h2 id="sec-debug"><span class="sec-num">11.5</span> Debugging strategies</h2>
+      <p>A training run that does nothing can be a bug or a hard problem. The checks that separate them are small enough to compute by hand. Fit a tiny subset, even a single batch, until the training loss is near the minimum the output layer allows. A softmax cross-entropy on a memorised batch can approach zero. If it cannot, the gradient, the loss, or the data pipeline is wrong, and a larger model will not repair it. Compare a numerical gradient on one scalar parameter against the back-propagated value, on a network of a few units. Visualise the input the network actually receives, after normalisation, because a factor of 255 is a learning-rate bug in disguise.</p>
+      <p>When the tiny problem is solvable and the real problem is not, compare against the baseline and against a simpler version of the same network. Remove regularisation before deciding the family is too weak. Turn regularisation back on before deciding the model generalises. Keep a record of the metric on train and validation at the same iterations, so a change in code can be told from a change in noise.</p>
+
+      <h2 id="sec-digits"><span class="sec-num">11.6</span> Example: multi-digit number recognition</h2>
+      <p>Street-view house numbers ask for a variable-length digit string in a natural photograph. A methodology that starts from the metric — sequence accuracy, not pixel accuracy — will not spend long on a per-pixel classifier. A reasonable baseline localises a single digit. The production-shaped model outputs a short sequence, either from a convolutional stack with a fixed maximum length or from a recurrent decoder, and it is judged on whether the whole number matches.</p>
+      <p>The error analysis then has somewhere to go. If the model misses because the crop is wrong, more capacity in the recogniser will not help, and the data to gather are localisation failures. If the crop is right and a rare font is consistently wrong, the training distribution is the gap, and the fix is those fonts or an augmentation that imitates them. The chapter’s point is that the order — metric, baseline, the two errors, then a targeted change — beats a search over architectures that were never asked which mistake they were supposed to remove.</p>
+
+      <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 11, <a href="https://www.deeplearningbook.org/contents/guidelines.html">deeplearningbook.org/contents/guidelines.html</a>.</p>
+      <nav class="pager" aria-label="Chapter">
+        <a href="ch10.html">← Chapter 10</a>
+        <a href="ch12.html">Chapter 12 →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>
