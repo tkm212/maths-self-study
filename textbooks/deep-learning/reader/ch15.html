@@ -58,6 +58,7 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 15</p>
       <ol>
+        <li><a href="#def-notation">Notation</a></li>
         <li><a href="#sec-pretrain">15.1 Greedy layer-wise pretraining</a></li>
         <li><a href="#sec-transfer">15.2 Transfer and domain adaptation</a></li>
         <li><a href="#sec-causal">15.3 Disentangling causal factors</a></li>
@@ -71,7 +72,18 @@
       <h1>Representation learning</h1>
       <p class="lede">A representation is a map from the raw observation to a vector on which the task becomes easier. This chapter asks when an unsupervised or a transferred map deserves to be that vector, and why a distributed, deep map can name more situations than a shallow lookup of the same size.</p>
 
+      <div class="definition" id="def-notation">
+        <p class="box-label">Notation</p>
+        <h3>Letters for this chapter</h3>
+        <ul class="clean">
+          <li>\(x\) is the observation and \(y\) the label of the downstream task. \(h\) is a representation of \(x\). It may be real-valued. It is not assumed to be a discrete latent.</li>
+          <li>\(n\) in the distributed-code count is the width of the code. \(d\) in the parity argument is the number of input bits. The two letters are not interchangeable.</li>
+          <li>A source task and a target task share early layers when transfer is the subject. The validation number that decides is the target’s.</li>
+        </ul>
+      </div>
+
       <h2 id="sec-pretrain"><span class="sec-num">15.1</span> Greedy layer-wise unsupervised pretraining</h2>
+      <p>What does layer \(\ell\) never see while layer \(\ell+1\) is being fit, and when does fine-tuning erase the only information the unlabelled data contributed?</p>
       <p>Greedy pretraining fits one layer at a time. The first layer is an autoencoder, a sparse coder, or a restricted Boltzmann machine on \(x\). Its codes become the training set of the next layer. Each layer is asked only to model its input, not to improve the final loss. After the stack is built, a supervised head is attached and the whole network can be fine-tuned.</p>
       <p>The procedure was a practical answer to optimisation that stalled in deep sigmoid nets. As a regulariser it still has a reading: the unsupervised layers prefer features that describe \(x\), and fine-tuning is not allowed to wander arbitrarily far if one keeps a penalty toward the pretrained weights. As an optimiser it is less necessary once rectifiers, better initialisation, and batch normalisation let a supervised loss train the same depth from a random start. It remains a reasonable initialisation when labels are scarce and unlabelled \(x\) are not.</p>
       <figure class="diagram">
@@ -95,6 +107,7 @@
       <p>The greediness is that layer \(\ell\) is frozen, or at least not trained jointly, while layer \(\ell+1\) is fit. A joint unsupervised loss on the whole stack could ask layer 1 for features that layer 2 can model. The greedy procedure does not. What it does ask is that each layer’s input be describable by the next map, which is a weaker and cheaper demand. Fine-tuning minimises the supervised loss from that initialisation. If the labels are few, a large learning rate on the early layers will overwrite the only information the unlabelled data contributed. The practical control is a smaller learning rate on the pretrained layers than on the new head, which is a hyperparameter scored on the labelled validation set.</p>
 
       <h2 id="sec-transfer"><span class="sec-num">15.2</span> Transfer learning and domain adaptation</h2>
+      <p>Which layers should stay frozen when the target set is small, and which number reveals that the frozen features threw the signal away?</p>
       <p>Transfer learning trains on a source task and reuses part of the network on a target task. The usual cut is to keep the early layers, which are hoped to be generic features, and retrain the head. Fine-tuning some of the reused layers is a compromise controlled by the learning rate and by how much target data one has. A very small target set should move the head and leave the features. A large target set can move everything, and the pretrained weights are then only an initialisation.</p>
       <p>Domain adaptation is the case where the task is the same and \(p(x)\) changes. A representation that still predicts \(y\) and has become indistinguishable across the two domains is the goal of adversarial domain classifiers and of penalties that match feature distributions. The failure mode is a representation that throws away the domain by throwing away the signal that happened to be correlated with the domain. The target validation set, not the source accuracy, is the number that notices.</p>
       <figure class="diagram">
@@ -116,10 +129,12 @@
       <p>Whether the early layers are generic is an empirical claim about the two tasks, not a theorem. Edges transfer between photographic datasets. A feature that detects a watermark in the source does not transfer, and freezing it forces the head to work around a coordinate that is constant, or nonsense, on the target. The diagnostic is the same as Chapter 11: if the head cannot fit the target training set, the frozen features are the bottleneck and some of them should be released. If the head fits and the target validation error is high, the features transfer and the target sample is the bottleneck.</p>
 
       <h2 id="sec-causal"><span class="sec-num">15.3</span> Semi-supervised disentangling of causal factors</h2>
+      <p>What would it mean for one coordinate of the code to be one cause, and which training signal actually enforces that?</p>
       <p>Suppose the observation \(x\) is produced by several causes, one of which is the label \(y\) and the others of which are nuisances. A representation that isolates \(y\) from the nuisances lets a simple classifier read \(y\) off, and it lets the model ignore a nuisance it has not been asked about. Semi-supervised data help when the nuisances vary in the unlabelled mass and the label is constant on regions the unlabelled data reveal. They do not help when the label and the nuisance are entangled in every observation one can collect.</p>
       <p>Disentangling is a claim about the coordinates of \(h\): each coordinate, or a small group, should correspond to one cause, and changing that coordinate in the decoder should change only that cause. Reconstruction and likelihood do not enforce the claim. Extra structure — a factorised prior, a penalty on total correlation, an environment indicator that tells the model which cause changed — is what one adds when the claim is the point of the representation.</p>
 
       <h2 id="sec-distributed"><span class="sec-num">15.4</span> Distributed representation</h2>
+      <p>How many regions can \(n\) coordinates name, and why is that count not yet a count of regions the training procedure will separate?</p>
       <p>A local representation uses one coordinate per region: a cluster index, a nearest prototype, a one-hot bin. A distributed representation uses a pattern across many coordinates, and each coordinate participates in many patterns. The difference is combinatorial.</p>
       <details class="proof" id="proof-distributed">
         <summary>
@@ -164,9 +179,15 @@
         </svg>
         <figcaption>A filled cell is a bit that is on in one pattern. The picture shows one of the eight, not a prototype that owns a region by itself. Proof 15.1 is this count.</figcaption>
       </figure>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Ten coordinates</h3>
+        <p>Ten prototypes name \(10\) regions, and a new region needs an eleventh coordinate. Ten binary features name \(2^{10} = 1024\) patterns. A downstream linear map can treat those patterns as different cases. Most of the \(1024\) will contain no training point. The exponential is an upper bound on what the code can say. It is not a promise that a fresh combination of the ten bits is a situation the task has a label for. A one-hot code of width \(10\) cannot represent that combination at all.</p>
+      </div>
       <p>The count is sharpest on Boolean features and still the right comparison for real vectors. A softmax over \(n\) prototypes partitions the space into \(n\) cells. A layer of \(n\) sigmoids can, if the downstream weights are free, treat each of the \(2^n\) orthants of its output as a different case. Most of those orthants will not contain data. The capacity that matters is the number of regions that do, and whether the features were learned so that “same label” lines up with “same pattern”. A one-hot code cannot represent a situation it did not allocate a coordinate to. A distributed code can represent a new combination of old features, which is generalisation only when that combination is one the task actually uses.</p>
 
       <h2 id="sec-depth-gain"><span class="sec-num">15.5</span> Exponential gains from depth</h2>
+      <p>When does depth shorten a description that a shallow expansion must write out in full?</p>
       <p>Distributed features still have to be computed from \(x\). A shallow network can compute some of them and not others, except by becoming very wide. Depth is a way to reuse a feature inside a larger feature.</p>
       <details class="proof" id="proof-depth-efficiency">
         <summary>
@@ -189,7 +210,14 @@
         </div>
       </details>
 
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Parity on four bits</h3>
+        <p>The parity of four bits is \(x_1 \oplus x_2 \oplus x_3 \oplus x_4\). A tree \((x_1 \oplus x_2) \oplus (x_3 \oplus x_4)\) uses \(4 - 1 = 3\) gates and has depth \(2\), which is \(\lceil \log_2 4 \rceil\). A depth-2 sum of products, with no intermediate parity to reuse, needs one term for every odd-sized subset: \(2^{4-1} = 8\) terms. The function is the same. The shallow description is exponential in the number of bits, and the deep description is linear. Existence of a shallow form was never the question.</p>
+      </div>
+
       <h2 id="sec-clues"><span class="sec-num">15.6</span> Providing clues to discover underlying causes</h2>
+      <p>What, other than the likelihood of \(x\), rules out a latent-variable model that fits the observations and misses the cause the task needs?</p>
       <p>Unsupervised learning does not discover “the” causes of \(x\) from \(x\) alone. Many latent-variable models are consistent with the same observations. What one can provide are clues that rule some of them out: a slowness penalty if the causes move slowly, a sparsity penalty if few causes are active, a known group of observations that share a cause, a pair of inputs that differ by one cause, an intervention that changes one factor on purpose. Each clue is an extra term or an extra observed variable. None of them is implied by maximum likelihood of \(p(x)\).</p>
       <p>The practical reading is modest. Pretraining, transfer, and disentangling work when the clue matches the target task’s nuisance. A representation trained to reconstruct images preserves ink and also preserves the nuisance the classifier then has to unlearn. The chapters on graphical models and inference are the language in which those clues become a joint distribution rather than a pile of penalties.</p>
       <div class="example">

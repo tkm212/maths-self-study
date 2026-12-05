@@ -58,6 +58,7 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 12</p>
       <ol>
+        <li><a href="#def-notation">Notation</a></li>
         <li><a href="#sec-scale-dl">12.1 Large-scale deep learning</a></li>
         <li><a href="#sec-vision">12.2 Computer vision</a></li>
         <li><a href="#sec-speech">12.3 Speech recognition</a></li>
@@ -70,7 +71,18 @@
       <h1>Applications</h1>
       <p class="lede">The same training loop meets different grids: images, spectrograms, and token sequences. What changes is the architecture that respects the grid, and the engineering that keeps a gradient step cheap enough to run on the data one actually has.</p>
 
+      <div class="definition" id="def-notation">
+        <p class="box-label">Notation</p>
+        <h3>Letters for this chapter</h3>
+        <ul class="clean">
+          <li>\(\theta\) is the parameter and \(J\) its training cost. \(g^{(s)}\) is the mini-batch gradient on device \(s\), and \(r\) is the number of devices.</li>
+          <li>In the language section, \(n\) is the width of an \(n\)-gram, not a dimension. \(e(w)\) is the embedding of a token \(w\), a vector of length \(d\).</li>
+          <li>A blank symbol in speech is part of the alignment, not a latent \(h\). Latent variables return in Chapter 13.</li>
+        </ul>
+      </div>
+
       <h2 id="sec-scale-dl"><span class="sec-num">12.1</span> Large-scale deep learning</h2>
+      <p>When is an average of gradients from several devices still a gradient, and what does that average fail to shrink?</p>
       <p>A step of stochastic gradient descent needs a forward pass, a backward pass, and an update of \(\theta\). At the scale where the model or the batch no longer fits on one device, those three pieces are split. Data parallelism copies the model and gives each copy a different batch. Model parallelism cuts the model itself across devices when a single copy does not fit. The first is the common one, and it is only correct if the averaged gradient is still a gradient.</p>
       <details class="proof" id="proof-data-parallel">
         <summary>
@@ -119,6 +131,7 @@
       </div>
 
       <h2 id="sec-vision"><span class="sec-num">12.2</span> Computer vision</h2>
+      <p>What changes between a class label, a set of boxes, and a label at every pixel, and what does pooling throw away before the head sees it?</p>
       <p>Image tasks differ in the shape of the output more than in the first layers. Classification emits one distribution over labels, built from a convolutional stack whose last map has been pooled over space. Detection emits a variable set of boxes and labels. Segmentation emits a label per pixel, so the stack must restore spatial resolution, by a learned upsampling or by keeping skip connections from early maps. A keypoint heatmap is a dense output with a different loss.</p>
       <p>The shared inductive bias is Chapter 9: local detectors, tied across the grid, followed by enough depth that the receptive field covers the object. The failures that remain are the ones the bias does not cover. A class that depends on a small object in a large scene needs the early resolution that pooling threw away. A class that depends on counting needs a representation that did not max-pool the count into a single bit. Looking at those errors is the methodology of Chapter 11 applied to a conv net.</p>
       <figure class="diagram">
@@ -154,6 +167,7 @@
       </div>
 
       <h2 id="sec-speech"><span class="sec-num">12.3</span> Speech recognition</h2>
+      <p>How can a loss score a label string when nobody marked where each character started?</p>
       <p>Speech is a sequence whose alignment to phonemes or characters is not given at the sample level. The classical pipeline cut the waveform into frames, modelled each frame, and then decoded a path with a language model. A deep model can replace the frame classifier and leave the decoder, or it can emit a character sequence directly and let a differentiable alignment — a forward-backward over blank-augmented paths, or an attention decoder — absorb the unknown timing.</p>
       <p>The input grid is either the waveform or a time-frequency image. A convolutional front end on that image is the same equivariance argument as in vision, along time and frequency. A recurrent or attention layer then carries identities that last longer than a frame: a vowel, a word, a speaker trait one may or may not have wanted the model to use. Speaker dependence is a reminder that a lower error can be a model that memorised a nuisance. The test set has to contain speakers, channels, and noise the training speakers did not.</p>
       <figure class="diagram">
@@ -185,6 +199,7 @@
       <p>A spectrogram is a grid in time and frequency, obtained by a short windowed transform of the waveform. Locality in that grid is real: a formant is a ridge, a plosive is a short vertical event. A convolution along both axes is the right prior for those. It is the wrong prior for speaker identity, which is closer to a global property of the utterance. If the training speakers and the test speakers are the same people, a model can lower the error by recognising the person. A split by speaker, not by random frames, is what makes that strategy fail on the validation set.</p>
 
       <h2 id="sec-nlp"><span class="sec-num">12.4</span> Natural language processing</h2>
+      <p>Why is a table of token triples mostly empty, and what does an embedding share that the table cannot?</p>
       <p>Tokens are discrete, and the first layer of a language model is an embedding that the rest of the network treats as a vector. An \(n\)-gram model is the baseline: the next token is a table of counts given the previous \(n-1\) tokens, and the table is mostly zeros. A neural language model replaces the table by a function of the embeddings, so that “cat sat” and “dog sat” can share statistical strength. The function may be a feedforward window, a recurrent net, or a convolution over the token axis.</p>
       <p>Machine translation is the sequence-to-sequence problem of Chapter 10. Tagging is a label at each token, often bidirectional because the whole sentence is available. The metric is rarely the token log-likelihood one trained. A translation is judged by a comparison to references, a tagger by span accuracy. Chapter 11’s warning applies directly: early stopping on the surrogate will keep a model the metric does not prefer. Subword vocabularies, shared across languages or not, are a hyperparameter of the input representation, and they decide whether a rare word is a single vector or a composition the model has to learn.</p>
       <div class="example">
@@ -195,6 +210,7 @@
       <p>The output of a language model is a distribution over the next token, and the training loss is the negative log probability of the token that occurred. At test time one may want a sample, or the mode, or a beam of partial strings whose total log probability is high. Beam search keeps the \(B\) best prefixes at each length and extends those. It is not the maximum of the sum over all strings, and a larger beam is not monotonically better once the training objective and the search objective differ. Length normalisation — dividing the log probability by the length, or by a power of it — exists because a sum of negative numbers prefers short strings. That factor is a hyperparameter, scored on the translation metric, not on the token loss.</p>
 
       <h2 id="sec-other-app"><span class="sec-num">12.5</span> Other applications</h2>
+      <p>Which split makes a validation number describe next week, and which column makes that number a copy of the label?</p>
       <p>Recommendation, reinforcement learning, and scientific measurements reuse the same pieces with a different likelihood. A recommender predicts a click or a rating from a pair of embeddings. The loss is a classification or regression loss. The distinctive bug is leakage: a feature that contains the future, or a random split that puts the same user on both sides of the cut, produces a number that will not survive contact with next week’s data. The fix is a split that matches the deployment, which is a Chapter 11 decision, not a new architecture.</p>
       <p>A policy network maps a state to an action and is trained from a reward that arrives late. The gradient estimate is noisier than a supervised mini-batch, and the data distribution depends on the policy one is changing. Neither fact changes back-propagation through the network. Both facts change how much one should trust a single learning curve. In the sciences — a density, a force, a diagnosis — the output layer should be a distribution one is willing to report, and the input layer should respect whatever grid or symmetry the measurement has. The chapters after this one are what to do when that distribution is itself a complicated latent-variable model rather than a softmax.</p>
       <div class="example">
