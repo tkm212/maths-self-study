@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 4. Numerical computation — Deep Learning, Part I</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("dl-theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560&family=Literata:ital,opsz,wght@0,7..72,460;0,7..72,650;1,7..72,460&family=Outfit:wght@450;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>
+  <script defer src="assets/reader.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html">Deep Learning · Part I</a>
+    <nav class="crumbs" aria-label="Chapters">
+      <a href="index.html">Contents</a>
+      <a href="ch01.html">1</a>
+      <a href="ch02.html">2</a>
+      <a href="ch03.html">3</a>
+      <a href="ch04.html" aria-current="page">4</a>
+      <a href="ch05.html">5</a>
+      <button id="theme-toggle" type="button">Dark mode</button>
+    </nav>
+  </header>
+  <div class="layout">
+    <nav class="toc" aria-label="On this page">
+      <p>Chapter 4</p>
+      <ol>
+        <li><a href="#sec-overflow">4.1 Overflow</a></li>
+        <li><a href="#sec-conditioning">4.2 Conditioning</a></li>
+        <li><a href="#sec-gradients">4.3 Gradients</a></li>
+        <li><a href="#sec-constraints">4.4 Constraints</a></li>
+        <li><a href="#sec-least-squares">4.5 Least squares</a></li>
+      </ol>
+    </nav>
+    <main id="content">
+      <p class="kicker">Chapter 4</p>
+      <h1>Numerical computation</h1>
+      <p class="lede">The algebra of the last two chapters assumes exact real numbers and, often, a closed form. Training runs in floating point, on functions that are only known through their values and derivatives. This chapter is about the gaps between those two settings, and about the one optimisation problem that still has an exact answer.</p>
+
+      <h2 id="sec-overflow"><span class="sec-num">4.1</span> Overflow and underflow</h2>
+      <p>A floating-point number tracks a fixed number of significant bits and an exponent. Values larger than the largest finite number overflow to infinity. Values closer to zero than the smallest positive normalised number underflow to zero. Both break later arithmetic: \(\log 0\) is \(-\infty\), \(\exp\) of a large positive number is \(+\infty\), and \(\infty - \infty\) is not a number.</p>
+      <p>Softmax is the example that shows up in every classifier. For logits \(z \in \mathbb{R}^k\),</p>
+      \[
+        \operatorname{softmax}(z)_i = \frac{e^{z_i}}{\sum_{j=1}^k e^{z_j}}.
+      \]
+      <p>If every \(z_j\) is 1000, each exponential overflows in double precision, whose exponent tops out near \(e^{709}\), and the ratio of infinities is useless. The probabilities are perfectly well defined: they are uniform. The next identity rewrites the same function so that every exponential is at most 1.</p>
+
+      <details class="proof" id="proof-log-sum-exp">
+        <summary>
+          <span class="box-label">Proof 4.1</span>
+          <span class="proof-name">Log-sum-exp shift</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Used by</span>
+            <a rel="used-by" href="ch05.html#proof-softmax">softmax</a>
+          </p>
+        </div>
+        <p>For any finite \(z_1, \ldots, z_k\) and any shift \(c\),</p>
+        \[
+          \log \sum_{i=1}^k e^{z_i} = c + \log \sum_{i=1}^k e^{z_i - c}.
+        \]
+        <p>Choosing \(c = \max_i z_i\) makes every exponent \(z_i - c \le 0\).</p>
+        <ol class="steps">
+          <li>Factor \(e^{c}\) out of the sum: \(\sum_i e^{z_i} = e^{c} \sum_i e^{z_i - c}\).</li>
+          <li>The logarithm turns the factor into a sum, \(\log(e^{c} \cdot s) = c + \log s\), for \(s &gt; 0\). The sum \(s\) is positive because each exponential is positive.</li>
+          <li>With \(c = \max_i z_i\), one term equals \(e^{0} = 1\) and the others lie in \((0, 1]\). None of them overflows. Underflow of a very negative term to zero changes the sum only by a number smaller than the unit roundoff relative to the terms that remain, which is the right trade.</li>
+        </ol>
+        </div>
+      </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Three large logits</h3>
+        <p>Let \(z = (1000, 1000, 1000)\). Then \(\max z = 1000\) and \(z - \max z = (0, 0, 0)\), so \(\sum_i e^{z_i - c} = 3\) and \(\operatorname{softmax}(z) = (1/3, 1/3, 1/3)\). The naive formula never forms \(e^{1000}\). The Chapter 5 proof writes the general softmax as \(\exp(z_i - \operatorname{LSE}(z))\) and substitutes this identity.</p>
+      </div>
+      <p>The same care applies to a Bernoulli log-likelihood. \(\log \sigma(t)\) underflows in the sigmoid long before the logarithm is happy. A fused implementation uses \(\log \sigma(t) = -\zeta(-t) = -\log(1 + e^{-t})\), which is the softplus of \(-t\) and is stable for large positive \(t\). For large negative \(t\) one rewrites \(-\log(1 + e^{-t}) = t - \log(e^{t} + 1)\). Stable primitives are part of the model, not an afterthought.</p>
+
+      <h2 id="sec-conditioning"><span class="sec-num">4.2</span> Poor conditioning</h2>
+      <div class="definition" id="def-condition">
+        <p class="box-label">Definition</p>
+        <h3>Condition number</h3>
+        <p>For an invertible matrix \(A\), the condition number relative to the operator norm is \(\kappa(A) = \lVert A \rVert \, \lVert A^{-1} \rVert\). For the \(L^2\) operator norm, the SVD supplies \(\kappa_2(A) = \sigma_{\max} / \sigma_{\min}\). A problem is poorly conditioned when small relative changes in the data can produce large relative changes in the answer. \(\kappa\) is a bound on that amplification for linear systems, not a probability.</p>
+      </div>
+
+      <details class="proof" id="proof-condition">
+        <summary>
+          <span class="box-label">Proof 4.2</span>
+          <span class="proof-name">Perturbation of a linear system</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="ch02.html#proof-svd">SVD</a>
+          </p>
+          <p><span class="link-label">See</span>
+            <a rel="see" href="ch02.html#proof-pca">principal components</a>
+          </p>
+        </div>
+        <p>Suppose \(Ax = b\) and \(A(x + \delta x) = b + \delta b\), with \(A\) invertible and \(b \neq 0\). Then</p>
+        \[
+          \frac{\lVert \delta x \rVert_2}{\lVert x \rVert_2}
+          \le \kappa_2(A)\, \frac{\lVert \delta b \rVert_2}{\lVert b \rVert_2}.
+        \]
+        <ol class="steps">
+          <li>Subtract the two equations: \(A\, \delta x = \delta b\), so \(\delta x = A^{-1} \delta b\) and \(\lVert \delta x \rVert_2 \le \lVert A^{-1} \rVert_2 \, \lVert \delta b \rVert_2\).</li>
+          <li>Also \(\lVert b \rVert_2 = \lVert Ax \rVert_2 \le \lVert A \rVert_2 \, \lVert x \rVert_2\), hence \(1/\lVert x \rVert_2 \le \lVert A \rVert_2 / \lVert b \rVert_2\).</li>
+          <li>Multiply the two estimates. The product of the norms is \(\kappa_2(A)\).</li>
+          <li>By the last step of the <a href="ch02.html#proof-svd">SVD argument</a>, \(\lVert A \rVert_2 = \sigma_{\max}\) and \(\lVert A^{-1} \rVert_2 = 1/\sigma_{\min}\), so \(\kappa_2(A) = \sigma_{\max}/\sigma_{\min}\).</li>
+        </ol>
+        </div>
+      </details>
+      <p>A matrix perturbation \(\delta A\) produces a similar first-order bound, with \(\kappa(A)\) again in front, plus a higher-order term when \(\delta A\) and \(\delta x\) multiply. The design lesson is the same. Do not feed an optimiser a parameterisation whose Hessian has a huge spread of eigenvalues if a cheap reparameterisation would shrink that spread. Whitening an input, and writing a variance as a softplus of an unconstrained number, are both attempts to keep \(\kappa\) modest.</p>
+      <p>PCA looks at the same singular values and throws away the smallest ones. That lowers the condition number of what remains, and it also throws away any signal that lived in those directions. The link on the proof is a “see” link because the two arguments share a diagonal and then do different things with it.</p>
+
+      <h2 id="sec-gradients"><span class="sec-num">4.3</span> Gradient-based optimisation</h2>
+      <p>Let \(f: \mathbb{R}^n \to \mathbb{R}\) be differentiable. The <strong>gradient</strong> \(\nabla f(x)\) is the vector of partial derivatives. It is the unique vector such that the directional derivative in a unit direction \(u\) is the inner product \(u^\top \nabla f(x)\). The <strong>Jacobian</strong> of a vector-valued map \(F: \mathbb{R}^n \to \mathbb{R}^m\) is the \(m \times n\) matrix of partials \(J_{ij} = \partial F_i / \partial x_j\). The <strong>Hessian</strong> of \(f\) is the Jacobian of the gradient, \(H_{ij} = \partial^2 f / \partial x_i \partial x_j\). When the second partials are continuous the Hessian is symmetric, and the spectral theorem applies to it.</p>
+      <p>A first-order Taylor step of length \(\varepsilon\) in direction \(u\) changes \(f\) by about \(\varepsilon\, u^\top \nabla f\). Among unit directions, Cauchy–Schwarz says this inner product is minimised by \(u = -\nabla f / \lVert \nabla f \rVert\), with value \(-\lVert \nabla f \rVert\). Gradient descent follows that direction with a chosen step length \(\eta\):</p>
+      \[
+        x \leftarrow x - \eta \nabla f(x).
+      \]
+      <p>The step length is a hyperparameter. Too large, and the linear approximation is a lie. Too small, and the same decrease costs many evaluations.</p>
+
+      <details class="proof" id="proof-descent-direction">
+        <summary>
+          <span class="box-label">Proof 4.3</span>
+          <span class="proof-name">An interior minimum has gradient zero</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Used by</span>
+            <a rel="used-by" href="#proof-normal-equations">normal equations</a>
+            <a rel="used-by" href="ch05.html#proof-gaussian-mle">Gaussian maximum likelihood</a>
+          </p>
+        </div>
+        <p>Let \(f\) be differentiable in an open set. If \(\nabla f(x) \neq 0\), then \(x\) is not a local minimum.</p>
+        <ol class="steps">
+          <li>Set \(u = -\nabla f(x) / \lVert \nabla f(x) \rVert_2\). The directional derivative is \(u^\top \nabla f(x) = -\lVert \nabla f(x) \rVert_2 &lt; 0\).</li>
+          <li>By the definition of the derivative, \(\bigl(f(x + \varepsilon u) - f(x)\bigr) / \varepsilon \to u^\top \nabla f(x)\) as \(\varepsilon \to 0\). For small enough \(\varepsilon &gt; 0\) the difference quotient is still negative, so \(f(x + \varepsilon u) &lt; f(x)\).</li>
+          <li>Every neighbourhood of \(x\) contains such a point. Therefore \(x\) is not a local minimum. Equivalently: at an interior local minimum the gradient vanishes.</li>
+          <li>The same test with the opposite sign says an interior local maximum has gradient zero. The test does not distinguish maxima, minima, and saddle points. The Hessian does, when it exists and is definite: positive definite at a strict local minimum, negative definite at a strict local maximum, and indefinite at a saddle.</li>
+        </ol>
+        </div>
+      </details>
+      <p>Second-order methods use the Hessian. Newton’s method replaces the local linear model by a quadratic one and jumps to that quadratic’s critical point:</p>
+      \[
+        x \leftarrow x - H(x)^{-1} \nabla f(x),
+      \]
+      <p>when \(H(x)\) is positive definite, so the critical point of the model is a minimum. Each iteration solves a linear system. For a genuine quadratic with positive definite Hessian, the model is the function, and one iteration finishes the job. Least squares is that case, worked below. In a deep network the Hessian is far too large to form, and Newton’s method survives only as inspiration for scaled gradient methods.</p>
+      <p>Most losses in this subject are sums over examples, \(f(x) = \frac{1}{m} \sum_{i=1}^m f_i(x)\). The gradient is the same average of gradients. Estimating it from a subset is Chapter 5. Nothing about the subset changes the first-order necessary condition above; it changes only how the gradient is approximated.</p>
+      <div class="remark">
+        <p class="box-label">Remark</p>
+        <h3>Saddle points, not only local minima</h3>
+        <p>In low dimension the cartoon of a bad critical point is a local minimum. In high dimension a random symmetric Hessian is much more likely to have both positive and negative eigenvalues than to have all of them positive. Critical points of high-dimensional losses are often saddles. A method that only checks \(\nabla f = 0\) cannot tell which kind it has stopped at. Negative curvature is an escape route: move along an eigenvector with negative eigenvalue, which the spectral theorem guarantees is a real direction. That observation is why later optimisation chapters care about the spectrum of the Hessian and not only about its norm.</p>
+      </div>
+
+      <h2 id="sec-constraints"><span class="sec-num">4.4</span> Constrained optimisation</h2>
+      <p>Some parameters are required to lie on a surface: a probability vector sums to 1, a covariance is positive definite, a unit-norm direction satisfies \(v^\top v = 1\). The sphere constraint already appeared inside the spectral theorem. The general equality-constrained problem is</p>
+      \[
+        \text{minimise } f(x) \text{ subject to } h(x) = 0,
+      \]
+      <p>with \(f\) and \(h\) differentiable and \(h\) written so that a single constraint is a scalar. Several constraints are several scalar functions.</p>
+
+      <details class="proof" id="proof-lagrange">
+        <summary>
+          <span class="box-label">Proof 4.4</span>
+          <span class="proof-name">Lagrange’s necessary condition</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">See</span>
+            <a rel="see" href="ch02.html#proof-sphere-stationarity">sphere stationarity</a>
+          </p>
+        </div>
+        <p>Suppose \(x_\star\) is a local minimum of \(f\) on \(\{x : h(x) = 0\}\), and \(\nabla h(x_\star) \neq 0\). Then there is a multiplier \(\lambda\) with</p>
+        \[ \nabla f(x_\star) + \lambda \, \nabla h(x_\star) = 0. \]
+        <ol class="steps">
+          <li>The tangent space to the constraint at \(x_\star\) is \(\{ d : \nabla h(x_\star)^\top d = 0 \}\). Because the gradient of \(h\) is nonzero, this is a genuine hyperplane, and every tangent vector is the velocity of some smooth curve that stays inside the constraint to first order.</li>
+          <li>If \(\nabla f(x_\star)\) is not parallel to \(\nabla h(x_\star)\), it has a nonzero projection onto that hyperplane. Call the projection \(d\), signed so that \(\nabla f(x_\star)^\top d &lt; 0\), and scale \(d\) to be a unit tangent vector.</li>
+          <li>Moving along the feasible curve with velocity \(d\) decreases \(f\) to first order, by the same difference-quotient argument as in the unconstrained case. That contradicts local minimality on the constraint.</li>
+          <li>Therefore \(\nabla f(x_\star)\) is parallel to \(\nabla h(x_\star)\), which is the displayed equation. The sign of \(\lambda\) is a convention; the other sign is absorbed by renaming \(\lambda\).</li>
+        </ol>
+        </div>
+      </details>
+      <p>The sphere argument in Chapter 2 is this theorem with \(h(v) = v^\top v - 1\) and \(f(v) = -v^\top A v\), so the “see” link runs both ways: the special case was proved there by hand, and the general tangent test is here. Neither proof calls the other as a lemma. They are the same picture.</p>
+      <div class="theorem" id="thm-kkt">
+        <p class="box-label">Theorem, stated</p>
+        <h3>Karush–Kuhn–Tucker conditions</h3>
+        <p>For inequality constraints \(g_i(x) \le 0\), a local minimum \(x_\star\) at which the active gradients are linearly independent satisfies, for some multipliers \(\lambda_i\),</p>
+        \[
+          \nabla f(x_\star) + \sum_i \lambda_i \nabla g_i(x_\star) = 0,
+          \qquad
+          g_i(x_\star) \le 0,
+          \qquad
+          \lambda_i \ge 0,
+          \qquad
+          \lambda_i \, g_i(x_\star) = 0.
+        \]
+        <p>The last line is complementary slackness: a multiplier is zero unless its constraint is tight. This reader states the conditions and does not prove the inequality case. The equality case is <a href="#proof-lagrange">Proof 4.4</a>. The sign constraint on \(\lambda_i\) is the new ingredient, and it says the objective’s gradient must point into the cone of inward normals: you are allowed to be stopped by the boundary, but only from the feasible side.</p>
+      </div>
+      <p>A support-vector machine is the example to remember. Maximising the margin subject to every training point lying on the correct side of a slab is an inequality-constrained quadratic problem. The multipliers of the tight constraints are the dual variables, and only the points with nonzero multipliers — the support vectors — define the solution. The algebra is the KKT system above, specialised to a quadratic \(f\) and linear \(g_i\).</p>
+
+      <h2 id="sec-least-squares"><span class="sec-num">4.5</span> Example: linear least squares</h2>
+      <p>Given examples stored as rows of \(X \in \mathbb{R}^{m \times n}\) and targets \(y \in \mathbb{R}^m\), linear least squares seeks</p>
+      \[
+        w^\star \in \arg\min_w \, \lVert Xw - y \rVert_2^2.
+      \]
+      <p>There is no constraint. When \(X\) has full column rank there is one critical point, and it is the minimum.</p>
+
+      <details class="proof" id="proof-normal-equations">
+        <summary>
+          <span class="box-label">Proof 4.5</span>
+          <span class="proof-name">Normal equations</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="#proof-descent-direction">gradient test</a>
+            <a rel="uses" href="ch02.html#proof-spectral">spectral theorem</a>
+            <a rel="uses" href="ch02.html#proof-pseudoinverse">pseudoinverse</a>
+          </p>
+          <p><span class="link-label">Used by</span>
+            <a rel="used-by" href="#proof-newton">Newton on a quadratic</a>
+            <a rel="used-by" href="ch05.html#proof-linear-regression-mle">linear regression as maximum likelihood</a>
+          </p>
+        </div>
+        <ol class="steps">
+          <li>Expand \(L(w) = (Xw - y)^\top (Xw - y) = w^\top X^\top X w - 2 y^\top X w + y^\top y\).</li>
+          <li>The gradient is \(\nabla L(w) = 2 X^\top X w - 2 X^\top y\). By <a href="#proof-descent-direction">Proof 4.3</a> every interior minimum has gradient zero, so any minimiser solves the normal equations \(X^\top X\, w = X^\top y\).</li>
+          <li>The Hessian is \(2 X^\top X\). The Gram matrix \(X^\top X\) is symmetric positive semi-definite. By the <a href="ch02.html#proof-spectral">spectral theorem</a> its eigenvalues are real, and \(v^\top X^\top X v = \lVert Xv \rVert_2^2\) shows they are nonnegative. They are strictly positive if and only if \(Xv = 0\) implies \(v = 0\), that is, if and only if \(X\) has full column rank.</li>
+          <li>In that case the Hessian is positive definite, the critical point is unique, and it is the unique global minimum:
+            \[
+              w^\star = (X^\top X)^{-1} X^\top y.
+            \]
+          </li>
+          <li>By the full-rank identity in the <a href="ch02.html#proof-pseudoinverse">pseudoinverse proof</a>, \((X^\top X)^{-1} X^\top = X^+\). So \(w^\star = X^+ y\), which is also the minimum-norm least-squares solution when the rank is deficient and the inverse is replaced by the pseudoinverse. Uniqueness of the vector \(w\) needs the full-rank step; uniqueness of the fitted values \(Xw\) does not.</li>
+        </ol>
+        </div>
+      </details>
+
+      <details class="proof" id="proof-newton">
+        <summary>
+          <span class="box-label">Proof 4.6</span>
+          <span class="proof-name">Newton finishes a positive definite quadratic in one step</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="#proof-normal-equations">normal equations</a>
+          </p>
+          <p><span class="link-label">See</span>
+            <a rel="see" href="ch05.html#proof-linear-regression-mle">linear regression as maximum likelihood</a>
+          </p>
+        </div>
+        <p>On \(L(w) = \lVert Xw - y \rVert_2^2\) with \(X\) of full column rank, one Newton update from any start equals \(w^\star\).</p>
+        <ol class="steps">
+          <li>From the previous proof, \(\nabla L(w) = 2 X^\top X w - 2 X^\top y\) and \(H = 2 X^\top X\), which is constant and positive definite.</li>
+          <li>The Newton step is \(w - H^{-1} \nabla L(w) = w - (X^\top X)^{-1}(X^\top X w - X^\top y)\).</li>
+          <li>The \(w\) terms cancel, leaving \((X^\top X)^{-1} X^\top y\), which is \(w^\star\) from the <a href="#proof-normal-equations">normal equations</a>.</li>
+        </ol>
+        </div>
+      </details>
+      <p>Forming \(X^\top X\) is itself a numerical decision. The Gram matrix squares the condition number, because its singular values are the squares of those of \(X\). A QR factorisation of \(X\), or the SVD route through \(X^+\), solves the same problem without forming that square. The normal equations are the right way to see the minimiser. They are not always the right way to compute it.</p>
+      <p>This is the last closed form in Part I. The next chapter keeps the same loss, drops the assumption that we can touch every example at once, and replaces the inverse by a step along a random estimate of the gradient.</p>
+
+      <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 4, <a href="https://www.deeplearningbook.org/contents/numerical.html">deeplearningbook.org/contents/numerical.html</a>.</p>
+      <nav class="pager" aria-label="Chapter">
+        <a href="ch03.html">← Chapter 3</a>
+        <a href="ch05.html">Chapter 5 →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>
