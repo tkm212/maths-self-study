@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 9. Convolutional networks — Deep Learning</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("dl-theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560&family=Literata:ital,opsz,wght@0,7..72,460;0,7..72,650;1,7..72,460&family=Outfit:wght@450;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>
+  <script defer src="assets/reader.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html">Deep Learning</a>
+    <nav class="crumbs" aria-label="Chapters">
+      <a href="index.html">Contents</a>
+      <span class="crumb-part">I</span>
+      <a href="ch01.html">1</a>
+      <a href="ch02.html">2</a>
+      <a href="ch03.html">3</a>
+      <a href="ch04.html">4</a>
+      <a href="ch05.html">5</a>
+      <span class="crumb-part">II</span>
+      <a href="ch06.html">6</a>
+      <a href="ch07.html">7</a>
+      <a href="ch08.html">8</a>
+      <a href="ch09.html" aria-current="page">9</a>
+      <a href="ch10.html">10</a>
+      <button id="theme-toggle" type="button">Dark mode</button>
+    </nav>
+  </header>
+  <div class="layout">
+    <nav class="toc" aria-label="On this page">
+      <p>Chapter 9</p>
+      <ol>
+        <li><a href="#sec-conv">9.1 The convolution operation</a></li>
+        <li><a href="#sec-motive">9.2 Motivation</a></li>
+        <li><a href="#sec-pool">9.3 Pooling</a></li>
+        <li><a href="#sec-prior">9.4 Convolution as a prior</a></li>
+        <li><a href="#sec-variants">9.5 Variants</a></li>
+        <li><a href="#sec-structured">9.6 Structured outputs</a></li>
+        <li><a href="#sec-data">9.7 Data types</a></li>
+        <li><a href="#sec-efficient">9.8 Efficient algorithms</a></li>
+        <li><a href="#sec-unsup-feat">9.9 Random or unsupervised features</a></li>
+        <li><a href="#sec-neuro">9.10 The neuroscientific basis</a></li>
+        <li><a href="#sec-conv-history">9.11 History</a></li>
+      </ol>
+    </nav>
+    <main id="content">
+      <p class="kicker">Chapter 9</p>
+      <h1>Convolutional networks</h1>
+      <p class="lede">Images, audio, and other signals on a grid have the same local pattern in many places. A convolutional layer spends one small set of weights at every place, and pooling then asks the next layer to care a little less about exactly where the pattern fired.</p>
+
+      <h2 id="sec-conv"><span class="sec-num">9.1</span> The convolution operation</h2>
+      <p>On a one-dimensional grid the convolution of an input \(x\) with a kernel \(w\) is</p>
+      \[
+        s(t) = (x * w)(t) = \sum_{a} x(a)\, w(t - a).
+      \]
+      <p>The kernel is flipped before it slides. The operation used in neural networks is usually the cross-correlation, the same sum without the flip, \(s(t) = \sum_a x(t+a)\, w(a)\). A flipped kernel can absorb the flip into its parameter values, so the function class is the same. Libraries compute the unflipped form and still call it convolution. This reader follows that convention: the kernel is stored in the orientation that multiplies the input directly.</p>
+      <div class="definition" id="def-conv-layer">
+        <p class="box-label">Definition</p>
+        <h3>Convolutional layer</h3>
+        <p>A convolutional layer applies several kernels to a multi-channel input. With input \(X\) indexed by channel \(c\) and position \(u\), kernel \(k\) produces</p>
+        \[
+          Z_{k, u} = \sum_{c} \sum_{a} X_{c,\, u+a}\, W_{k, c, a} + b_k.
+        \]
+        <p>The same \(W_{k, \cdot, \cdot}\) is used at every output position \(u\). A nonlinearity is applied to \(Z\) elementwise. The integers that choose the window are the kernel width, the stride, and the amount of zero-padding at the boundary.</p>
+      </div>
+      <details class="proof" id="proof-conv-toeplitz">
+        <summary>
+          <span class="box-label">Proof 9.1</span>
+          <span class="proof-name">A one-dimensional convolution is multiplication by a Toeplitz matrix</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">See</span>
+            <a rel="see" href="#proof-conv-equivariance">translation equivariance</a>
+          </p>
+        </div>
+        <p>Let the kernel have values \((w_{-1}, w_0, w_1)\) and let the input be a vector \(x \in \mathbb{R}^n\), padded with zeros when an index falls outside \(1, \ldots, n\).</p>
+        <ol class="steps">
+          <li>The output coordinate \(s_t = w_{-1} x_{t-1} + w_0 x_t + w_1 x_{t+1}\) is a row of a matrix \(M\) times \(x\). Row \(t\) contains the kernel entries on the diagonal band and zeros elsewhere.</li>
+          <li>Row \(t+1\) is row \(t\) shifted one column to the right. A matrix with constant diagonals is a Toeplitz matrix. Convolution is an ordinary matrix multiplication whose matrix is forced to have that banded, constant-diagonal shape.</li>
+          <li>A fully connected layer would use an unstructured matrix with a separate parameter in every position. The convolutional layer uses three parameters, repeated. Back-propagation through \(M\) is multiplication by \(M^\top\), which is the same kernel flipped and applied to the upstream gradient. The backward pass is a convolution too.</li>
+        </ol>
+        </div>
+      </details>
+
+      <h2 id="sec-motive"><span class="sec-num">9.2</span> Motivation</h2>
+      <p>Three ideas justify tying the weights. <strong>Local connectivity:</strong> a pixel’s label, or a local feature, depends mostly on a neighbourhood, so a unit need not see the whole image. <strong>Parameter sharing:</strong> a detector for an edge is useful in every neighbourhood, so the neighbourhoods share the detector. <strong>Equivariance:</strong> shifting the input shifts the feature map by the same amount, and does not force the model to relearn the detector at the new position.</p>
+      <details class="proof" id="proof-conv-equivariance">
+        <summary>
+          <span class="box-label">Proof 9.2</span>
+          <span class="proof-name">Convolution commutes with translation</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">See</span>
+            <a rel="see" href="#proof-conv-toeplitz">Toeplitz form</a>
+            <a rel="see" href="#proof-pool-invariance">pooling is not equivariant in the same way</a>
+          </p>
+          <p><span class="link-label">Used by</span>
+            <a rel="used-by" href="#proof-conv-prior">convolution as a prior</a>
+          </p>
+        </div>
+        <p>Let \((\tau_k x)(u) = x(u - k)\) be the shift of a signal by \(k\) positions, defined on the infinite line so that boundaries do not interfere.</p>
+        <ol class="steps">
+          <li>The cross-correlation is \(s(u) = \sum_a x(u+a)\, w(a)\). Substitute the shifted input: \(\sum_a x(u+a-k)\, w(a) = s(u-k)\).</li>
+          <li>So \((\tau_k x) * w = \tau_k (x * w)\). The feature map shifts by exactly the shift of the input. A detector that fired at position \(u\) fires at \(u+k\) after the scene moves by \(k\).</li>
+          <li>A stride greater than 1 subsamples the output. Shifting the input by one pixel then need not shift the subsampled map onto itself. Equivariance holds for the dense convolution. Downsampling is a separate decision, and it is where aliasing enters.</li>
+        </ol>
+        </div>
+      </details>
+      <p>Equivariance is not invariance. A translated cat produces a translated feature map, not the same feature map. Classification wants invariance: the class should not depend on the pixel column. Pooling, later layers with growing receptive fields, and a final global pool are how a convolutional stack turns equivariant local detectors into a decision that has discarded position.</p>
+
+      <h2 id="sec-pool"><span class="sec-num">9.3</span> Pooling</h2>
+      <p>A pooling unit replaces a neighbourhood in a feature map by a summary. Max pooling writes the largest activation. Average pooling writes the mean. The summary is unchanged by a small rearrangement inside the window, so the next layer sees a representation that has thrown away fine position.</p>
+      <details class="proof" id="proof-pool-invariance">
+        <summary>
+          <span class="box-label">Proof 9.3</span>
+          <span class="proof-name">Max pooling is invariant to swaps inside the window</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">See</span>
+            <a rel="see" href="#proof-conv-equivariance">translation equivariance</a>
+          </p>
+        </div>
+        <ol class="steps">
+          <li>Let a window contain values \(a_1, \ldots, a_r\) and let \(\pi\) be any permutation of those values. \(\max_i a_i = \max_i a_{\pi(i)}\). The pooled output does not depend on which index held the maximum.</li>
+          <li>A shift of the underlying signal that merely reorders values inside the window, and does not move the maximum into a different window, leaves the pooled map unchanged. That is invariance, on that set of shifts. A shift that moves the maximum across a window boundary changes the output. The invariance is local and limited by the window and the stride.</li>
+          <li>Average pooling is invariant to the same within-window permutations, because a sum is. It is not invariant to replacing the values by other values with a different sum, whereas max pooling is invariant to any change that keeps the same maximum. The two summaries throw different information away.</li>
+        </ol>
+        </div>
+      </details>
+      <p>Pooling also shortens the grid, so a stack of convolutions and pools builds units whose receptive field covers more of the input while the activation tensor gets smaller. That is the practical reason to pool, alongside the invariance. A strided convolution can shorten the grid without a separate pool. It does not grant the within-window invariance; it only subsamples.</p>
+
+      <h2 id="sec-prior"><span class="sec-num">9.4</span> Convolution and pooling as an infinitely strong prior</h2>
+      <p>A prior in the sense of Chapter 7 is a preference over functions. Parameter sharing is a preference so strong that functions which use different weights in different places are given prior probability zero. They are not in the family. The network can only represent functions whose local detectors are tied, and, after pooling, functions that are constant under the permutations pooling ignores.</p>
+      <details class="proof" id="proof-conv-prior">
+        <summary>
+          <span class="box-label">Proof 9.4</span>
+          <span class="proof-name">Sharing is the \(L^2\) penalty that forbids untied weights, taken to infinity</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="#proof-conv-equivariance">translation equivariance</a>
+          </p>
+        </div>
+        <p>Let a separate kernel \(w^{(u)}\) sit at each position \(u\), and let \(w\) be one shared kernel. Consider the penalty \(\frac{\alpha}{2}\sum_u \lVert w^{(u)} - w \rVert_2^2\) added to a training loss, with the shared \(w\) a free variable.</p>
+        <ol class="steps">
+          <li>For finite \(\alpha\), a minimiser over the local kernels is a compromise between the loss and the penalty. The local kernels may differ, and they pay \(\alpha\) for the difference.</li>
+          <li>Send \(\alpha \to \infty\). Any configuration with \(w^{(u)} \neq w^{(v)}\) for some positions has infinite penalty, so it cannot minimise. Every finite minimiser has \(w^{(u)} = w\) for every \(u\).</li>
+          <li>The surviving functions are exactly the convolutions. By <a href="#proof-conv-equivariance">Proof 9.2</a> they commute with translation. The infinite penalty is a prior that puts mass only on the equivariant family. It is the right prior when the data really are a signal on a grid with shared local structure, and it is the wrong prior when position changes the meaning of a pattern, as it does at the border of many documents and at the corners of a face.</li>
+        </ol>
+        </div>
+      </details>
+
+      <h2 id="sec-variants"><span class="sec-num">9.5</span> Variants of the basic convolution function</h2>
+      <p>Zero-padding of width chosen so that the output grid matches the input grid is a “same” convolution. No padding shrinks the grid by the kernel radius at each layer, and a stack then cannot be very deep before the map disappears. Padding with the reflected input, rather than with zeros, avoids an artificial edge of zeros that the kernel would otherwise learn to recognise.</p>
+      <p>A stride \(s\) evaluates the kernel only at every \(s\)-th position. It is a cheap way to downsample and a way to break exact equivariance, as the proof above noted. Dilated convolution inserts gaps inside the kernel, so a small number of parameters covers a large receptive field without a deeper stack and without a pool. The holes are a choice of which samples the local pattern is allowed to see.</p>
+      <p>A locally connected layer uses a separate kernel at each position and keeps the local window. It has the sparsity of convolution without the tying. It is the right layer when the same local computation is implausible, and it costs parameters proportional to the grid. Grouped and depthwise convolutions sit between the extremes: channels are split into groups that do not mix, or each channel is filtered alone and a \(1 \times 1\) convolution mixes them afterwards. A \(1 \times 1\) convolution itself is a shared fully connected layer across positions. It changes the channel count and does not look at neighbours.</p>
+      <p>Bias terms, a learned scale per channel, and batch normalisation after the convolution are all compatible with sharing. The normalisation statistics are usually computed over the batch and over the spatial grid together, which is another sharing assumption: a channel’s typical activation should not depend on position.</p>
+
+      <h2 id="sec-structured"><span class="sec-num">9.6</span> Structured outputs</h2>
+      <p>The output of a conv net need not be a single class. A dense prediction gives a label at every spatial cell: a segmentation map, a heat-map of keypoints, a depth at each pixel. The architecture stays convolutional through the output, so the prediction is equivariant and the cost is a sum of per-cell losses. A bounding box is a structured output of a different shape, usually produced by a small head on top of a pooled feature. The loss has to know the structure. Cross-entropy per pixel is appropriate for a segmentation. A box needs a loss on coordinates and a loss on the object class, and a rule for which predicted box is matched to which ground-truth box.</p>
+
+      <h2 id="sec-data"><span class="sec-num">9.7</span> Data types</h2>
+      <p>Any measurement on a regular grid can be the input. A colour image is a 3-D tensor, with two spatial axes and a channel axis. A stereo pair or a video clip adds an axis, and the kernel may or may not extend along that axis. Audio is a 1-D grid, often after a short-time transform has turned it into a 2-D time-frequency grid. A volumetric medical scan is a 3-D grid. The convolution is the same sum, with the kernel’s axes matched to the grid’s axes.</p>
+      <p>Channels are not a spatial axis. A kernel usually covers all input channels and a small spatial window. Treating wavelength or colour as a spatial axis would force a false locality: “nearby colours” are not a position. The same caution applies to any index that is only accidentally an integer.</p>
+
+      <h2 id="sec-efficient"><span class="sec-num">9.8</span> Efficient convolution algorithms</h2>
+      <p>The direct sum costs work proportional to the product of the output size and the kernel size. Three rearrangements matter in practice. The Fourier transform turns convolution into elementwise multiplication, which helps for large kernels and is rarely how a \(3 \times 3\) layer is computed. Separable kernels factor a 2-D kernel into two 1-D kernels when the matrix of kernel entries has rank one, cutting the inner sum. The rearrangement that current libraries actually use is lowering: unfold each input window into a row, so the convolution becomes one dense matrix multiplication, which is the operation the hardware was built to do. The unfolded matrix repeats input values. The extra memory is the price of using a fast multiplication. The gradient with respect to the kernel is another multiplication of the same shape, which is why a convolutional training step is dominated by the same kernels as a fully connected one, on smaller matrices.</p>
+
+      <h2 id="sec-unsup-feat"><span class="sec-num">9.9</span> Random or unsupervised features</h2>
+      <p>The convolutional architecture does not require the kernels to be learned from labels. Random filters, filters chosen as patches from the training images, or filters trained to reconstruct patches, already produce useful maps on some datasets. The supervised stack then learns how to read those maps. This is a reminder that a large part of the gain on images is the equivariant local family, not only the fine-tuning of its parameters. It is also a reminder of the limit: random filters stop being competitive once the labelled set and the model are large enough for gradient descent to use the capacity that tying left in place.</p>
+
+      <h2 id="sec-neuro"><span class="sec-num">9.10</span> The neuroscientific basis for convolutional networks</h2>
+      <p>Cells in early visual cortex respond to edges in a local receptive field, and neighbouring cells cover neighbouring parts of the visual field. That physiology suggested local connectivity and a repeated detector. It is an analogy, not a derivation. Biological vision uses recurrence, different nonlinearities, and a retina that is not a flat array of identical pixels. A conv net trained on object labels does not become a model of cortex merely because both systems tile a field of view with local filters. The engineering content of the analogy is the three ideas in 9.2. The rest is history and inspiration, and it does not constrain the stride, the depth, or the loss.</p>
+
+      <h2 id="sec-conv-history"><span class="sec-num">9.11</span> Convolutional networks and the history of deep learning</h2>
+      <p>Hand-designed local features, followed by a linear classifier, were the working vision systems for a long time. Neocognitron-style stacks and later convolutional nets trained by back-propagation showed that the features could be parameters. For years the stacks lost to hand-designed features on small datasets, and won when the datasets, the rectifiers, and the regularisers caught up. The modern default — a deep stack of small kernels, interleaved with downsampling, trained end to end on a large labelled set — is that architecture with the optimisation of Chapter 8 and the regularisation of Chapter 7, not a different operation. The operation is still the banded matrix of Proof 9.1.</p>
+
+      <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 9, <a href="https://www.deeplearningbook.org/contents/convnets.html">deeplearningbook.org/contents/convnets.html</a>.</p>
+      <nav class="pager" aria-label="Chapter">
+        <a href="ch08.html">← Chapter 8</a>
+        <a href="ch10.html">Chapter 10 →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>

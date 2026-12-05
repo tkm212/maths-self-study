@@ -13,6 +13,11 @@ PAGES = (
     "ch03.html",
     "ch04.html",
     "ch05.html",
+    "ch06.html",
+    "ch07.html",
+    "ch08.html",
+    "ch09.html",
+    "ch10.html",
 )
 PROOFS = (
     "proof-cauchy-schwarz",
@@ -46,6 +51,24 @@ PROOFS = (
     "proof-softmax",
     "proof-logistic",
     "proof-sgd-unbiased",
+    "proof-xor",
+    "proof-relu-pwl",
+    "proof-softmax-grad",
+    "proof-backprop",
+    "proof-l2-map",
+    "proof-early-stopping-l2",
+    "proof-bagging-variance",
+    "proof-dropout-scale",
+    "proof-momentum",
+    "proof-xavier",
+    "proof-adam-bias",
+    "proof-conv-toeplitz",
+    "proof-conv-equivariance",
+    "proof-pool-invariance",
+    "proof-conv-prior",
+    "proof-bptt",
+    "proof-vanish",
+    "proof-lstm-additive",
 )
 
 
