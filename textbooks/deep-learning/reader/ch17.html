@@ -58,6 +58,7 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 17</p>
       <ol>
+        <li><a href="#def-notation">Notation</a></li>
         <li><a href="#sec-mc">17.1 Sampling and Monte Carlo</a></li>
         <li><a href="#sec-is">17.2 Importance sampling</a></li>
         <li><a href="#sec-mcmc">17.3 Markov chain Monte Carlo</a></li>
@@ -70,10 +71,22 @@
       <h1>Monte Carlo methods</h1>
       <p class="lede">Many of the sums a structured model asks for cannot be computed. Monte Carlo replaces a sum by an average of samples. The samples are easy to get only when the distribution is easy to sample, and most of the interesting distributions are not. This chapter is how to sample something else and still estimate the sum one wanted.</p>
 
+      <div class="definition" id="def-notation">
+        <p class="box-label">Notation</p>
+        <h3>Letters for this chapter</h3>
+        <ul class="clean">
+          <li>\(p\) is the target distribution. \(f\) is the function whose expectation under \(p\) one wants. \(n\) is the number of draws.</li>
+          <li>\(q\) is a proposal density in importance sampling, and a transition kernel \(q(x' \mid x)\) in a Markov chain. It is not the recognition model of Chapter 19.</li>
+          <li>\(x\) is a configuration of the variables being sampled. A coordinate being updated by Gibbs is \(x_i\), and \(x_{-i}\) is the rest.</li>
+        </ul>
+      </div>
+
       <h2 id="sec-mc"><span class="sec-num">17.1</span> Sampling and Monte Carlo</h2>
+      <p>When is an average of draws an unbiased estimate of an expectation, and where does the dimension of \(x\) hide if the rate is \(1/n\)?</p>
       <p>An expectation \(\mathbb{E}_{x \sim p}[f(x)]\) is estimated by \(\frac{1}{n}\sum_{i=1}^n f(x^{(i)})\) when one can draw \(x^{(i)}\) from \(p\). The estimator is unbiased, and its variance falls as \(1/n\) if the draws are independent and \(f(x)\) has finite variance. That rate does not depend on the dimension of \(x\). The dimension hides in the variance of \(f\) and in the difficulty of drawing the samples. A rare event whose probability is \(10^{-6}\) contributes almost nothing to a plain average until the sample count reaches the millions. Importance sampling and Markov chains are attempts to spend the samples where \(f\) actually matters.</p>
 
       <h2 id="sec-is"><span class="sec-num">17.2</span> Importance sampling</h2>
+      <p>How can draws from a different distribution \(q\) still estimate an expectation under \(p\), and when does one draw dominate the average?</p>
       <p>If one can sample \(q\) and evaluate \(p\) and \(q\), the expectation under \(p\) can be rewritten as an expectation under \(q\).</p>
       <details class="proof" id="proof-importance">
         <summary>
@@ -119,6 +132,7 @@
       </figure>
 
       <h2 id="sec-mcmc"><span class="sec-num">17.3</span> Markov chain Monte Carlo methods</h2>
+      <p>Which transitions leave \(p\) unchanged once the chain has reached it, and which ratio is enough to accept a proposal when \(Z\) is unknown?</p>
       <p>A Markov chain on the configuration space has transitions \(q(x' \mid x)\). If the chain has the target \(p\) as its stationary distribution, then a long run produces dependent samples whose average still estimates expectations under \(p\), after one discards a burn-in and remembers that the variance formula for independent draws is too optimistic. The design problem is to choose transitions one can sample that leave \(p\) stationary.</p>
       <details class="proof" id="proof-detailed-balance">
         <summary>
@@ -144,6 +158,7 @@
       </details>
 
       <h2 id="sec-gibbs"><span class="sec-num">17.4</span> Gibbs sampling</h2>
+      <p>Why does redrawing one coordinate from its conditional need no accept/reject step, and which states does that redraw still refuse to leave?</p>
       <p>Gibbs sampling updates one coordinate at a time from its conditional given every other coordinate. No accept/reject step appears, because the conditional was derived from the joint and already matches it.</p>
       <details class="proof" id="proof-gibbs-sample">
         <summary>
@@ -180,9 +195,20 @@
         </svg>
         <figcaption>A sweep visits every coordinate. Consecutive states differ in one place, so they are not independent draws, even though each full sweep leaves the joint stationary.</figcaption>
       </figure>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Two bits that prefer to match</h3>
+        <p>Let the joint be \(0.4\) on \((0,0)\), \(0.4\) on \((1,1)\), and \(0.1\) on each mixed state. The conditional of the first bit given the second is \(P(X=1 \mid Y=0) = 0.1/0.5 = 0.2\) and \(P(X=1 \mid Y=1) = 0.4/0.5 = 0.8\). Detailed balance on that coordinate, from \((0,0)\) to \((1,0)\), reads \(0.4 \times 0.2 = 0.08\) in one direction and \(0.1 \times 0.8 = 0.08\) in the other. The kernel is stationary. It is also local: a start at \((0,0)\) reaches \((1,1)\) only by passing through a mixed state whose probability is \(0.1\). A short run can look stable inside the matching states it started near.</p>
+      </div>
       <p>Metropolis–Hastings is the alternative when the conditional is unavailable and the joint is available up to \(Z\). Propose \(x'\) from any kernel \(q(x' \mid x)\) one can sample, and accept with probability \(\min(1, p(x') q(x \mid x') / (p(x) q(x' \mid x)))\). The unknown \(Z\) cancels in the ratio \(p(x')/p(x)\). A rejected proposal repeats the current state, which is why a proposal that is usually rejected wastes the step and also why the chain can look stuck for reasons that have nothing to do with separated modes. A symmetric random-walk proposal simplifies the acceptance probability to \(\min(1, p(x')/p(x))\): uphill moves are always accepted, downhill moves are accepted in proportion to how far the density fell. The step size of the walk is a hyperparameter of the sampler. Too short, and the chain explores one mode slowly. Too long, and almost every proposal is rejected.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>A downhill proposal that is accepted one time in four</h3>
+        <p>Let the proposal be symmetric, so \(q(x' \mid x) = q(x \mid x')\), and let the unnormalised density satisfy \(\tilde p(x') / \tilde p(x) = \tfrac14\). The acceptance probability is \(\min(1, \tfrac14) = \tfrac14\). The partition function cancels: \(p(x')/p(x) = \tilde p(x')/\tilde p(x)\). A proposal with \(\tilde p(x') / \tilde p(x) = 3\) is accepted every time. The chain is correct either way. It is slow when almost every proposal lands where the ratio is tiny, because a rejection repeats the current state and the average then counts that state again.</p>
+      </div>
 
       <h2 id="sec-mixing"><span class="sec-num">17.5</span> The challenge of mixing between separated modes</h2>
+      <p>Why can a chain that is stationary for \(p\) still estimate the wrong distribution for every run one can afford?</p>
       <details class="proof" id="proof-mixing">
         <summary>
           <span class="box-label">Proof 17.4</span>
@@ -202,6 +228,11 @@
         </ol>
         </div>
       </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>A gap accepted once in ten thousand steps</h3>
+        <p>Let the density inside the mode be about \(1\), and let every state in the gap have density at most \(\varepsilon = 10^{-4}\). A proposal that must land in the gap is accepted with probability about \(10^{-4}\). A run of a thousand steps, started in mode \(A\), expects about \(0.1\) crossings and will usually have none. The average over that run estimates expectations under the mass the chain actually visited. The trace can be calm. A second chain started in mode \(B\) produces a different calm average. The disagreement between the two chains is the check a single trace does not contain.</p>
+      </div>
       <p>Mixing failure is easy to miss because a chain stuck in one mode produces a stable average and a small apparent variance. The variance across independent chains, started far apart, is the diagnostic the single chain will not compute for itself. Energy-based models in Chapter 20 inherit this problem whenever their sampler is local and their density has separated modes.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 120" role="img" aria-label="Two modes separated by a low-density gap. A short proposal cannot cross in one step.">

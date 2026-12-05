@@ -58,6 +58,7 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 19</p>
       <ol>
+        <li><a href="#def-notation">Notation</a></li>
         <li><a href="#sec-inf-opt">19.1 Inference as optimisation</a></li>
         <li><a href="#sec-em">19.2 Expectation maximisation</a></li>
         <li><a href="#sec-map">19.3 MAP inference and sparse coding</a></li>
@@ -70,7 +71,18 @@
       <h1>Approximate inference</h1>
       <p class="lede">The posterior over latent variables is the distribution a structured model is for, and it is the distribution one usually cannot normalise. Approximate inference replaces that posterior by a member of a smaller family, and chooses the member by an optimisation one can actually run.</p>
 
+      <div class="definition" id="def-notation">
+        <p class="box-label">Notation</p>
+        <h3>Letters for this chapter</h3>
+        <ul class="clean">
+          <li>\(x\) is observed. \(h\) is latent. In this chapter \(h\) may be discrete or continuous; the section that uses it says which.</li>
+          <li>\(p(h \mid x)\) is the model posterior. \(q\) is an approximate distribution on \(h\). It is not the proposal of Chapter 17.</li>
+          <li>\(\mathcal{L}(q, \theta)\) is the evidence lower bound. The gap \(\log p(x) - \mathcal{L}\) is a KL divergence from \(q\) to the posterior. \(\phi\) is the parameter of a learned encoder \(q(h \mid x; \phi)\).</li>
+        </ul>
+      </div>
+
       <h2 id="sec-inf-opt"><span class="sec-num">19.1</span> Inference as optimisation</h2>
+      <p>Which divergence lets \(q\) ignore a mode, and which divergence makes \(q\) cover the gap between modes?</p>
       <p>Exact inference minimises a divergence from \(p(h \mid x)\) over the set of all distributions on \(h\). The minimum is zero only at the posterior itself, which does not help one compute it. Restricting the set — factorised distributions, Gaussians with a given covariance, point masses — makes the minimum attainable and makes it wrong in a controlled way. The divergence one minimises decides the flavour of the error. A KL divergence \(D_{\mathrm{KL}}(q \,\|\, p)\) penalises \(q\) for placing mass where \(p\) has none, and it is willing to ignore a mode of \(p\) that \(q\) never visits. The opposite KL covers every mode of \(p\) and can put mass in the gaps. Variational inference in this chapter uses the first one, because it produces the evidence lower bound.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 130" role="img" aria-label="Mode-seeking q covers one mode of p. Mode-covering q spreads across both and the gap.">
@@ -91,6 +103,7 @@
       </figure>
 
       <h2 id="sec-em"><span class="sec-num">19.2</span> Expectation maximisation</h2>
+      <p>Why does an exact E-step followed by an M-step fail to decrease the likelihood, and when does that guarantee stop?</p>
       <p>Expectation maximisation fits a latent-variable model by alternating an inference and an update. The inference, in the exact algorithm, sets \(q(h) = p(h \mid x; \theta)\). The update maximises the expected complete log-likelihood under that \(q\). The reason the observed-data likelihood does not decrease is an identity, not a property of Gaussians.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 110" role="img" aria-label="The log likelihood is the evidence lower bound plus a nonnegative KL gap">
@@ -143,12 +156,25 @@
         </ol>
         </div>
       </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>A gap of \(\log 2\)</h3>
+        <p>Let \(p(x) = 1\) and let two latent values share the joint equally, so \(p(x, h) = \tfrac12\) for each. A \(q\) that is uniform on the two values has \(\mathbb{E}_q[\log p(x, h) - \log q(h)] = \log \tfrac12 - \log \tfrac12 = 0\), which equals \(\log p(x)\). The gap is zero because \(q\) is the posterior. A point mass on one latent value has \(\log q = 0\) there and bound \(\log \tfrac12\). The likelihood is still \(0\), so the gap is \(\log 2\). Maximising the bound in \(q\) moves the point mass back toward the uniform posterior and closes the gap. An M-step that increases the bound with a \(q\) that is not the posterior raises a lower bound. It does not, by the proof, guarantee that \(\log p(x)\) itself rose.</p>
+      </div>
       <p>The algorithm requires the posterior and the expected complete likelihood. Both are available for a linear-Gaussian factor model and unavailable for a deep directed net with a nonlinear likelihood. Approximate EM replaces the posterior by a \(q\) that does not close the gap, and the monotonicity proof stops applying. One still has the bound. One no longer has a guarantee on the likelihood itself.</p>
 
       <h2 id="sec-map"><span class="sec-num">19.3</span> MAP inference and sparse coding</h2>
+      <p>When is the mode a usable summary of the posterior, and why can a change of coordinates move the mode without moving the probability?</p>
       <p>MAP inference replaces the posterior by its mode. The variational family is a point mass, the divergence is an awkward fit because a point mass is not absolutely continuous, and the optimisation is the penalised reconstruction already derived for <a href="ch13.html#proof-sparse-coding">sparse coding</a>. MAP is attractive when the mode is a sparse code one will hand to a downstream system, and it is a poor summary when the posterior has several modes or a wide ridge. The mode of a continuous posterior is also not invariant to a reparameterisation of \(h\). A change of variables moves the mode and does not move the posterior’s probability content. An expectation would have moved correctly. A coordinate reported as “the” latent cause should be read with that caveat.</p>
 
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>The mode moves when the coordinate changes</h3>
+        <p>Let \(h \in (0, 1)\) have density \(p(h) = 2h\). The density increases, so the mode is at \(h = 1\). Set \(u = h^2\). Then \(du/dh = 2h\) and the density of \(u\) is \(2h / (2h) = 1\) on \((0, 1)\). Every value of \(u\) is equally likely. A MAP report in \(h\) says \(1\). A MAP report in \(u\) has nothing to single out. The probability of the upper half of \(h\), which is \(\int_{1/2}^{1} 2h\,dh = \tfrac34\), is the probability of \(u \in (\tfrac14, 1)\), which is \(\tfrac34\). The probability content moved correctly. The mode did not. An expectation of \(h\) is \(\int_0^1 h \cdot 2h\,dh = \tfrac23\), and it transforms as \(\mathbb{E}[\sqrt{u}]\) under the flat density of \(u\).</p>
+      </div>
+
       <h2 id="sec-vi"><span class="sec-num">19.4</span> Variational inference and learning</h2>
+      <p>What dependence can a product of single-coordinate factors not represent, and what does the bound do when \(q\) never visits the missing mode?</p>
       <p>Mean-field variational inference takes \(q(h) = \prod_i q_i(h_i)\) and maximises the evidence lower bound. The optimal factor \(q_i\), with the others held fixed, is a normalised exponential of the expected log joint, the expectation being over \(q_{-i}\). Coordinate ascent on the factors is the inference. It converges to a stationary point of the bound, not to the posterior, and the factorisation cannot represent posterior dependence. If two latent bits are tied in the posterior, a mean-field \(q\) will pick one configuration or smear them independently. The bound can look healthy while the approximation has dropped a dependence the downstream sample will need.</p>
       <div class="example">
         <p class="box-label">Example</p>
@@ -158,7 +184,13 @@
       <p>Learning and inference can be interleaved. A gradient step on \(\theta\) at fixed \(q\), followed by an update of \(q\) at fixed \(\theta\), is approximate EM. A single gradient step on both, with \(q\) parameterised, is the setup of the next section. The bound remains the quantity being differentiated. The likelihood is still on the other side of a nonnegative gap.</p>
 
       <h2 id="sec-learned-inf"><span class="sec-num">19.5</span> Learned approximate inference</h2>
+      <p>What does a network \(q(h \mid x)\) buy at test time, and when does the bound prefer an encoder that ignores \(h\)?</p>
       <p>Classical variational inference re-solves an optimisation for every \(x\). Learned inference trains a network \(q(h \mid x; \phi)\) that maps \(x\) to the parameters of the approximate posterior, and it trains \(\phi\) jointly with the model. The cost of inference at test time becomes one forward pass. The cost at training time is that \(q\) must be good on the \(x\) the model will see, including \(x\) the model itself generates if those are ever fed back.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>One coordinate the decoder does not read</h3>
+        <p>A diagonal Gaussian \(q\) against a standard normal prior pays \(\tfrac12(\mu^2 + \sigma^2 - 1 - \log \sigma^2)\) on one coordinate. At \(\mu = 2\) and \(\sigma = 1\) the cost is \(\tfrac12(4 + 1 - 1 - 0) = 2\). At \(\mu = 0\) and \(\sigma = 1\) the cost is \(0\). If the decoder reconstructs \(x\) without using this coordinate, the bound improves by setting the encoder there and paying nothing. The algebra of the lower bound is satisfied. The latent was shut because the reconstruction did not need it. A bound that rose is not, by itself, evidence that \(q\) still carries \(h\).</p>
+      </div>
       <p>The family of \(q\) is now a modelling choice of the same kind as the decoder. A diagonal Gaussian encoder can amortise mean-field inference and cannot represent a multimodal posterior over \(h\). A richer encoder can. Nothing in the lower bound forces the encoder to use the capacity it has. If a narrow code already reconstructs the training set, the encoder can ignore latents, and the KL term that pulls \(q\) toward the prior will happily shut them. That collapse is an optimisation of the bound, not a failure of the algebra in Proof 19.1. It is the practical reason amortised inference still needs the checks of Chapter 11: a bound that rose is not yet a posterior that matches.</p>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 19, <a href="https://www.deeplearningbook.org/contents/inference.html">deeplearningbook.org/contents/inference.html</a>.</p>
