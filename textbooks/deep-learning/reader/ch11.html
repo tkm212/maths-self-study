@@ -58,6 +58,7 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 11</p>
       <ol>
+        <li><a href="#def-notation">Notation</a></li>
         <li><a href="#sec-metrics">11.1 Performance metrics</a></li>
         <li><a href="#sec-baseline">11.2 Default baselines</a></li>
         <li><a href="#sec-more-data">11.3 Whether to gather more data</a></li>
@@ -71,7 +72,18 @@
       <h1>Practical methodology</h1>
       <p class="lede">The previous chapters supply families, penalties, and optimisers. This chapter is the order in which to use them: which number to optimise, which simple model to beat, and how to tell a bug from a model that needs more data.</p>
 
+      <div class="definition" id="def-notation">
+        <p class="box-label">Notation</p>
+        <h3>Letters for this chapter</h3>
+        <ul class="clean">
+          <li>The training cost \(J\) is the surrogate, usually a cross-entropy. The metric is the number deployment will be judged by. The two are not the same function.</li>
+          <li>Precision is the fraction of predicted positives that are positive. Recall is the fraction of positives that were predicted positive.</li>
+          <li>\(E_j\) is model \(j\)’s error on one test set. \(e_j\) is that model’s true error. \(E_{(1)}\) is the smallest of the \(E_j\) on the set that was used to choose.</li>
+        </ul>
+      </div>
+
       <h2 id="sec-metrics"><span class="sec-num">11.1</span> Performance metrics</h2>
+      <p>Which number should choose the model, and why can a high accuracy still be a useless detector?</p>
       <p>Accuracy is the wrong default as soon as the classes are unbalanced or the costs of the two errors differ. A detector that always says “no disease” can be accurate and useless. Precision, recall, and the curve traced by moving a threshold are the numbers that see the trade. A single summary such as average precision collapses that curve only after one has decided that every threshold matters in the way the summary assumes.</p>
       <div class="example">
         <p class="box-label">Example</p>
@@ -122,12 +134,20 @@
         </div>
       </details>
 
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>The winner’s error is the lucky one</h3>
+        <p>Two models have the same true error \(e = 0.20\). On this test set they score \(E_1 = 0.12\) and \(E_2 = 0.28\). The selected model is the first, and the number one would publish is \(0.12\), which sits \(0.08\) below the truth. Each estimate was unbiased before the choice. The choice kept the estimate that fell below \(e\). A fresh test set, drawn after the index is frozen, has mean \(0.20\) again. Reusing the set that crowned the winner does not.</p>
+      </div>
+
       <h2 id="sec-baseline"><span class="sec-num">11.2</span> Default baseline models</h2>
+      <p>What has to be beaten before a deeper model has earned its keep, and why is an untuned linear model not that baseline?</p>
       <p>A deep network is not the first model to train. A useful baseline uses the same metric, the same split, and a family small enough that a failure is interpretable. For vector inputs that is a linear model or a small multilayer perceptron with rectifiers. For images it is a shallow convolutional net, or a linear model on a simple pooled feature, before a deep stack. For sequences it is an \(n\)-gram or a small gated recurrent net. The baseline’s job is a number the larger model has to beat by enough to pay for itself.</p>
       <p>The baseline should be tuned. An untuned linear model is a straw man, and beating it does not say the problem needed depth. It should also be allowed the same data augmentation and the same early stopping. What it should not be given is the deep model’s mistakes as features, unless that stacked system is the thing one actually intends to ship.</p>
       <p>A reasonable order on a new problem is fixed, and it is worth writing down before any deep model is trained. Fit the baseline until its training metric moves and its validation metric is recorded. Then fit a model one step richer — a single hidden layer, a shallow conv net, a small gated recurrent net — with regularisation off, on a tiny subset, until that subset is memorised. Only then turn the regulariser on and train on the full set. The comparison that justifies the deeper model is validation metric against the tuned baseline, at a cost one is willing to pay. A draw is a result: the extra capacity did not earn its keep on this split. Adding depth in order to break the draw, without a new hypothesis about what the baseline cannot represent, is how the search becomes a tour of architectures.</p>
 
       <h2 id="sec-more-data"><span class="sec-num">11.3</span> Determining whether to gather more data</h2>
+      <p>When does more data from the same distribution help, and when does it leave the training error where it is?</p>
       <p>Training error and validation error answer the question, and they answer different questions. If training error is already high on the metric one cares about, more data from the same distribution will not invent a function the family cannot represent or the optimiser cannot find. The next move is a richer family, a better optimisation, or a different labelling of the task. If training error is low and validation error is high, the model has capacity to spare and the sample is the bottleneck. More data, a stronger regulariser, or a smaller family are the moves that match that gap.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 180" role="img" aria-label="High training error leads to a richer model. Low training error with high validation error leads to more data or a stronger penalty.">
@@ -149,6 +169,7 @@
       <p>The two errors have to be measured on the metric, not only on the surrogate. A network can have a small cross-entropy gap and a large accuracy gap when it is confidently wrong on a few classes. Looking at those examples — the confusion, the input, the predicted probability — is more informative than another epoch.</p>
 
       <h2 id="sec-hyper"><span class="sec-num">11.4</span> Selecting hyperparameters</h2>
+      <p>Which settings are illegal to score on the training loss, and why does a grid waste trials on the axis that barely matters?</p>
       <p>Hyperparameters choose the family and the optimiser: depth, width, learning rate, penalty strength, dropout rate, when the learning rate drops. They are not gradients of the training loss. Scoring them on the training loss selects the setting that memorised. The validation set from <a href="ch05.html#sec-validation">Chapter 5</a> is the score.</p>
       <p>A grid is honest and wasteful when many hyperparameters barely matter and one of them, usually the learning rate, matters enormously. Random search spends trials across the range of each coordinate and finds a good value of the important one sooner. The range should be logarithmic for rates and penalties. A trial that diverges is a result: that region of the learning rate is too high. Adaptive optimisers do not remove the search. They move it.</p>
       <figure class="diagram">
@@ -188,6 +209,7 @@
       <p>Manual tuning is reasonable when one can watch the loss curve and name the failure: divergence, a flat training loss, a widening generalisation gap. It is not reasonable as a silent search over the test set. Every setting one rejects after seeing a number has consumed that number. The discipline is to decide in advance which set is allowed to be seen more than once.</p>
 
       <h2 id="sec-debug"><span class="sec-num">11.5</span> Debugging strategies</h2>
+      <p>Which failure on a tiny batch is a bug, and which failure on the full set is a model that needs a different family?</p>
       <p>A training run that does nothing can be a bug or a hard problem. The checks that separate them are small enough to compute by hand. Fit a tiny subset, even a single batch, until the training loss is near the minimum the output layer allows. A softmax cross-entropy on a memorised batch can approach zero. If it cannot, the gradient, the loss, or the data pipeline is wrong, and a larger model will not repair it. Compare a numerical gradient on one scalar parameter against the back-propagated value, on a network of a few units. Visualise the input the network actually receives, after normalisation, because a factor of 255 is a learning-rate bug in disguise.</p>
       <div class="example">
         <p class="box-label">Example</p>
@@ -197,6 +219,7 @@
       <p>When the tiny problem is solvable and the real problem is not, compare against the baseline and against a simpler version of the same network. Remove regularisation before deciding the family is too weak. Turn regularisation back on before deciding the model generalises. Keep a record of the metric on train and validation at the same iterations, so a change in code can be told from a change in noise.</p>
 
       <h2 id="sec-digits"><span class="sec-num">11.6</span> Example: multi-digit number recognition</h2>
+      <p>Which error, if it is the one that is high, tells you to gather different data rather than a larger recogniser?</p>
       <p>Street-view house numbers ask for a variable-length digit string in a natural photograph. A methodology that starts from the metric — sequence accuracy, not pixel accuracy — will not spend long on a per-pixel classifier. A reasonable baseline localises a single digit. The production-shaped model outputs a short sequence, either from a convolutional stack with a fixed maximum length or from a recurrent decoder, and it is judged on whether the whole number matches.</p>
       <p>The error analysis then has somewhere to go. If the model misses because the crop is wrong, more capacity in the recogniser will not help, and the data to gather are localisation failures. If the crop is right and a rare font is consistently wrong, the training distribution is the gap, and the fix is those fonts or an augmentation that imitates them. The chapter’s point is that the order — metric, baseline, the two errors, then a targeted change — beats a search over architectures that were never asked which mistake they were supposed to remove.</p>
 

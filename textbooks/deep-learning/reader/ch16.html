@@ -58,6 +58,7 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 16</p>
       <ol>
+        <li><a href="#def-notation">Notation</a></li>
         <li><a href="#sec-unstructured">16.1 Unstructured modelling</a></li>
         <li><a href="#sec-graphs">16.2 Graphs for model structure</a></li>
         <li><a href="#sec-sample-gm">16.3 Sampling from graphical models</a></li>
@@ -72,10 +73,22 @@
       <h1>Structured probabilistic models for deep learning</h1>
       <p class="lede">A joint distribution over many variables cannot be stored as a table. A graph says which variables interact directly, and the distribution factors into pieces small enough to learn. Inference — recovering the variables one did not observe — is the computation the factorisation makes possible and, often, the computation one cannot do exactly.</p>
 
+      <div class="definition" id="def-notation">
+        <p class="box-label">Notation</p>
+        <h3>Letters for this chapter</h3>
+        <ul class="clean">
+          <li>\(x\) is the full collection of variables when the joint is \(p(x)\). A single node may be written \(x_i\), or named \(X, Y, Z\) when a three-node graph is the example.</li>
+          <li>\(\mathrm{Pa}(x_i)\) is the set of parents of \(x_i\) in a directed graph. \(\phi_C\) is a factor on a clique \(C\). \(Z\) in an undirected model is the partition function, not a random variable. The section that uses a node called \(Z\) says so.</li>
+          <li>\(h\) is an unobserved variable when inference is the subject. It is not required to be discrete. \(d\) is the number of variables in an unstructured table.</li>
+        </ul>
+      </div>
+
       <h2 id="sec-unstructured"><span class="sec-num">16.1</span> The challenge of unstructured modelling</h2>
+      <p>How many free numbers does a table over \(d\) binary variables have, and what has to be tied or set to zero before that table can be estimated?</p>
       <p>A discrete distribution over \(d\) binary variables has \(2^d - 1\) free probabilities. At \(d = 100\) that table is not a model one can estimate, store, or sample by enumeration. An unstructured continuous density faces the same curse in a different costume: a kernel density estimate in high dimension needs a sample that grows exponentially to keep a neighbour nearby. Structure is a commitment that most of those degrees of freedom are tied or zero. The commitment can be wrong. Without some commitment there is nothing to estimate.</p>
 
       <h2 id="sec-graphs"><span class="sec-num">16.2</span> Using graphs to describe model structure</h2>
+      <p>Which factorisation is already normalised, and which one still owes a partition function?</p>
       <div class="definition" id="def-bn-mn">
         <p class="box-label">Definition</p>
         <h3>Directed and undirected factorisations</h3>
@@ -134,9 +147,15 @@
         </ol>
         </div>
       </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Observing the child makes the parents compete</h3>
+        <p>Let \(X\) and \(Z\) be independent fair bits, and let \(Y\) be their OR. Four atoms, each of probability \(\tfrac14\). Three of them have \(Y = 1\), and two of those three have \(X = 1\), so \(P(X = 1 \mid Y = 1) = \tfrac23\). Condition also on \(Z = 1\). The remaining atoms are \((X, Z) = (0, 1)\) and \((1, 1)\), so \(P(X = 1 \mid Y = 1, Z = 1) = \tfrac12\). The other parent explained the child, and the probability of \(X\) fell. Marginally, \(P(X = 1 \mid Z = 1) = \tfrac12 = P(X = 1)\). The dependence appears only once \(Y\) is observed. That is the collider the chain does not have.</p>
+      </div>
       <p>Separation in the graph is a sound way to read independencies off the factorisation. It is not complete for every distribution that happens to factor: a particular choice of conditionals can add an independence the graph does not advertise. The graph lists the independencies one is entitled to use no matter what the parameters are.</p>
 
       <h2 id="sec-sample-gm"><span class="sec-num">16.3</span> Sampling from graphical models</h2>
+      <p>Which graph can be sampled in one pass with no partition function, and which graph has no such order?</p>
       <p>A directed model samples in topological order. Draw the roots from their priors, then each node from its conditional given the parents already drawn. The cost is one conditional sample per variable, and there is no partition function to estimate. An undirected model does not offer that order. Ancestral sampling is unavailable because the factors are not conditionals. One uses Markov-chain methods from Chapter 17, or a restricted graph — a chain, a tree, a bipartite restricted Boltzmann machine — whose conditionals are cheap even though the joint is not.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 120" role="img" aria-label="Sample the root first, then each child given the parents already drawn">
@@ -161,15 +180,19 @@
       </div>
 
       <h2 id="sec-structured-adv"><span class="sec-num">16.4</span> Advantages of structured modelling</h2>
+      <p>What does a chain let you sum in time linear in the length, and what does a missing edge cost when the data use it?</p>
       <p>Factorisation is what makes a model writable. It is also what makes some computations local. A marginal over one variable in a chain can be obtained by passing messages, summing one variable at a time, at a cost linear in the length of the chain and in the size of a single variable. The same marginal in an unstructured table is a sum over the other \(2^{d-1}\) states. Parameter counting follows the factors: a conditional probability table grows with the parents of one node, not with the full set of variables. The sample complexity of learning follows the parameter count when the factorisation is correct, and it does not rescue a factorisation that omitted an edge the data use.</p>
 
       <h2 id="sec-learn-dep"><span class="sec-num">16.5</span> Learning about dependencies</h2>
+      <p>What is being searched when the graph itself is unknown, and what does a convolutional tie decide without that search?</p>
       <p>Structure learning searches over graphs. Parameter learning takes the graph as given and fits the factors. The second is what deep learning usually means by training a structured model: the designer chooses which variables interact, often in layers, and gradient methods fit the factor parameters. Searching over graphs is a combinatorial problem with a score — a penalised likelihood — that is itself intractable when the partition function or the latent posterior is intractable. A fixed, heavily tied structure, such as a convolution or a recurrent transition, is a structure-learning decision made by hand and then reused at every position.</p>
 
       <h2 id="sec-approx-inf"><span class="sec-num">16.6</span> Inference and approximate inference</h2>
+      <p>On which graph is the posterior a finite sum one can finish, and what replaces that sum when the graph has loops?</p>
       <p>Inference asks for \(p(h \mid x)\) or for the marginal \(p(x)\), given a joint that factors. On a tree, belief propagation computes them exactly by dynamic programming. On a graph with loops, or with large factors, the same sums are intractable. Approximate inference replaces the sum. Monte Carlo replaces it by samples. Variational inference replaces it by the closest distribution in a family one can compute with. Both approximations are developed in the following chapters. A model whose training loop calls an intractable inference at every step will not be trained by wishing the inference were exact. The approximation has to be part of the design.</p>
 
       <h2 id="sec-dl-gm"><span class="sec-num">16.7</span> The deep learning approach to structured probabilistic models</h2>
+      <p>What does a neural factor share that a conditional probability table does not, and which sum does that sharing make harder?</p>
       <p>Classical graphical models often use a large graph of simple, discrete, loosely tied factors. Deep models often use a small graph — a chain of layers, a bipartite restricted Boltzmann machine — whose factors are themselves neural networks, heavily tied and continuous. The graph contributes conditional independencies and a sampling order. The network contributes a flexible function inside each factor. The partition function and the posterior remain hard for the same reasons as before, and they are harder in the sense that a table lookup no longer implements the factor. Chapters 18, 19, and 20 are the consequences: how to train against an unknown normaliser, how to approximate a posterior, and which generative graphs have been worth the trouble.</p>
       <p>A conditional probability table for a binary node with \(k\) parents has \(2^{k}\) free numbers. A neural factor for the same conditional has however many weights the network has, shared across the patterns of the parents, and it can take real-valued parents without discretising them. The sharing is the same bet as a distributed representation: a parent pattern that was never seen can still produce a sensible conditional if it is near a pattern that was. The cost is that the conditional is no longer a lookup one can sum in closed form. Inference that used to be a sum over a table becomes a sum over a network, which is why the next chapters spend their time on Monte Carlo and on bounds rather than on belief propagation.</p>
 

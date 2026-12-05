@@ -58,6 +58,7 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 13</p>
       <ol>
+        <li><a href="#def-notation">Notation</a></li>
         <li><a href="#sec-ppca">13.1 Probabilistic PCA and factor analysis</a></li>
         <li><a href="#sec-ica">13.2 Independent component analysis</a></li>
         <li><a href="#sec-sfa">13.3 Slow feature analysis</a></li>
@@ -70,7 +71,18 @@
       <h1>Linear factor models</h1>
       <p class="lede">A linear factor model explains a high-dimensional observation as a known kind of noise around a low-dimensional code. The models in this chapter differ in what they assume about that code. The decoder, in every case, is linear.</p>
 
+      <div class="definition" id="def-notation">
+        <p class="box-label">Notation</p>
+        <h3>Letters for this chapter</h3>
+        <ul class="clean">
+          <li>\(x\) is the observation and \(\mu\) its mean. \(W\) is the matrix of factor loadings. \(k\) is the dimension of the code.</li>
+          <li>In this chapter the code \(h\) is continuous. It is not the discrete latent of an energy model. A continuous latent elsewhere in the reader is \(z\); the proofs here already call the code \(h\), and this section keeps that letter.</li>
+          <li>\(\sigma^2 I\) is isotropic noise. \(\Psi\) is a diagonal noise covariance. \(\lambda\) in sparse coding is the penalty strength, not an eigenvalue, except in the slow-feature eigenproblem, where the section says so.</li>
+        </ul>
+      </div>
+
       <h2 id="sec-ppca"><span class="sec-num">13.1</span> Probabilistic PCA and factor analysis</h2>
+      <p>What covariance does a linear-Gaussian latent model force on \(x\), and which leftover variances is it not allowed to give different coordinates?</p>
       <div class="definition" id="def-factor">
         <p class="box-label">Definition</p>
         <h3>Linear-Gaussian latent model</h3>
@@ -117,7 +129,21 @@
         </div>
       </details>
 
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>One shared direction, two noise levels</h3>
+        <p>Let \(k = 1\), \(W = (1, 0)^\top\), \(\mu = 0\), and \(\sigma^2 = 1\). The marginal covariance is</p>
+        \[
+          WW^\top + \sigma^2 I
+          = \begin{pmatrix} 1 & 0 \\ 0 & 0 \end{pmatrix}
+          + I
+          = \begin{pmatrix} 2 & 0 \\ 0 & 1 \end{pmatrix}.
+        \]
+        <p>The first coordinate has variance \(2\) because the factor and the noise both contribute. The second has variance \(1\), noise only. Factor analysis may replace the second diagonal entry by \(10\) if that sensor is noisier, writing \(\Psi = \operatorname{diag}(1, 10)\) and leaving \(WW^\top\) to carry the shared part. Isotropic noise cannot. The same \(WW^\top\) is produced by \(-W\), so the sign of the loading is not identified. A rotation in a wider code is the same freedom.</p>
+      </div>
+
       <h2 id="sec-ica"><span class="sec-num">13.2</span> Independent component analysis</h2>
+      <p>Why does a Gaussian code refuse to reveal its axes, and what about a non-Gaussian code makes one rotation better than another?</p>
       <p>Independent component analysis keeps a linear decoder and replaces “uncorrelated Gaussian codes” with “independent, non-Gaussian codes.” Uncorrelation is all a Gaussian has to offer, so a Gaussian code cannot be separated beyond its covariance. A heavy-tailed or skewed code can. The observed mixture \(x = W h\) is unmixed by seeking a matrix \(V\) such that the coordinates of \(Vx\) are independent, often by maximising a contrast that is zero only for Gaussians — kurtosis, or a negentropy approximation.</p>
       <details class="proof" id="proof-ica">
         <summary>
@@ -138,7 +164,14 @@
         </div>
       </details>
 
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>A rotation that a Gaussian cannot see</h3>
+        <p>Let \(h\) be standard normal in \(\mathbb{R}^2\) and let \(R\) be rotation by a right angle. Then \(Rh\) is standard normal too, and \(x = h\) has the same distribution as \(x = Rh\). No estimate computed from samples of \(x\) can prefer one orientation. Replace the first coordinate by a fair sign, \(+1\) or \(-1\), independent of a standard normal second coordinate. A rotation by \(45^\circ\) writes each new coordinate as a weighted sum of the sign and the normal, so the two mixed coordinates share the sign and are dependent. A signed permutation only swaps and flips the axes and keeps independence. A contrast that is zero only for Gaussians can prefer the unmixed axes. It returns nothing new when both sources were Gaussian, which is the case the proof isolates.</p>
+      </div>
+
       <h2 id="sec-sfa"><span class="sec-num">13.3</span> Slow feature analysis</h2>
+      <p>Which feature of a time series is kept, and why does the zero function have to be ruled out by a constraint?</p>
       <p>Slow feature analysis uses time. Among unit-variance functions of the input, it prefers the one whose value changes least from \(t\) to \(t+1\). The slowness penalty is \(\mathbb{E}[(f(x^{(t+1)}) - f(x^{(t)}))^2]\), minimised under the constraint that \(f(x)\) has mean zero and variance one, and that successive features are uncorrelated. For a linear \(f\), this is a generalised eigenvalue problem on the covariance of \(x\) and the covariance of \(\Delta x\).</p>
       <p>The assumption is that the underlying causes move more slowly than the sensors. A light flickers; the identity of the object does not. A linear slow feature will find that identity only if it is a linear function of the sensors. The nonlinear version expands \(x\) through a fixed dictionary and runs the same eigenproblem, which is a reminder that “linear” in this chapter often means linear in a representation one chose first.</p>
       <figure class="diagram">
@@ -150,9 +183,15 @@
         </svg>
         <figcaption>Both series are functions of the same input. Slow feature analysis keeps the one whose successive values differ least, after forcing it to keep unit variance so the zero function does not win.</figcaption>
       </figure>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>A slow axis and a fast axis</h3>
+        <p>Let \(\Sigma_x = I\) and \(\Sigma_{\Delta} = \operatorname{diag}(\tfrac{1}{10}, 4)\). The generalised eigenproblem \(\Sigma_{\Delta} w = \lambda \Sigma_x w\) has eigenvalues \(\tfrac{1}{10}\) and \(4\), with eigenvectors \((1, 0)^\top\) and \((0, 1)^\top\). The slow feature is the first, and its expected squared step is \(\tfrac{1}{10}\). The second axis jumps by \(4\) on average and is discarded if one feature is kept. Drop the constraint \(w^\top \Sigma_x w = 1\) and \(w = 0\) scores \(0\), which is slower than either axis and carries no information. The constraint is what makes “slow” mean “slow among features that still vary.”</p>
+      </div>
       <p>The unit-variance constraint is the whole content of the method. Without it the minimum of \(\mathbb{E}[(f(x^{(t+1)}) - f(x^{(t)}))^2]\) is \(f = 0\). With mean zero and variance one, a feature that never moves is illegal, and the optimisation has to spend its variance on something. For linear \(f(x) = w^\top x\) the objective is \(w^\top \Sigma_{\Delta} w\) and the constraint is \(w^\top \Sigma_x w = 1\), with \(\Sigma_{\Delta}\) the covariance of \(x^{(t+1)} - x^{(t)}\). The stationary points are generalised eigenvectors \(\Sigma_{\Delta} w = \lambda \Sigma_x w\), and the slowest feature is the smallest \(\lambda\). Further features are the next eigenvalues, taken orthogonal in the \(\Sigma_x\) inner product so they are uncorrelated. A flicker that is a linear function of the pixels is then a fast feature and is discarded. A flicker that is not linear in the pixels survives until the dictionary expansion makes it linear in the expanded coordinates.</p>
 
       <h2 id="sec-sparse-coding"><span class="sec-num">13.4</span> Sparse coding</h2>
+      <p>How is the code for one \(x\) obtained, and when does the penalty set a small true code to zero?</p>
       <p>Sparse coding keeps the linear decoder \(x \approx Wh\) and puts a sparsity-inducing prior on \(h\), typically a Laplace or a heavier-tailed factorised distribution. The code for a new \(x\) is a MAP inference, not a matrix multiplication: one minimises \(\lVert x - Wh \rVert_2^2 + \lambda \Omega(h)\) in \(h\), with \(W\) held fixed. Learning alternates that inference with an update of \(W\). The columns of \(W\) are pushed to look like the pieces that reconstructions actually use.</p>
       <details class="proof" id="proof-sparse-coding">
         <summary>
@@ -196,9 +235,15 @@
         </svg>
         <figcaption>The code \(h\) is inferred for this \(x\), not read off by a matrix. Most coordinates are zero. The reconstruction is a sum of the columns that survived the \(L^1\) penalty.</figcaption>
       </figure>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>One coefficient, soft-thresholded</h3>
+        <p>Let \(W = 1\), \(\sigma^2 = 1\), \(\lambda = 1\), and \(x = 3\). For \(h &gt; 0\) the derivative of \(\tfrac12 (x - h)^2 + \lambda |h|\) is \(h - 3 + 1\). It vanishes at \(h = 2\). The reconstruction is \(2\), and the residual \(1\) equals \(\lambda\). If instead \(x = \tfrac12\), every positive \(h\) has derivative \(h - \tfrac12 + 1 &gt; 0\), and every negative \(h\) has derivative \(h - \tfrac12 - 1 &lt; 0\), so the minimum is \(h = 0\). A true code smaller than the penalty is deleted. The reconstruction is then \(0\), and no later update of \(W\) on this example can recover a coefficient the inference refused to use.</p>
+      </div>
       <p>Learning alternates two convex problems when the other variable is held fixed, and the joint problem is not convex. With \(W\) fixed, each example solves the penalised reconstruction of Proof 13.4 on its own, so the examples parallelise. With every \(h\) fixed, \(W\) is a least-squares map from codes to data, often with the columns rescaled to unit norm so the penalty cannot be gamed by growing \(W\) and shrinking \(h\). A column that no code ever uses receives no gradient and dies. A column that many codes use is pulled toward the residual those examples share. The dictionary therefore comes to look like pieces — edges, strokes — because those are what a sparse sum needs. The inference cost is the reason a deployed system often replaces the inner optimisation by the encoder of Chapter 14.</p>
 
       <h2 id="sec-manifold-pca"><span class="sec-num">13.5</span> Manifold interpretation of PCA</h2>
+      <p>When is the best plane the right summary of the cloud, and when does the bend force a second coordinate that a curve would not need?</p>
       <p>PCA can be read as a probability model, as above, or as geometry. The probabilistic reading says the data are a Gaussian blob, elongated along a few axes. The geometric reading says the data concentrate near a \(k\)-dimensional affine subspace, and PCA finds the subspace that minimises squared distance to the points. Those are the same algebra when the noise is isotropic and the subspace is flat. They diverge as soon as the data concentrate near a curved set. Squared distance to the best plane then wastes coordinates on the curvature, and a local chart — a manifold in the sense of <a href="ch05.html#sec-challenges">Chapter 5</a> — needs a decoder that is not linear. Autoencoders are that decoder.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 140" role="img" aria-label="A straight fit to a curved cloud spends a second axis on the bend. A curved chart uses one coordinate along the cloud.">

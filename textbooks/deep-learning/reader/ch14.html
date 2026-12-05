@@ -58,6 +58,7 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 14</p>
       <ol>
+        <li><a href="#def-notation">Notation</a></li>
         <li><a href="#sec-undercomplete">14.1 Undercomplete autoencoders</a></li>
         <li><a href="#sec-reg-ae">14.2 Regularised autoencoders</a></li>
         <li><a href="#sec-ae-power">14.3 Representational power</a></li>
@@ -74,7 +75,18 @@
       <h1>Autoencoders</h1>
       <p class="lede">An autoencoder copies its input to its output through a bottleneck or a penalty. The copy is useless on its own. The code forced by the bottleneck is the representation one actually wanted, and this chapter is about which constraints make that code mean something.</p>
 
+      <div class="definition" id="def-notation">
+        <p class="box-label">Notation</p>
+        <h3>Letters for this chapter</h3>
+        <ul class="clean">
+          <li>\(x\) is the observation. The encoder is \(h = f(x)\) and the decoder is \(r = g(h)\). The code \(h\) is a vector. It is not required to be a discrete latent.</li>
+          <li>\(L(x, r)\) is the reconstruction loss, squared error unless a section says otherwise. \(k\) is the dimension of \(h\), and \(n\) is the dimension of \(x\).</li>
+          <li>\(J_f(x)\) is the Jacobian of the encoder. \(\tilde x\) is a corrupted copy of \(x\). \(\sigma\) in the denoising section is the scale of that noise, a standard deviation, not a sigmoid.</li>
+        </ul>
+      </div>
+
       <h2 id="sec-undercomplete"><span class="sec-num">14.1</span> Undercomplete autoencoders</h2>
+      <p>What has to be thrown away when the code is narrower than \(x\), and which variations does a linear bottleneck keep?</p>
       <div class="definition" id="def-ae">
         <p class="box-label">Definition</p>
         <h3>Encoder, code, decoder</h3>
@@ -115,19 +127,28 @@
         </ol>
         </div>
       </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>The large axis is kept, and the small one is the signal</h3>
+        <p>Let the centred sample have covariance \(\operatorname{diag}(9, 0.04)\). The leading unit eigenvector is \((1, 0)^\top\). The point \(x = (3, 0.2)\) is reconstructed as \((3, 0)\), and the squared error is \(0.04\). The large coordinate was kept. The small one was set to the mean. Undercompleteness keeps large variance. It does not keep the coordinate a later label happens to live on.</p>
+      </div>
       <p>A nonlinear encoder and decoder can keep variations that do not lie in a subspace. They can also waste the code on a lookup table if the code is wide enough and the family is flexible enough. Undercompleteness is one way to stop the lookup table. It is not the only way, and it is the wrong way when the important variation is not the \(k\) directions of largest variance.</p>
 
       <h2 id="sec-reg-ae"><span class="sec-num">14.2</span> Regularised autoencoders</h2>
+      <p>Once the code is wide enough to copy \(x\), which extra term refuses that copy, and which two terms can demand opposite geometries?</p>
       <p>An overcomplete code, with dimension at least that of \(x\), can achieve zero reconstruction loss by copying. A penalty on the code or on the derivatives of \(f\) and \(g\) refuses most of those copies. Sparsity on \(h\), a contractive penalty on the Jacobian of \(f\), or noise in the input are three such refusals. Each one prefers a different geometry. Sparsity prefers codes that use few coordinates per example. A contractive penalty prefers an encoder that is locally constant. Denoising prefers a reconstruction that maps a neighbourhood back to the data. They can be combined, and they can fight each other. The validation question is whether the downstream task wanted that geometry.</p>
       <p>Write the three penalties next to the same reconstruction so the difference is only the extra term. Sparsity adds \(\lambda \lVert h \rVert_1\) with \(h = f(x)\), the same \(L^1\) term as sparse coding, except that \(h\) is now the output of a network rather than the solution of an inner optimisation. The contractive penalty adds \(\lambda \lVert J_f(x) \rVert_F^2\). Denoising changes the input of \(f\) and leaves the target as the clean \(x\), so there is no explicit penalty on \(h\) at all. A model can include two of them. A strong contractive penalty and a demand for a code that separates fine classes will fight: the Jacobian term wants nearby inputs to share a code, and the classes may be exactly those nearby inputs. The reconstruction loss will not adjudicate. The downstream metric will.</p>
 
       <h2 id="sec-ae-power"><span class="sec-num">14.3</span> Representational power, layer size and depth</h2>
+      <p>What does depth make easy to write down, and what does a wide shallow code still contain besides the manifold?</p>
       <p>Depth in an autoencoder is the same bet as depth in a classifier. A deep encoder can build the code as a composition, and a deep decoder can unfold a curved manifold with a stack of simple maps. A shallow wide autoencoder has the universal-approximation excuse and the usual practical failure: the functions it can represent include the ones one wants and a great many lookups that reconstruct the training set and invent nonsense between the points. Regularisation, not depth alone, is what prefers the manifold. Depth makes the preferred functions easier to write down with few parameters.</p>
 
       <h2 id="sec-stochastic-ae"><span class="sec-num">14.4</span> Stochastic encoders and decoders</h2>
+      <p>When is a random code a joint distribution, and when is it only a procedure attached to the decoder?</p>
       <p>A deterministic autoencoder emits one code and one reconstruction. A stochastic one emits distributions: \(p_{\mathrm{encoder}}(h \mid x)\) and \(p_{\mathrm{decoder}}(x \mid h)\). Reconstruction becomes a sample or an expectation, and the loss becomes a log-likelihood. The model is then a joint distribution on \((x, h)\) if the encoder is the model’s posterior, and it is only a procedure if the encoder is a separate approximation. Variational autoencoders, in Chapter 20, are the case where one trains the approximation and a lower bound together. A denoising autoencoder is the case where the stochasticity is noise one adds by hand, and the decoder is trained to remove it.</p>
 
       <h2 id="sec-dae"><span class="sec-num">14.5</span> Denoising autoencoders</h2>
+      <p>Why is the identity no longer a solution, and which noise scale points back at the manifold rather than at a memorised point?</p>
       <p>Corrupt \(x\) into \(\tilde x\) by a known noise process, and train \(g(f(\tilde x))\) to reconstruct \(x\), not \(\tilde x\). The identity function is no longer a solution, even when the code is wide, because the input the encoder sees is not the target. For small Gaussian noise the optimal reconstruction is related to the score \(\nabla_x \log p(x)\) of the data density: the denoiser points from the corrupted point back toward the manifold where \(p\) concentrates. That connection is why a denoiser can be used as a generative model later, and why the noise distribution is not a neutral hyperparameter. Noise that kicks points off the manifold teaches the direction one wanted. Noise that stays on the manifold teaches a blur along it.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 130" role="img" aria-label="A corrupted point sits off a curve. The denoiser sends it back onto the curve.">
@@ -147,6 +168,7 @@
       </div>
 
       <h2 id="sec-ae-manifold"><span class="sec-num">14.6</span> Learning manifolds with autoencoders</h2>
+      <p>How can a code tear the surface or collapse it while the reconstruction error on the training points stays small?</p>
       <p>Suppose the data lie near a \(k\)-dimensional surface in \(\mathbb{R}^n\). An autoencoder with a \(k\)-dimensional code can, if it succeeds, use the code as coordinates on that surface and the decoder as the chart that embeds them back. Two failures are easy to diagnose. If nearby points on the surface receive very different codes, the encoder has torn the surface. If far points receive the same code, the encoder has collapsed a direction the loss could not see. Walking in a straight line in code space and decoding the path is the picture that shows which failure one has. A smooth walk that stays on the data is the geometric success condition, stronger than a small reconstruction error on the training points alone.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 130" role="img" aria-label="A straight path in code space decodes to a smooth walk along the curve, or to a jump off it.">
@@ -163,10 +185,17 @@
       </figure>
 
       <h2 id="sec-cae"><span class="sec-num">14.7</span> Contractive autoencoders</h2>
+      <p>Where is the encoder asked to be locally constant, and where does reconstruction forbid that?</p>
       <p>A contractive penalty adds \(\lVert J_f(x) \rVert_F^2\), the squared Frobenius norm of the encoder Jacobian, to the reconstruction loss. The encoder is asked to be locally constant, while the reconstruction loss asks it not to be globally constant. The compromise is an encoder whose derivative is small in the directions that leave the data manifold — there, reconstruction does not need sensitivity — and whose derivative remains large along the manifold, where collapsing would raise the reconstruction loss. The penalty is expensive because the Jacobian has a row per code coordinate and a column per input coordinate. It makes the intended geometry explicit, which a denoising loss only implies through the noise process.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>A slope of 3, and a slope the penalty wants</h3>
+        <p>Let the encoder be the scalar \(h = 3x\). The Jacobian is \(3\), and the penalty is \(9\). The points \(x = 0\) and \(x = 1\) receive codes \(0\) and \(3\). A decoder that is the inverse, \(r = h/3\), reconstructs both. Drive the slope to \(0\) and both codes become \(0\), the penalty falls from \(9\) to \(0\), and both points reconstruct as the same value. Reconstruction is what pushes the slope back up along the direction where the data actually vary. Off that direction the penalty is free to win.</p>
+      </div>
       <p>The Frobenius norm squared is the sum of squares of every partial derivative \(\partial h_i / \partial x_j\). For a one-hidden-layer encoder \(h = s(Wx + b)\) the Jacobian is \(\operatorname{diag}(s'(Wx+b))\, W\), so the penalty is a weighted penalty on the rows of \(W\), the weights being the squared slopes of the hidden units at that input. Units that are saturated contribute nothing and are free to have large weights. Units in their linear region are pushed toward small weights. The reconstruction term pushes back wherever a small Jacobian would map two different training points to the same code. The equilibrium is not “a small Jacobian”. It is a Jacobian whose large singular direction lies along the data and whose other singular values are small. Computing it costs a backward-mode pass per code coordinate, or a forward-mode pass per input coordinate, which is why the penalty is often replaced in practice by the denoising loss that only needs one backward pass.</p>
 
       <h2 id="sec-psd"><span class="sec-num">14.8</span> Predictive sparse decomposition</h2>
+      <p>Which of the three terms, if dropped, lets the fast encoder stop matching the sparse code?</p>
       <p>Sparse coding infers \(h\) by an iterative optimisation for every \(x\). Predictive sparse decomposition trains a parametric encoder to predict that sparse code, and it keeps the sparse reconstruction loss so the encoder does not drift toward dense codes that are easier to predict and worse as a representation. The training objective has two reconstructions: the decoder applied to the optimised code, and the decoder applied to the encoder’s prediction, plus a term pulling the prediction toward the optimised code. At test time one runs the encoder once. The iterative inference is a teacher that is allowed to be slow because it is not in the deployed path.</p>
       <p>One step of training, for a minibatch of \(x\), looks like this. Infer \(h^\star(x) = \arg\min_h \lVert x - W h \rVert_2^2 + \lambda \lVert h \rVert_1\) with \(W\) held fixed. Predict \(\hat h = f(x)\) from the encoder. Descend on</p>
       \[
@@ -175,6 +204,7 @@
       <p>in the encoder parameters and in \(W\). The first term trains the dictionary against the codes sparse coding actually found. The second refuses a dictionary that only works for those slow codes and not for the encoder. The third refuses an encoder that reconstructs well with a dense \(\hat h\) unlike \(h^\star\). Drop the third term and the encoder can ignore the teacher. Drop the first and the dictionary drifts toward whatever the encoder currently emits, which may not be sparse. At test time \(h^\star\) is never computed. If the third term was large on the validation set, the deployed code is not the sparse code the dictionary was trained for, and the shortcut has failed even though training loss fell.</p>
 
       <h2 id="sec-ae-apps"><span class="sec-num">14.9</span> Applications of autoencoders</h2>
+      <p>When is a small reconstruction error evidence that the code is useful, and when is it evidence only that the pixels were copied?</p>
       <p>A code can be the input to a classifier when labels are scarce, the initialisation of a deeper supervised net, a compression of a vector for storage or retrieval, or a denoiser left in place at test time. In each use the reconstruction loss is a proxy. A code that reconstructs pixel intensities and throws away the label is a successful autoencoder and a bad initialisation. The check is the downstream metric on a validation set, with a baseline that did not go through the autoencoder. Dimensionality reduction for its own sake is the one application where the reconstruction, together with a walk in code space, is the metric.</p>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 14, <a href="https://www.deeplearningbook.org/contents/autoencoders.html">deeplearningbook.org/contents/autoencoders.html</a>.</p>
