@@ -79,6 +79,37 @@
 
       <h2 id="sec-unfold"><span class="sec-num">10.1</span> Unfolding computational graphs</h2>
       <p>A dynamical system \(h^{(t)} = f(h^{(t-1)}, x^{(t)}; \theta)\) uses the same \(\theta\) at every \(t\). Unfolding writes a separate copy of \(f\) for each time, with the copies tied. The unfolded graph is an ordinary feedforward graph, often very deep, and back-propagation on it is ordinary back-propagation through a long chain. The depth is the sequence length. That is why a recurrence is both a compact parameterisation and an optimisation problem whose depth one does not choose.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 170" role="img" aria-label="One shared transition copied at each time, with an input entering every copy">
+          <g class="fill-soft accent" stroke-width="1.6">
+            <rect x="70" y="78" width="70" height="36" rx="8"/>
+            <rect x="230" y="78" width="70" height="36" rx="8"/>
+            <rect x="390" y="78" width="70" height="36" rx="8"/>
+            <rect x="550" y="78" width="70" height="36" rx="8"/>
+          </g>
+          <g class="accent" fill="none" stroke-width="1.6">
+            <path d="M140 96 H216"/>
+            <path d="M300 96 H376"/>
+            <path d="M460 96 H536"/>
+          </g>
+          <g class="proof" fill="none" stroke-width="1.5">
+            <path d="M105 78 V48"/>
+            <path d="M265 78 V48"/>
+            <path d="M425 78 V48"/>
+            <path d="M585 78 V48"/>
+          </g>
+          <text x="105" y="40" text-anchor="middle" font-size="13">x¹</text>
+          <text x="265" y="40" text-anchor="middle" font-size="13">x²</text>
+          <text x="425" y="40" text-anchor="middle" font-size="13">x³</text>
+          <text x="585" y="40" text-anchor="middle" font-size="13">x⁴</text>
+          <text x="105" y="101" text-anchor="middle" font-size="14">h¹</text>
+          <text x="265" y="101" text-anchor="middle" font-size="14">h²</text>
+          <text x="425" y="101" text-anchor="middle" font-size="14">h³</text>
+          <text x="585" y="101" text-anchor="middle" font-size="14">h⁴</text>
+          <text x="320" y="150" text-anchor="middle" font-size="13">same θ on every arrow</text>
+        </svg>
+        <figcaption>Unfolding copies the transition once per time step and ties the copies. The chain is as deep as the sequence is long.</figcaption>
+      </figure>
       <div class="definition" id="def-unfold">
         <p class="box-label">Definition</p>
         <h3>Unfolding</h3>
@@ -163,6 +194,22 @@
       \[
         c^{(t)} = f^{(t)} \odot c^{(t-1)} + i^{(t)} \odot \tilde c^{(t)}.
       \]
+      <figure class="diagram">
+        <svg viewBox="0 0 640 150" role="img" aria-label="The cell state is copied across time. Forget and input gates scale what is kept and what is added.">
+          <line class="accent" x1="40" y1="48" x2="600" y2="48" stroke-width="3"/>
+          <circle class="fill-soft proof" cx="180" cy="48" r="16" stroke-width="1.6"/>
+          <circle class="fill-soft theorem" cx="360" cy="48" r="16" stroke-width="1.6"/>
+          <text x="180" y="53" text-anchor="middle" font-size="14">f</text>
+          <text x="360" y="53" text-anchor="middle" font-size="14">+</text>
+          <path class="proof" fill="none" stroke-width="1.6" d="M360 64 V100 H266"/>
+          <circle class="fill-soft proof" cx="250" cy="100" r="14" stroke-width="1.6"/>
+          <text x="250" y="105" text-anchor="middle" font-size="13">i</text>
+          <text x="70" y="36" font-size="13">c previous</text>
+          <text x="500" y="36" font-size="13">c next</text>
+          <text x="300" y="128" font-size="13">candidate update</text>
+        </svg>
+        <figcaption>With the forget gate open and the input gate shut, the cell is copied. The derivative along that path is 1, not a fresh factor of the recurrent matrix.</figcaption>
+      </figure>
       <details class="proof" id="proof-lstm-additive">
         <summary>
           <span class="box-label">Proof 10.3</span>

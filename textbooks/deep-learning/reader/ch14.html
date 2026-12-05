@@ -80,6 +80,21 @@
         <h3>Encoder, code, decoder</h3>
         <p>An encoder \(h = f(x)\) maps an observation to a code. A decoder \(r = g(h)\) maps the code back to the observation’s space. Training minimises a reconstruction loss \(L(x, g(f(x)))\), usually squared error. The autoencoder is <strong>undercomplete</strong> when the code is lower-dimensional than \(x\), so a perfect copy of every point in the ambient space is impossible and the loss has to choose which variations to keep.</p>
       </div>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 120" role="img" aria-label="A wide input is squeezed through a narrow code and expanded back to a reconstruction">
+          <g class="fill-soft accent" stroke-width="1.6">
+            <rect x="40" y="28" width="140" height="64" rx="10"/>
+            <rect x="270" y="44" width="100" height="32" rx="8"/>
+            <rect x="460" y="28" width="140" height="64" rx="10"/>
+          </g>
+          <path class="accent" fill="none" stroke-width="1.5" d="M180 60 H270"/>
+          <path class="accent" fill="none" stroke-width="1.5" d="M370 60 H460"/>
+          <text x="110" y="66" text-anchor="middle" font-size="15">x</text>
+          <text x="320" y="65" text-anchor="middle" font-size="15">h</text>
+          <text x="530" y="66" text-anchor="middle" font-size="15">r</text>
+        </svg>
+        <figcaption>The code is narrower than the observation, so a perfect copy of every ambient point is impossible. Whatever the reconstruction still gets right had to fit through \(h\).</figcaption>
+      </figure>
       <details class="proof" id="proof-linear-ae">
         <summary>
           <span class="box-label">Proof 14.1</span>

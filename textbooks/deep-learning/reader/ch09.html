@@ -82,6 +82,25 @@
         s(t) = (x * w)(t) = \sum_{a} x(a)\, w(t - a).
       \]
       <p>The kernel is flipped before it slides. The operation used in neural networks is usually the cross-correlation, the same sum without the flip, \(s(t) = \sum_a x(t+a)\, w(a)\). A flipped kernel can absorb the flip into its parameter values, so the function class is the same. Libraries compute the unflipped form and still call it convolution. This reader follows that convention: the kernel is stored in the orientation that multiplies the input directly.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 150" role="img" aria-label="One kernel window slides along a row and writes one output cell">
+          <g class="fill-none faint" stroke-width="1.4">
+            <rect x="24" y="36" width="36" height="36"/>
+            <rect x="60" y="36" width="36" height="36"/>
+            <rect x="96" y="36" width="36" height="36"/>
+            <rect x="132" y="36" width="36" height="36"/>
+            <rect x="168" y="36" width="36" height="36"/>
+            <rect x="204" y="36" width="36" height="36"/>
+            <rect x="240" y="36" width="36" height="36"/>
+          </g>
+          <rect class="fill-soft accent" x="96" y="36" width="108" height="36" stroke-width="1.8"/>
+          <text x="150" y="28" text-anchor="middle" font-size="13">kernel</text>
+          <path class="accent" fill="none" stroke-width="1.6" d="M150 78 C150 100, 470 100, 470 86"/>
+          <rect class="fill-soft proof" x="448" y="48" width="44" height="36" stroke-width="1.6"/>
+          <text x="530" y="72" font-size="14">one output</text>
+        </svg>
+        <figcaption>The same three weights are used at every position. Shifting the input by one cell shifts which output cell receives the same local pattern.</figcaption>
+      </figure>
       <div class="definition" id="def-conv-layer">
         <p class="box-label">Definition</p>
         <h3>Convolutional layer</h3>

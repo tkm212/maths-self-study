@@ -85,6 +85,19 @@
         \tilde J(\theta) = J(\theta) + \alpha\,\Omega(\theta),
       \]
       <p>with \(\alpha \ge 0\). The training loss \(J\) still wants to fit the labels. \(\Omega\) wants something else, and \(\alpha\) is the exchange rate. It is a hyperparameter, scored on a validation set, because a larger \(\alpha\) is not uniformly better: it can move the model from overfitting into underfitting.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 220" role="img" aria-label="An L2 ball meets a level line on its side. An L1 diamond meets it at a corner.">
+          <circle class="fill-none accent" cx="170" cy="112" r="62" stroke-width="1.8"/>
+          <line class="proof" x1="78" y1="116" x2="176" y2="18" stroke-width="1.6"/>
+          <circle class="fill-accent accent" cx="126" cy="68" r="4"/>
+          <text x="170" y="200" text-anchor="middle" font-size="14">L² ball</text>
+          <polygon class="fill-none accent" points="490,50 552,112 490,174 428,112" stroke-width="1.8"/>
+          <line class="proof" x1="360" y1="139" x2="560" y2="59" stroke-width="1.6"/>
+          <circle class="fill-accent accent" cx="428" cy="112" r="4"/>
+          <text x="490" y="200" text-anchor="middle" font-size="14">L¹ diamond</text>
+        </svg>
+        <figcaption>The loss decreases toward the upper right. The smallest penalty that still touches a level line hits the circle on a side, and the diamond on a corner, where one coordinate is zero.</figcaption>
+      </figure>
       <p>The two penalties used constantly are \(\Omega(w) = \tfrac12 \lVert w \rVert_2^2\) and \(\Omega(w) = \lVert w \rVert_1\). Biases are usually left out. A bias shifts a unit and does not multiply a direction in the input, so penalising it fights the fit more than it fights a wild function. In a linear model the \(L^2\) penalty is ridge regression and the \(L^1\) penalty is the lasso. Both survive unchanged as penalties on a weight matrix: one sums squares of entries, the other sums absolute values.</p>
       <details class="proof" id="proof-l2-map">
         <summary>
