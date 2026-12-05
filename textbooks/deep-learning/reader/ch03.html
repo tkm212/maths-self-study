@@ -40,6 +40,17 @@
       <a href="ch08.html">8</a>
       <a href="ch09.html">9</a>
       <a href="ch10.html">10</a>
+      <span class="crumb-part">III</span>
+      <a href="ch11.html">11</a>
+      <a href="ch12.html">12</a>
+      <a href="ch13.html">13</a>
+      <a href="ch14.html">14</a>
+      <a href="ch15.html">15</a>
+      <a href="ch16.html">16</a>
+      <a href="ch17.html">17</a>
+      <a href="ch18.html">18</a>
+      <a href="ch19.html">19</a>
+      <a href="ch20.html">20</a>
       <button id="theme-toggle" type="button">Dark mode</button>
     </nav>
   </header>
@@ -118,6 +129,7 @@
         <div class="proof-links">
           <p><span class="link-label">Used by</span>
             <a rel="used-by" href="#proof-bayes">Bayes</a>
+            <a rel="used-by" href="ch16.html#proof-chain-ci">a chain blocks a path</a>
           </p>
         </div>
         <p>For discrete variables, and equally for densities,</p>
@@ -163,6 +175,9 @@
             <a rel="used-by" href="#proof-variance">variance identity</a>
             <a rel="used-by" href="ch05.html#proof-bias-variance">bias–variance</a>
             <a rel="used-by" href="ch05.html#proof-sgd-unbiased">unbiased mini-batch gradient</a>
+            <a rel="used-by" href="ch12.html#proof-data-parallel">data-parallel gradients</a>
+            <a rel="used-by" href="ch13.html#proof-ppca-marginal">probabilistic PCA</a>
+            <a rel="used-by" href="ch17.html#proof-importance">importance sampling</a>
           </p>
         </div>
         <p>For constants \(a, b\) and random variables \(X, Y\) whose expectations exist,</p>
@@ -407,6 +422,7 @@
           </p>
           <p><span class="link-label">Used by</span>
             <a rel="used-by" href="ch05.html#proof-mle-kl">likelihood as a divergence</a>
+            <a rel="used-by" href="ch19.html#proof-elbo">evidence lower bound</a>
           </p>
         </div>
         <p>For discrete distributions on the same support, \(D_{\mathrm{KL}}(P \,\Vert\, Q) \ge 0\), with equality if and only if \(P = Q\).</p>
@@ -426,6 +442,20 @@
         </div>
       </details>
       <p>The continuous definitions replace sums by integrals. The same tangent argument applies to densities under the same support condition, with the same conclusion. Differential entropy \(\,-\int p \log p\) can be negative; the discrete entropy of a mass function cannot, because \(-\log P(x) \ge 0\).</p>
+      <div class="definition">
+        <p class="box-label">Definition</p>
+        <h3>Conditional entropy and mutual information</h3>
+        <p>The joint entropy is \(H(X, Y) = -\mathbb{E}[\log P(X, Y)]\). The chain rule splits it as \(H(X, Y) = H(X) + H(Y \mid X)\), where the conditional entropy \(H(Y \mid X) = \mathbb{E}[-\log P(Y \mid X)]\) averages \(-\log P(y \mid x)\) under the joint. <strong>Mutual information</strong> is the KL divergence from the product of the marginals to the joint,</p>
+        \[
+          I(X; Y) = D_{\mathrm{KL}}\big(P_{X,Y} \,\Vert\, P_X P_Y\big) = H(X) - H(X \mid Y) = H(Y) - H(Y \mid X).
+        \]
+        <p>Gibbs’ inequality says \(I(X; Y) \ge 0\), with equality if and only if \(X\) and \(Y\) are independent. Mutual information is symmetric even though KL divergence is not, because swapping the two arguments of the joint does not change the divergence from the product of marginals.</p>
+      </div>
+      <p>A short consequence is the data-processing inequality. Suppose \(X \to Y \to Z\) is a Markov chain, so \(X\) and \(Z\) are independent given \(Y\). The chain rule for mutual information expands the same joint in two orders:</p>
+      \[
+        I(X; Y, Z) = I(X; Y) + I(X; Z \mid Y) = I(X; Z) + I(X; Y \mid Z).
+      \]
+      <p>\(I(X; Z \mid Y)\) is zero by the Markov assumption, so the first expansion collapses to \(I(X; Y)\). What remains is \(I(X; Y) = I(X; Z) + I(X; Y \mid Z)\). The conditional mutual information is nonnegative by Gibbs applied inside the conditional distributions. Therefore \(I(X; Z) \le I(X; Y)\). Processing \(Y\) into \(Z\) cannot create information about \(X\). It can only destroy some. A deterministic function of \(Y\) is the extreme case, and equality holds when that function is invertible. This is why a representation \(h = f(x)\) satisfies \(I(h; y) \le I(x; y)\): whatever a downstream classifier reads in \(h\) was already in \(x\), and a careless \(f\) can throw the label away.</p>
 
       <h2 id="sec-graphs"><span class="sec-num">3.14</span> Structured probabilistic models</h2>
       <p>A joint distribution over \(x_1, \ldots, x_n\) has, in the worst case, exponentially many free numbers. A structured model cuts that down by declaring which variables interact.</p>
@@ -446,6 +476,17 @@
         <p class="box-label">Remark</p>
         <h3>Where this meets a network</h3>
         <p>A feedforward classifier is a directed conditional model \(p(y \mid x)\) with a very large deterministic middle. The “graph” is a path from \(x\) through the hidden units to \(y\), and the only random variable scored by the usual loss is \(y\). The machinery of \(Z\) stays quiet until the model tries to be a joint distribution over \(x\) itself. The information identities do not stay quiet: training that classifier by cross-entropy is minimising a KL divergence from the empirical label distribution, which is <a href="ch05.html#proof-mle-kl">Proof 5.4</a> applied to a conditional.</p>
+      </div>
+
+      <div class="remark">
+        <p class="box-label">Closed book</p>
+        <h3>Redo these without the page</h3>
+        <ul>
+          <li>Prove \(\log t \le t - 1\), then Gibbs’ inequality, and name the equality case. The equality case is the one later chapters use when a bound is tight.</li>
+          <li>Expand \(I(X; Y) = D_{\mathrm{KL}}(P_{X,Y} \,\Vert\, P_X P_Y)\) into \(H(X) - H(X \mid Y)\). Then, for a Markov chain \(X \to Y \to Z\), show \(I(X; Z) \le I(X; Y)\) by writing \(I(X; Y, Z)\) in both orders. The step that fails if the chain is not Markov is \(I(X; Z \mid Y) = 0\).</li>
+          <li>Give a discrete entropy that cannot be negative, and a differential entropy that can. The continuous KL divergence is still nonnegative.</li>
+          <li>From linearity of expectation, derive \(\operatorname{Var}(X) = \mathbb{E}[X^2] - \mathbb{E}[X]^2\) and the covariance bound. Linearity does not need independence. The variance of a sum does.</li>
+        </ul>
       </div>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 3, <a href="https://www.deeplearningbook.org/contents/prob.html">deeplearningbook.org/contents/prob.html</a>.</p>

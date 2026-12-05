@@ -429,6 +429,47 @@ figcaption {
   font-size: 0.98rem;
 }
 
+.diagram {
+  margin: 1.15rem 0 1.35rem;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 0.7rem 0.75rem 0.65rem;
+}
+
+.diagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram text {
+  font-family: var(--sans);
+  fill: var(--muted);
+}
+
+.diagram text.on { fill: var(--bg); }
+
+.diagram .ink { stroke: var(--ink); }
+.diagram .accent { stroke: var(--accent); }
+.diagram .proof { stroke: var(--proof); }
+.diagram .theorem { stroke: var(--theorem); }
+.diagram .lemma { stroke: var(--lemma); }
+.diagram .faint { stroke: var(--faint); }
+.diagram .fill-soft { fill: var(--accent-soft); }
+.diagram .fill-none { fill: none; }
+.diagram .fill-ink { fill: var(--ink); }
+.diagram .fill-accent { fill: var(--accent); }
+.diagram .fill-proof { fill: var(--proof); }
+.diagram .fill-theorem { fill: var(--theorem); }
+.diagram figcaption {
+  margin: 0.4rem 0.2rem 0.1rem;
+  font-family: var(--sans);
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.15rem 0; }
 
 @media (max-width: 880px) {

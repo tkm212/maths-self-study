@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 19. Approximate inference — Deep Learning</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("dl-theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560&family=Literata:ital,opsz,wght@0,7..72,460;0,7..72,650;1,7..72,460&family=Outfit:wght@450;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>
+  <script defer src="assets/reader.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html">Deep Learning</a>
+    <nav class="crumbs" aria-label="Chapters">
+      <a href="index.html">Contents</a>
+      <span class="crumb-part">I</span>
+      <a href="ch01.html">1</a>
+      <a href="ch02.html">2</a>
+      <a href="ch03.html">3</a>
+      <a href="ch04.html">4</a>
+      <a href="ch05.html">5</a>
+      <span class="crumb-part">II</span>
+      <a href="ch06.html">6</a>
+      <a href="ch07.html">7</a>
+      <a href="ch08.html">8</a>
+      <a href="ch09.html">9</a>
+      <a href="ch10.html">10</a>
+      <span class="crumb-part">III</span>
+      <a href="ch11.html">11</a>
+      <a href="ch12.html">12</a>
+      <a href="ch13.html">13</a>
+      <a href="ch14.html">14</a>
+      <a href="ch15.html">15</a>
+      <a href="ch16.html">16</a>
+      <a href="ch17.html">17</a>
+      <a href="ch18.html">18</a>
+      <a href="ch19.html" aria-current="page">19</a>
+      <a href="ch20.html">20</a>
+      <button id="theme-toggle" type="button">Dark mode</button>
+    </nav>
+  </header>
+  <div class="layout">
+    <nav class="toc" aria-label="On this page">
+      <p>Chapter 19</p>
+      <ol>
+        <li><a href="#sec-inf-opt">19.1 Inference as optimisation</a></li>
+        <li><a href="#sec-em">19.2 Expectation maximisation</a></li>
+        <li><a href="#sec-map">19.3 MAP inference and sparse coding</a></li>
+        <li><a href="#sec-vi">19.4 Variational inference</a></li>
+        <li><a href="#sec-learned-inf">19.5 Learned approximate inference</a></li>
+      </ol>
+    </nav>
+    <main id="content">
+      <p class="kicker">Chapter 19</p>
+      <h1>Approximate inference</h1>
+      <p class="lede">The posterior over latent variables is the distribution a structured model is for, and it is the distribution one usually cannot normalise. Approximate inference replaces that posterior by a member of a smaller family, and chooses the member by an optimisation one can actually run.</p>
+
+      <h2 id="sec-inf-opt"><span class="sec-num">19.1</span> Inference as optimisation</h2>
+      <p>Exact inference minimises a divergence from \(p(h \mid x)\) over the set of all distributions on \(h\). The minimum is zero only at the posterior itself, which does not help one compute it. Restricting the set — factorised distributions, Gaussians with a given covariance, point masses — makes the minimum attainable and makes it wrong in a controlled way. The divergence one minimises decides the flavour of the error. A KL divergence \(D_{\mathrm{KL}}(q \,\|\, p)\) penalises \(q\) for placing mass where \(p\) has none, and it is willing to ignore a mode of \(p\) that \(q\) never visits. The opposite KL covers every mode of \(p\) and can put mass in the gaps. Variational inference in this chapter uses the first one, because it produces the evidence lower bound.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 130" role="img" aria-label="Mode-seeking q covers one mode of p. Mode-covering q spreads across both and the gap.">
+          <g class="fill-none proof" stroke-width="1.6">
+            <ellipse cx="150" cy="58" rx="36" ry="22"/>
+            <ellipse cx="250" cy="58" rx="36" ry="22"/>
+          </g>
+          <ellipse class="fill-soft accent" cx="150" cy="58" rx="28" ry="16" stroke-width="1.6"/>
+          <g class="fill-none proof" stroke-width="1.6">
+            <ellipse cx="430" cy="58" rx="36" ry="22"/>
+            <ellipse cx="530" cy="58" rx="36" ry="22"/>
+          </g>
+          <ellipse class="fill-none accent" cx="480" cy="58" rx="90" ry="28" stroke-width="1.8"/>
+          <text x="200" y="112" text-anchor="middle" font-size="13">\(D_{\mathrm{KL}}(q \,\|\, p)\)</text>
+          <text x="480" y="112" text-anchor="middle" font-size="13">\(D_{\mathrm{KL}}(p \,\|\, q)\)</text>
+        </svg>
+        <figcaption>The outline is the posterior, with two modes. The filled or heavy curve is \(q\). Matching \(q\) to \(p\) in the first order lets \(q\) pick one mode. The opposite order punishes any mode \(q\) missed, and \(q\) pays by covering the gap as well.</figcaption>
+      </figure>
+
+      <h2 id="sec-em"><span class="sec-num">19.2</span> Expectation maximisation</h2>
+      <p>Expectation maximisation fits a latent-variable model by alternating an inference and an update. The inference, in the exact algorithm, sets \(q(h) = p(h \mid x; \theta)\). The update maximises the expected complete log-likelihood under that \(q\). The reason the observed-data likelihood does not decrease is an identity, not a property of Gaussians.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 110" role="img" aria-label="The log likelihood is the evidence lower bound plus a nonnegative KL gap">
+          <rect class="fill-soft accent" x="40" y="36" width="360" height="36" stroke-width="1.6"/>
+          <rect class="fill-soft proof" x="400" y="36" width="200" height="36" stroke-width="1.6"/>
+          <text x="220" y="59" text-anchor="middle" font-size="14">evidence lower bound</text>
+          <text x="500" y="59" text-anchor="middle" font-size="14">KL gap</text>
+          <text x="320" y="96" text-anchor="middle" font-size="13">log p(x)</text>
+        </svg>
+        <figcaption>The bound is what training can see. The gap is the divergence from the approximate posterior to the true one, and it is zero only when those two agree.</figcaption>
+      </figure>
+      <details class="proof" id="proof-elbo">
+        <summary>
+          <span class="box-label">Proof 19.1</span>
+          <span class="proof-name">The evidence lower bound</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="ch03.html#proof-gibbs">Gibbs’ inequality</a>
+          </p>
+          <p><span class="link-label">Used by</span>
+            <a rel="used-by" href="#proof-em">expectation maximisation</a>
+            <a rel="used-by" href="ch20.html#proof-vae">the variational autoencoder</a>
+          </p>
+        </div>
+        <p>Let \(q\) be any distribution on the latents, and write \(p(x, h)\) for the joint of the model.</p>
+        <ol class="steps">
+          <li>\(\log p(x) = \log \int p(x, h)\,dh = \log \mathbb{E}_{h \sim q}\big[p(x, h) / q(h)\big]\).</li>
+          <li>Jensen’s inequality for the concave logarithm, which is <a href="ch03.html#proof-gibbs">Gibbs’ inequality</a> rearranged, gives \(\log \mathbb{E}_q[p/q] \ge \mathbb{E}_q[\log p(x, h) - \log q(h)]\). The right-hand side is the evidence lower bound \(\mathcal{L}(q, \theta)\).</li>
+          <li>The gap is \(\log p(x) - \mathcal{L}(q, \theta) = D_{\mathrm{KL}}(q(h) \,\|\, p(h \mid x))\). It is zero exactly when \(q\) is the posterior. For every other \(q\) the bound is strict and the likelihood is not yet in hand. Maximising \(\mathcal{L}\) in \(q\) tightens the bound. Maximising \(\mathcal{L}\) in \(\theta\) pushes the joint toward the data under the current guess of the posterior.</li>
+        </ol>
+        </div>
+      </details>
+      <details class="proof" id="proof-em">
+        <summary>
+          <span class="box-label">Proof 19.2</span>
+          <span class="proof-name">Expectation maximisation does not decrease the likelihood</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="#proof-elbo">evidence lower bound</a>
+          </p>
+        </div>
+        <ol class="steps">
+          <li>Start from \(\theta^{(t)}\) and set \(q\) to the true posterior \(p(h \mid x; \theta^{(t)})\). By <a href="#proof-elbo">Proof 19.1</a> the gap is zero, so \(\mathcal{L}(q, \theta^{(t)}) = \log p(x; \theta^{(t)})\).</li>
+          <li>Choose \(\theta^{(t+1)}\) to maximise \(\mathcal{L}(q, \theta)\) with this \(q\) held fixed. Then \(\mathcal{L}(q, \theta^{(t+1)}) \ge \mathcal{L}(q, \theta^{(t)})\).</li>
+          <li>The likelihood at the new parameter is at least the bound: \(\log p(x; \theta^{(t+1)}) \ge \mathcal{L}(q, \theta^{(t+1)})\). Chaining the two inequalities yields \(\log p(x; \theta^{(t+1)}) \ge \log p(x; \theta^{(t)})\). The M-step may maximise a surrogate of \(\mathcal{L}\), such as one coordinate at a time. Any increase of the bound preserves the argument.</li>
+        </ol>
+        </div>
+      </details>
+      <p>The algorithm requires the posterior and the expected complete likelihood. Both are available for a linear-Gaussian factor model and unavailable for a deep directed net with a nonlinear likelihood. Approximate EM replaces the posterior by a \(q\) that does not close the gap, and the monotonicity proof stops applying. One still has the bound. One no longer has a guarantee on the likelihood itself.</p>
+
+      <h2 id="sec-map"><span class="sec-num">19.3</span> MAP inference and sparse coding</h2>
+      <p>MAP inference replaces the posterior by its mode. The variational family is a point mass, the divergence is an awkward fit because a point mass is not absolutely continuous, and the optimisation is the penalised reconstruction already derived for <a href="ch13.html#proof-sparse-coding">sparse coding</a>. MAP is attractive when the mode is a sparse code one will hand to a downstream system, and it is a poor summary when the posterior has several modes or a wide ridge. The mode of a continuous posterior is also not invariant to a reparameterisation of \(h\). A change of variables moves the mode and does not move the posterior’s probability content. An expectation would have moved correctly. A coordinate reported as “the” latent cause should be read with that caveat.</p>
+
+      <h2 id="sec-vi"><span class="sec-num">19.4</span> Variational inference and learning</h2>
+      <p>Mean-field variational inference takes \(q(h) = \prod_i q_i(h_i)\) and maximises the evidence lower bound. The optimal factor \(q_i\), with the others held fixed, is a normalised exponential of the expected log joint, the expectation being over \(q_{-i}\). Coordinate ascent on the factors is the inference. It converges to a stationary point of the bound, not to the posterior, and the factorisation cannot represent posterior dependence. If two latent bits are tied in the posterior, a mean-field \(q\) will pick one configuration or smear them independently. The bound can look healthy while the approximation has dropped a dependence the downstream sample will need.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Two bits that always match</h3>
+        <p>Suppose the posterior is \(\tfrac12\) on \((0,0)\) and \(\tfrac12\) on \((1,1)\), and zero on the mixed states. Any mean-field \(q(h_1) q(h_2)\) that puts mass \(a\) on \(h_1 = 1\) and \(b\) on \(h_2 = 1\) assigns probability \(a(1-b)\) to \((1,0)\), which the posterior forbids. The KL \(D_{\mathrm{KL}}(q \,\|\, p)\) is infinite whenever that happens. The finite options are the point masses on \((0,0)\) and on \((1,1)\), each of which drops half the posterior, and mixtures that still leak onto the forbidden states if both factors are non-degenerate. Coordinate ascent will settle on one of the two points. A sample from \(q\) then always reports the bits equal, which is right, and always reports the same value, which is the half it dropped. The evidence lower bound at that \(q\) is \(\log p(x)\) minus \(\log 2\), a constant gap. The bound cannot see the missing mode because \(q\) never visits it, which is the mode-seeking picture above. A downstream draw that needed both explanations of \(x\) will not get them from this \(q\).</p>
+      </div>
+      <p>Learning and inference can be interleaved. A gradient step on \(\theta\) at fixed \(q\), followed by an update of \(q\) at fixed \(\theta\), is approximate EM. A single gradient step on both, with \(q\) parameterised, is the setup of the next section. The bound remains the quantity being differentiated. The likelihood is still on the other side of a nonnegative gap.</p>
+
+      <h2 id="sec-learned-inf"><span class="sec-num">19.5</span> Learned approximate inference</h2>
+      <p>Classical variational inference re-solves an optimisation for every \(x\). Learned inference trains a network \(q(h \mid x; \phi)\) that maps \(x\) to the parameters of the approximate posterior, and it trains \(\phi\) jointly with the model. The cost of inference at test time becomes one forward pass. The cost at training time is that \(q\) must be good on the \(x\) the model will see, including \(x\) the model itself generates if those are ever fed back.</p>
+      <p>The family of \(q\) is now a modelling choice of the same kind as the decoder. A diagonal Gaussian encoder can amortise mean-field inference and cannot represent a multimodal posterior over \(h\). A richer encoder can. Nothing in the lower bound forces the encoder to use the capacity it has. If a narrow code already reconstructs the training set, the encoder can ignore latents, and the KL term that pulls \(q\) toward the prior will happily shut them. That collapse is an optimisation of the bound, not a failure of the algebra in Proof 19.1. It is the practical reason amortised inference still needs the checks of Chapter 11: a bound that rose is not yet a posterior that matches.</p>
+
+      <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 19, <a href="https://www.deeplearningbook.org/contents/inference.html">deeplearningbook.org/contents/inference.html</a>.</p>
+      <nav class="pager" aria-label="Chapter">
+        <a href="ch18.html">← Chapter 18</a>
+        <a href="ch20.html">Chapter 20 →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>

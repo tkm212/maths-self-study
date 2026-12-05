@@ -40,6 +40,17 @@
       <a href="ch08.html">8</a>
       <a href="ch09.html" aria-current="page">9</a>
       <a href="ch10.html">10</a>
+      <span class="crumb-part">III</span>
+      <a href="ch11.html">11</a>
+      <a href="ch12.html">12</a>
+      <a href="ch13.html">13</a>
+      <a href="ch14.html">14</a>
+      <a href="ch15.html">15</a>
+      <a href="ch16.html">16</a>
+      <a href="ch17.html">17</a>
+      <a href="ch18.html">18</a>
+      <a href="ch19.html">19</a>
+      <a href="ch20.html">20</a>
       <button id="theme-toggle" type="button">Dark mode</button>
     </nav>
   </header>
@@ -71,6 +82,25 @@
         s(t) = (x * w)(t) = \sum_{a} x(a)\, w(t - a).
       \]
       <p>The kernel is flipped before it slides. The operation used in neural networks is usually the cross-correlation, the same sum without the flip, \(s(t) = \sum_a x(t+a)\, w(a)\). A flipped kernel can absorb the flip into its parameter values, so the function class is the same. Libraries compute the unflipped form and still call it convolution. This reader follows that convention: the kernel is stored in the orientation that multiplies the input directly.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 150" role="img" aria-label="One kernel window slides along a row and writes one output cell">
+          <g class="fill-none faint" stroke-width="1.4">
+            <rect x="24" y="36" width="36" height="36"/>
+            <rect x="60" y="36" width="36" height="36"/>
+            <rect x="96" y="36" width="36" height="36"/>
+            <rect x="132" y="36" width="36" height="36"/>
+            <rect x="168" y="36" width="36" height="36"/>
+            <rect x="204" y="36" width="36" height="36"/>
+            <rect x="240" y="36" width="36" height="36"/>
+          </g>
+          <rect class="fill-soft accent" x="96" y="36" width="108" height="36" stroke-width="1.8"/>
+          <text x="150" y="28" text-anchor="middle" font-size="13">kernel</text>
+          <path class="accent" fill="none" stroke-width="1.6" d="M150 78 C150 100, 470 100, 470 86"/>
+          <rect class="fill-soft proof" x="448" y="48" width="44" height="36" stroke-width="1.6"/>
+          <text x="530" y="72" font-size="14">one output</text>
+        </svg>
+        <figcaption>The same three weights are used at every position. Shifting the input by one cell shifts which output cell receives the same local pattern.</figcaption>
+      </figure>
       <div class="definition" id="def-conv-layer">
         <p class="box-label">Definition</p>
         <h3>Convolutional layer</h3>
@@ -173,6 +203,16 @@
 
       <h2 id="sec-variants"><span class="sec-num">9.5</span> Variants of the basic convolution function</h2>
       <p>Zero-padding of width chosen so that the output grid matches the input grid is a “same” convolution. No padding shrinks the grid by the kernel radius at each layer, and a stack then cannot be very deep before the map disappears. Padding with the reflected input, rather than with zeros, avoids an artificial edge of zeros that the kernel would otherwise learn to recognise.</p>
+      <p>The output length is a formula, not a mood. For an input of length \(i\), a kernel of width \(k\), padding \(p\) on each side, and stride \(s\),</p>
+      \[
+        o = \left\lfloor \frac{i + 2p - k}{s} \right\rfloor + 1.
+      \]
+      <p>A \(32\)-long input with \(k = 3\), \(p = 1\), \(s = 1\) gives \(\lfloor (32 + 2 - 3)/1 \rfloor + 1 = 32\), the “same” length. The same kernel with \(s = 2\) gives \(\lfloor 31/2 \rfloor + 1 = 16\). Two stride-2 layers take \(32\) to \(16\) to \(8\). A stack of stride-1 “same” convolutions does not shrink the grid. The stride does. In two dimensions the formula applies to each axis separately, and the channel count is whatever the layer was asked to emit. It does not appear in \(o\).</p>
+      <p>The receptive field is a second recurrence, easy to get wrong by counting layers instead of jumps. Let \(r\) be the number of input pixels one output unit depends on, and let \(j\) be the jump, in input pixels, between adjacent units of the current map. Start from the input with \(r = 1\) and \(j = 1\). A convolution of kernel \(k\) and stride \(s\) updates</p>
+      \[
+        r \leftarrow r + (k - 1)\, j, \qquad j \leftarrow j \cdot s.
+      \]
+      <p>Two \(3 \times 3\) layers with stride \(2\) give, after the first, \(r = 3\) and \(j = 2\), and after the second, \(r = 3 + 2 \cdot 2 = 7\) and \(j = 4\). The field is seven input pixels, not five. The second kernel sees three units that are already two input pixels apart, so its extra taps reach four pixels out, not two. A stride-1 stack of \(L\) kernels of width \(3\) is the special case \(r = 1 + 2L\). Pooling uses the same recurrence, with \(k\) the window and \(s\) the pool stride.</p>
       <p>A stride \(s\) evaluates the kernel only at every \(s\)-th position. It is a cheap way to downsample and a way to break exact equivariance, as the proof above noted. Dilated convolution inserts gaps inside the kernel, so a small number of parameters covers a large receptive field without a deeper stack and without a pool. The holes are a choice of which samples the local pattern is allowed to see.</p>
       <p>A locally connected layer uses a separate kernel at each position and keeps the local window. It has the sparsity of convolution without the tying. It is the right layer when the same local computation is implausible, and it costs parameters proportional to the grid. Grouped and depthwise convolutions sit between the extremes: channels are split into groups that do not mix, or each channel is filtered alone and a \(1 \times 1\) convolution mixes them afterwards. A \(1 \times 1\) convolution itself is a shared fully connected layer across positions. It changes the channel count and does not look at neighbours.</p>
       <p>Bias terms, a learned scale per channel, and batch normalisation after the convolution are all compatible with sharing. The normalisation statistics are usually computed over the batch and over the spatial grid together, which is another sharing assumption: a channel’s typical activation should not depend on position.</p>
@@ -195,6 +235,17 @@
 
       <h2 id="sec-conv-history"><span class="sec-num">9.11</span> Convolutional networks and the history of deep learning</h2>
       <p>Hand-designed local features, followed by a linear classifier, were the working vision systems for a long time. Neocognitron-style stacks and later convolutional nets trained by back-propagation showed that the features could be parameters. For years the stacks lost to hand-designed features on small datasets, and won when the datasets, the rectifiers, and the regularisers caught up. The modern default — a deep stack of small kernels, interleaved with downsampling, trained end to end on a large labelled set — is that architecture with the optimisation of Chapter 8 and the regularisation of Chapter 7, not a different operation. The operation is still the banded matrix of Proof 9.1.</p>
+
+      <div class="remark">
+        <p class="box-label">Closed book</p>
+        <h3>Redo these without the page</h3>
+        <ul>
+          <li>Compute the output length for \(i = 32\), \(k = 3\), \(p = 1\), at stride \(1\) and at stride \(2\). Apply the formula per axis in two dimensions. The channel count is not in the formula.</li>
+          <li>Run the receptive-field recurrence for two \(3 \times 3\) stride-\(2\) layers and get \(7\), not \(5\). The jump doubles, so the second kernel reaches further than a stride-1 kernel would.</li>
+          <li>Prove that cross-correlation commutes with translation on the infinite line, and give the shift of one pixel that breaks the claim once the stride is greater than 1.</li>
+          <li>Send the tying penalty \(\alpha \to \infty\) and say which functions survive. The prior is wrong when position changes the meaning of a pattern.</li>
+        </ul>
+      </div>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 9, <a href="https://www.deeplearningbook.org/contents/convnets.html">deeplearningbook.org/contents/convnets.html</a>.</p>
       <nav class="pager" aria-label="Chapter">

@@ -40,6 +40,17 @@
       <a href="ch08.html">8</a>
       <a href="ch09.html">9</a>
       <a href="ch10.html">10</a>
+      <span class="crumb-part">III</span>
+      <a href="ch11.html">11</a>
+      <a href="ch12.html">12</a>
+      <a href="ch13.html">13</a>
+      <a href="ch14.html">14</a>
+      <a href="ch15.html">15</a>
+      <a href="ch16.html">16</a>
+      <a href="ch17.html">17</a>
+      <a href="ch18.html">18</a>
+      <a href="ch19.html">19</a>
+      <a href="ch20.html">20</a>
       <button id="theme-toggle" type="button">Dark mode</button>
     </nav>
   </header>
@@ -66,6 +77,24 @@
 
       <h2 id="sec-xor"><span class="sec-num">6.1</span> Example: learning XOR</h2>
       <p>XOR is the smallest function that shows why a hidden layer exists. The four points \((0,0),\ (0,1),\ (1,0),\ (1,1)\) should be labelled \(0, 1, 1, 0\). A linear score \(w_1 x_1 + w_2 x_2 + b\) cannot put the two positive points on one side of a threshold and the two negative points on the other. The positive class is not a half-space.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 230" role="img" aria-label="The four XOR corners. Filled points are the positive class and sit on a diagonal.">
+          <g transform="translate(210 36)">
+            <line class="faint" x1="20" y1="150" x2="200" y2="150" stroke-width="1.4"/>
+            <line class="faint" x1="20" y1="150" x2="20" y2="16" stroke-width="1.4"/>
+            <line class="lemma" x1="100" y1="16" x2="100" y2="162" stroke-width="1.6" stroke-dasharray="5 4"/>
+            <circle class="fill-none proof" cx="40" cy="130" r="9" stroke-width="2.2"/>
+            <circle class="fill-accent accent" cx="160" cy="130" r="9" stroke-width="1.4"/>
+            <circle class="fill-accent accent" cx="40" cy="36" r="9" stroke-width="1.4"/>
+            <circle class="fill-none proof" cx="160" cy="36" r="9" stroke-width="2.2"/>
+            <text x="40" y="156" text-anchor="middle" font-size="13">0</text>
+            <text x="178" y="156" text-anchor="middle" font-size="13">1</text>
+            <text x="8" y="40" font-size="13">1</text>
+            <text x="160" y="24" text-anchor="middle" font-size="13">0</text>
+          </g>
+        </svg>
+        <figcaption>Open circles are label 0, filled circles are label 1. Any straight cut leaves one of each label on both sides. A hidden layer has to fold the square before a line can finish the job.</figcaption>
+      </figure>
       <div class="definition" id="def-feedforward">
         <p class="box-label">Definition</p>
         <h3>Feedforward network</h3>
@@ -149,7 +178,7 @@
       <p>Architecture means anything about \(f\) that is chosen before the training loop writes into \(\theta\): depth, width, which layers connect to which, and which parameters are tied. The loss and the optimiser then search inside that family. A wider layer can represent more functions of its input. A deeper stack can represent some functions with far fewer units than a wide shallow stack, and it can also be harder to optimise. Both effects are real. The approximation effect is the subject of the next subsection. The optimisation effect is Chapter 8.</p>
 
       <h2 id="sec-universal"><span class="sec-num">6.4.1</span> Universal approximation and depth</h2>
-      <p>A single hidden layer is already dense in the continuous functions on a compact set, for the usual nonlinearities. Density is an existence statement. It does not bound the width, it does not say gradient descent will find the approximating network, and it does not say a deep network is unnecessary. It says the reason to add a second hidden layer is not “the family was missing some continuous function.”</p>
+      <p>A single hidden layer is already dense in the continuous functions on a compact set, for the usual nonlinearities. The statement is narrower than the slogan, and this reader does not prove the general case. If the activation is continuous and not a polynomial, then maps of the form \(x \mapsto a^\top \sigma(Wx + b)\), with finitely many hidden units, are dense in the continuous real functions on any compact subset of \(\mathbb{R}^n\), in the uniform norm. Density means that for every such target and every \(\varepsilon &gt; 0\) some finite network stays within \(\varepsilon\) everywhere on the compact set. It does not exhibit that network, it does not bound the width by anything tolerable, and it says nothing about gradient descent. The reason to add a second hidden layer is not “the family was missing some continuous function.” The reason is the width, the depth, and whether the algorithm can find the weights. The constructive case one can carry out by hand is the next proof: piecewise-linear targets on a line, with a rectifier.</p>
       <details class="proof" id="proof-relu-pwl">
         <summary>
           <span class="box-label">Proof 6.3</span>
@@ -159,6 +188,7 @@
         <div class="proof-links">
           <p><span class="link-label">See</span>
             <a rel="see" href="#proof-xor">XOR with two hinges</a>
+            <a rel="see" href="ch15.html#proof-depth-efficiency">depth and short descriptions</a>
           </p>
         </div>
         <p>Let \(f^\star: \mathbb{R} \to \mathbb{R}\) be continuous and piecewise linear, with knots \(t_1 &lt; \cdots &lt; t_m\) and slopes \(s_0, s_1, \ldots, s_m\) on the successive pieces, and with \(f^\star(t_1) = c\).</p>
@@ -178,6 +208,39 @@
 
       <h2 id="sec-backprop"><span class="sec-num">6.5</span> Back-propagation and other differentiation algorithms</h2>
       <p>Back-propagation is the chain rule, applied to a scalar cost and organised so that each operation is visited twice: once forward, to store the values the local derivative needs, and once backward, to multiply an incoming gradient by that local derivative. It is not a training algorithm. Gradient descent, or any method in Chapter 8, consumes the gradient that back-propagation computes.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 150" role="img" aria-label="Values move left to right. Gradients of the scalar cost move right to left.">
+          <g class="fill-soft accent" stroke-width="1.6">
+            <rect x="28" y="48" width="90" height="40" rx="8"/>
+            <rect x="186" y="48" width="90" height="40" rx="8"/>
+            <rect x="344" y="48" width="90" height="40" rx="8"/>
+            <rect x="502" y="48" width="90" height="40" rx="8"/>
+          </g>
+          <g class="accent" fill="none" stroke-width="1.6">
+            <path d="M118 44 H160"/>
+            <path d="M160 38 l14 6 -14 6"/>
+            <path d="M276 44 H318"/>
+            <path d="M318 38 l14 6 -14 6"/>
+            <path d="M434 44 H476"/>
+            <path d="M476 38 l14 6 -14 6"/>
+          </g>
+          <g class="proof" fill="none" stroke-width="1.6">
+            <path d="M178 112 H146" stroke-dasharray="4 3"/>
+            <path d="M146 106 l-14 6 14 6"/>
+            <path d="M336 112 H304" stroke-dasharray="4 3"/>
+            <path d="M304 106 l-14 6 14 6"/>
+            <path d="M494 112 H462" stroke-dasharray="4 3"/>
+            <path d="M462 106 l-14 6 14 6"/>
+          </g>
+          <text x="73" y="73" text-anchor="middle" font-size="14">x</text>
+          <text x="231" y="73" text-anchor="middle" font-size="14">h¹</text>
+          <text x="389" y="73" text-anchor="middle" font-size="14">h²</text>
+          <text x="547" y="73" text-anchor="middle" font-size="14">J</text>
+          <text x="200" y="30" font-size="13">forward values</text>
+          <text x="300" y="142" font-size="13">backward gradients</text>
+        </svg>
+        <figcaption>The forward walk stores what each local derivative needs. The backward walk multiplies those derivatives, starting from the scalar cost.</figcaption>
+      </figure>
       <div class="definition" id="def-graph">
         <p class="box-label">Definition</p>
         <h3>Computational graph</h3>
@@ -192,6 +255,9 @@
         <div class="proof-links">
           <p><span class="link-label">Uses</span>
             <a rel="uses" href="#proof-softmax-grad">softmax cross-entropy gradient</a>
+          </p>
+          <p><span class="link-label">Used by</span>
+            <a rel="used-by" href="ch20.html#proof-reparam">reparameterised samples</a>
           </p>
         </div>
         <p>Let \(z^{(\ell)} = W^{(\ell)} h^{(\ell-1)} + b^{(\ell)}\) and \(h^{(\ell)} = g(z^{(\ell)})\), with \(g\) applied elementwise, and let \(J\) be a scalar. Write \(\delta^{(\ell)} = \nabla_{z^{(\ell)}} J\).</p>
@@ -208,6 +274,17 @@
       <h2 id="sec-history"><span class="sec-num">6.6</span> Historical notes</h2>
       <p>The early linear threshold units could represent half-spaces and could be trained by a mistake-driven rule when the data were separable. XOR, and the observation that a stack of linear units is still one linear unit, ended the claim that those devices were a general learning machine. Hidden layers answered the representation objection and removed the simple training rule: the internal targets that a mistake-driven rule would have needed are not observed.</p>
       <p>Reverse-mode differentiation of a layered network was written down several times and became a standard training method in the 1980s, usually with sigmoid hidden units and squared error or cross-entropy. The method then sat in a difficult regime: narrow data, saturating units, and optimisation that stalled. The later return to the same architecture is mostly a change in those three conditions — rectifiers, larger datasets, and the tricks in Chapters 7 and 8 — rather than a different theorem about what a hidden layer can represent. The representation theorem was already the one in 6.4.1.</p>
+
+      <div class="remark">
+        <p class="box-label">Closed book</p>
+        <h3>Redo these without the page</h3>
+        <ul>
+          <li>Separate XOR with two rectifier hinges, and say why no linear score can. Then state the universal-approximation hypotheses: continuous non-polynomial activation, uniform norm, compact domain. Density does not bound the width.</li>
+          <li>Differentiate the softmax cross-entropy and obtain \(\hat y - y\). The same pattern is the logistic gradient.</li>
+          <li>Count the cost of reverse-mode back-propagation against one forward pass, and against a finite-difference estimate with one probe per parameter.</li>
+          <li>Build the piecewise-linear match of Proof 6.3: slope changes \(\alpha_i = s_i - s_{i-1}\) at the knots. Check it on a two-piece function before trusting the index.</li>
+        </ul>
+      </div>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 6, <a href="https://www.deeplearningbook.org/contents/mlp.html">deeplearningbook.org/contents/mlp.html</a>.</p>
       <nav class="pager" aria-label="Chapter">

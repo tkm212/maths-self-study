@@ -40,6 +40,17 @@
       <a href="ch08.html">8</a>
       <a href="ch09.html">9</a>
       <a href="ch10.html">10</a>
+      <span class="crumb-part">III</span>
+      <a href="ch11.html">11</a>
+      <a href="ch12.html">12</a>
+      <a href="ch13.html">13</a>
+      <a href="ch14.html">14</a>
+      <a href="ch15.html">15</a>
+      <a href="ch16.html">16</a>
+      <a href="ch17.html">17</a>
+      <a href="ch18.html">18</a>
+      <a href="ch19.html">19</a>
+      <a href="ch20.html">20</a>
       <button id="theme-toggle" type="button">Dark mode</button>
     </nav>
   </header>
@@ -80,6 +91,30 @@
         <h3>Capacity and generalisation</h3>
         <p>The <strong>capacity</strong> of a hypothesis family is the richness of functions it contains. A family underfits when no member attains low training error: the task’s structure is outside the family, or the optimiser never found it. A family overfits when training error is low and error on new examples is high. <strong>Generalisation</strong> is the gap between those two errors, in the direction that matters: how much worse fresh data are than the data that were fitted.</p>
       </div>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 200" role="img" aria-label="Training and test error against capacity: underfit, a useful fit, and overfit">
+          <g class="faint" stroke-width="1.2">
+            <line x1="36" y1="28" x2="36" y2="150"/>
+            <line x1="36" y1="150" x2="190" y2="150"/>
+            <line x1="236" y1="28" x2="236" y2="150"/>
+            <line x1="236" y1="150" x2="400" y2="150"/>
+            <line x1="446" y1="28" x2="446" y2="150"/>
+            <line x1="446" y1="150" x2="610" y2="150"/>
+          </g>
+          <polyline class="accent" fill="none" stroke-width="2" points="48,48 180,56"/>
+          <polyline class="proof" fill="none" stroke-width="2" points="48,36 180,44"/>
+          <polyline class="accent" fill="none" stroke-width="2" points="252,46 390,118"/>
+          <polyline class="proof" fill="none" stroke-width="2" points="252,34 390,100"/>
+          <polyline class="accent" fill="none" stroke-width="2" points="458,40 530,108 600,132"/>
+          <polyline class="proof" fill="none" stroke-width="2" points="458,36 530,70 600,42"/>
+          <text x="113" y="176" text-anchor="middle" font-size="13">underfit</text>
+          <text x="318" y="176" text-anchor="middle" font-size="13">useful capacity</text>
+          <text x="528" y="176" text-anchor="middle" font-size="13">overfit</text>
+          <text x="48" y="18" class="fill-accent" font-size="12">train</text>
+          <text x="96" y="18" class="fill-proof" font-size="12">test</text>
+        </svg>
+        <figcaption>Horizontal is capacity, vertical is error. Underfitting keeps both errors high. Overfitting drives training error down and test error back up. The gap is the generalisation failure.</figcaption>
+      </figure>
       <p>Capacity is not a single integer, but several classical controls point the same way. Adding polynomial degree, adding hidden units, weakening a penalty, and training a model longer all tend to raise the set of functions the procedure can land on. A penalty such as \(\lVert w \rVert_2^2\) does not shrink the set of representable functions — a linear model with weight decay is still all linear functions — but it changes which of them the optimiser prefers, and that is capacity in the sense that matters for generalisation.</p>
       <p>The no-free-lunch observation is the reason a capacity knob has to exist at all. Averaged over every possible labelling of a finite domain, every algorithm that has not seen a point has the same expected error on that point. Useful learning is possible only because real tasks are a thin subset of all labellings. Choosing a family is a bet on which subset. Depth is one such bet: functions that are compositions of simple maps, rather than arbitrary tables.</p>
       <p>Two regimes are easy to name and easy to miss in a training curve. Underfitting: training error and test error are both high, and they sit near each other. Collecting more data does little; the family is the bottleneck. Overfitting: training error is low, test error is higher and may rise as training continues. A larger family is not the next move. More data, a stronger penalty, or an earlier stop is.</p>
@@ -117,6 +152,9 @@
           <p><span class="link-label">Uses</span>
             <a rel="uses" href="ch03.html#proof-linearity">linearity of expectation</a>
             <a rel="uses" href="ch03.html#proof-variance">variance identity</a>
+          </p>
+          <p><span class="link-label">See</span>
+            <a rel="see" href="ch11.html#proof-test-reuse">reusing a test set</a>
           </p>
         </div>
         <p>Fix an input \(x_0\). Suppose \(y = f(x_0) + \varepsilon\) with \(\mathbb{E}[\varepsilon] = 0\), \(\operatorname{Var}(\varepsilon) = \sigma^2\), and \(\varepsilon\) independent of the fitted predictor \(\hat f(x_0)\). Then</p>
@@ -345,7 +383,7 @@
         </ol>
         </div>
       </details>
-      <p>The algorithm needs a step length. A constant \(\eta\) small enough for a smooth strongly convex loss converges to a neighbourhood whose radius scales with \(\eta\) and with the gradient noise. A schedule \(\eta_t \to 0\) with \(\sum_t \eta_t = \infty\) and \(\sum_t \eta_t^2 &lt; \infty\) is the classical sufficient condition for convergence to the minimiser in the convex case. Deep learning practice uses weaker schedules — a constant rate, or a rate that drops a few times — because the loss is not convex and because the noise is sometimes helpful at saddles. The unbiasedness proof does not require convexity. Convergence proofs do.</p>
+      <p>The algorithm needs a step length. A constant \(\eta\) small enough for a smooth strongly convex loss settles into a neighbourhood whose mean squared radius is proportional to \(\eta\) and to the gradient noise. A schedule \(\eta_t \to 0\) with \(\sum_t \eta_t = \infty\) and \(\sum_t \eta_t^2 &lt; \infty\) is the classical sufficient condition for convergence to the minimiser in the convex case. Deep learning practice uses weaker schedules — a constant rate, or a rate that drops a few times — because the loss is not convex and because the noise is sometimes helpful at saddles. The unbiasedness proof does not require convexity. Convergence proofs do.</p>
 
       <h2 id="sec-recipe"><span class="sec-num">5.10</span> Building a machine learning algorithm</h2>
       <p>The pieces in this chapter assemble in a fixed order. Almost every method in the rest of the book is this list with a particular choice filled in.</p>
@@ -360,6 +398,11 @@
 
       <h2 id="sec-challenges"><span class="sec-num">5.11</span> Challenges that motivate depth</h2>
       <p>The curse of dimensionality is a statement about volume. The volume of a cube of side 1 in \(\mathbb{R}^d\) stays 1, while the volume of an inscribed ball collapses toward 0, and the fraction of the cube within distance \(\varepsilon\) of any one training point collapses with it. A method that predicts by looking at nearby examples — local averaging, \(k\)-nearest neighbours, a histogram — needs a number of examples that grows exponentially with \(d\) to keep a neighbour nearby. Smoothness assumptions replace “nearby points have similar labels” with “the function does not change faster than a Lipschitz constant,” and the same exponential remains, because a Lipschitz function on a high-dimensional domain still has many almost-independent regions.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>A grid that does not fit in the universe</h3>
+        <p>Partition the unit cube \([0, 1]^d\) into cells of side \(\varepsilon\). There are \(\varepsilon^{-d}\) of them. For \(\varepsilon = 1/10\) and \(d = 10\) that is \(10^{10}\) cells. For \(d = 20\) it is \(10^{20}\). One training point per cell, so that every test point has a neighbour in its own cell, is already an absurd sample. Most cells of a real sample are empty, and the typical distance from a fresh point to the nearest training point does not go to zero as the sample grows at any practical rate. A Lipschitz bound \(L\) does not remove the count: the function can still change by \(L\varepsilon\) from cell to cell, and the cells remain independent as far as the bound is concerned. The escape is a family that refuses most of those functions — a linear map, a composition of local maps, a function constant along most of the cube — and then a validation set that checks whether the refused functions were the ones the task needed.</p>
+      </div>
       <p>A linear model escapes the exponential by refusing most functions. It also refuses functions that real tasks seem to require. The <a href="ch01.html#remark-depth-collapses">composition remark</a> says a stack of linear maps is one linear map, so adding linear layers does not enlarge the family. Parity, a spiral, and a decision that depends on a conjunction of many raw coordinates are awkward for a single hyperplane and natural for a composition of simple nonlinear tests. Depth is a bet that the functions we care about factor this way: each layer builds a feature that makes the next layer’s job shorter.</p>
       <div class="definition" id="def-manifold">
         <p class="box-label">Definition</p>
@@ -368,6 +411,18 @@
       </div>
       <p>The hypothesis, when it is true, is why a high-dimensional input is not automatically a curse. The relevant distances are distances along the set, not through the empty ambient volume. A local method still suffers if it uses ambient distance. A representation that straightens the set — the job claimed for hidden layers — converts the problem into one whose dimension is closer to \(k\). PCA is the linear special case, and it fails when \(g\) bends. That failure is a precise reason to leave the linear algebra of Chapter 2 without leaving the geometry it introduced.</p>
       <p>None of this proves that a deep family will generalise. It says why a shallow local family and a purely linear family are the wrong capacity bets for the tasks deep learning is used on, and it points at the two controls that remain: the data have to cover the manifold, and the validation set has to be the thing that tells you the bet paid off.</p>
+
+      <div class="remark">
+        <p class="box-label">Closed book</p>
+        <h3>Redo these without the page</h3>
+        <ul>
+          <li>Decompose expected squared error into bias squared, variance, and irreducible noise. Say which term a larger family can increase.</li>
+          <li>Maximise a univariate Gaussian likelihood and recover the sample mean and the biased variance \(n^{-1}\sum (x_i - \hat\mu)^2\). Then show conditional Gaussian maximum likelihood is least squares.</li>
+          <li>Write the gap between \(\mathbb{E}_{x \sim \hat p}[\log \hat p(x)]\) and \(\mathbb{E}_{x \sim \hat p}[\log p_{\mathrm{model}}(x)]\) as a KL divergence, up to the entropy of \(\hat p\), which does not depend on the parameters.</li>
+          <li>Count the cells of side \(1/10\) in the unit cube of dimension \(10\) and of dimension \(20\). A Lipschitz constant does not reduce that count.</li>
+          <li>Show a uniformly drawn example has the full gradient as its expectation. A batch that always drops the same class does not.</li>
+        </ul>
+      </div>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 5, <a href="https://www.deeplearningbook.org/contents/ml.html">deeplearningbook.org/contents/ml.html</a>.</p>
       <nav class="pager" aria-label="Chapter">

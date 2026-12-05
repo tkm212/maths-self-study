@@ -40,6 +40,17 @@
       <a href="ch08.html">8</a>
       <a href="ch09.html">9</a>
       <a href="ch10.html">10</a>
+      <span class="crumb-part">III</span>
+      <a href="ch11.html">11</a>
+      <a href="ch12.html">12</a>
+      <a href="ch13.html">13</a>
+      <a href="ch14.html">14</a>
+      <a href="ch15.html">15</a>
+      <a href="ch16.html">16</a>
+      <a href="ch17.html">17</a>
+      <a href="ch18.html">18</a>
+      <a href="ch19.html">19</a>
+      <a href="ch20.html">20</a>
       <button id="theme-toggle" type="button">Dark mode</button>
     </nav>
   </header>
@@ -103,6 +114,25 @@
         <h3>Condition number</h3>
         <p>For an invertible matrix \(A\), the condition number relative to the operator norm is \(\kappa(A) = \lVert A \rVert \, \lVert A^{-1} \rVert\). For the \(L^2\) operator norm, the SVD supplies \(\kappa_2(A) = \sigma_{\max} / \sigma_{\min}\). A problem is poorly conditioned when small relative changes in the data can produce large relative changes in the answer. \(\kappa\) is a bound on that amplification for linear systems, not a probability.</p>
       </div>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 210" role="img" aria-label="Gradient steps on round level sets, and a zigzag on skinny level sets">
+          <g class="faint" fill="none" stroke-width="1.4">
+            <circle cx="150" cy="108" r="28"/>
+            <circle cx="150" cy="108" r="52"/>
+            <circle cx="150" cy="108" r="76"/>
+          </g>
+          <polyline class="accent" fill="none" stroke-width="2" points="78,108 150,108"/>
+          <text x="150" y="28" text-anchor="middle" font-size="14">well conditioned</text>
+          <g class="faint" fill="none" stroke-width="1.4">
+            <ellipse cx="470" cy="108" rx="92" ry="18"/>
+            <ellipse cx="470" cy="108" rx="118" ry="32"/>
+            <ellipse cx="470" cy="108" rx="140" ry="48"/>
+          </g>
+          <polyline class="accent" fill="none" stroke-width="2" points="360,78 430,128 400,92 455,122 430,100 470,112"/>
+          <text x="470" y="28" text-anchor="middle" font-size="14">poorly conditioned</text>
+        </svg>
+        <figcaption>On round level sets a gradient step points at the minimum. On a long thin valley the same step overshoots the steep direction and barely moves along the flat one.</figcaption>
+      </figure>
 
       <details class="proof" id="proof-condition">
         <summary>
@@ -243,6 +273,7 @@
           <p><span class="link-label">Used by</span>
             <a rel="used-by" href="#proof-newton">Newton on a quadratic</a>
             <a rel="used-by" href="ch05.html#proof-linear-regression-mle">linear regression as maximum likelihood</a>
+            <a rel="used-by" href="ch14.html#proof-linear-ae">linear autoencoders</a>
           </p>
         </div>
         <ol class="steps">
@@ -283,6 +314,17 @@
       </details>
       <p>Forming \(X^\top X\) is itself a numerical decision. The Gram matrix squares the condition number, because its singular values are the squares of those of \(X\). A QR factorisation of \(X\), or the SVD route through \(X^+\), solves the same problem without forming that square. The normal equations are the right way to see the minimiser. They are not always the right way to compute it.</p>
       <p>This is the last closed form in Part I. The next chapter keeps the same loss, drops the assumption that we can touch every example at once, and replaces the inverse by a step along a random estimate of the gradient.</p>
+
+      <div class="remark">
+        <p class="box-label">Closed book</p>
+        <h3>Redo these without the page</h3>
+        <ul>
+          <li>Derive \(\kappa_2(A) = \sigma_{\max}/\sigma_{\min}\) from the SVD, and the relative-error bound for \(Ax = b\) under a perturbation of \(b\). Then explain why forming \(X^\top X\) squares \(\kappa\).</li>
+          <li>Show that an interior minimum of a differentiable function has gradient zero, and give a descent direction when the gradient is not zero. A critical point with a negative Hessian eigenvalue is not a minimum.</li>
+          <li>Carry out the Newton cancellation on \(L(w) = \lVert Xw - y \rVert_2^2\) and land on the normal equations. The cancellation uses a positive definite, constant Hessian. An indefinite Hessian can send the step uphill.</li>
+          <li>Shift a log-sum-exp by the largest summand and say which term becomes \(1\). Without the shift the exponential overflows before the logarithm can save it.</li>
+        </ul>
+      </div>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 4, <a href="https://www.deeplearningbook.org/contents/numerical.html">deeplearningbook.org/contents/numerical.html</a>.</p>
       <nav class="pager" aria-label="Chapter">
