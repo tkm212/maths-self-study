@@ -129,7 +129,7 @@
         <ol class="steps">
           <li>Unbiasedness says \(\mathbb{E}[E_j] = e_j\) for each \(j\) separately. It does not say \(\mathbb{E}[E_{(1)}] = e_{j^\star}\) for the index \(j^\star\) that won on this test set.</li>
           <li>\(E_{(1)} \le E_j\) for every \(j\), so \(\mathbb{E}[E_{(1)}] \le \min_j e_j\) is not the claim. The claim is about the winner’s true error. Let \(J = \arg\min_j E_j\). Then \(\mathbb{E}[E_J - e_J] \le 0\), because \(E_J - e_J = \min_j (E_j - e_j + e_j) - e_J\) and the selection prefers models that were lucky on this draw. A short exact case: two models with the same true error \(e\), and \(E_1, E_2\) independent and symmetric about \(e\). Then \(E_{(1)}\) has mean strictly below \(e\) whenever the two estimates are not almost surely equal.</li>
-          <li>The published number is an estimate of the selected model’s error that has been allowed to peek at the noise in the same estimate. <a href="ch05.html#proof-bias-variance">Proof 5.3</a> splits error into bias, variance, and noise for a predictor fit on a training set. Reusing the test set adds a third fitting step, with the model index as the parameter. A set touched once, after the choice is frozen, is what keeps that step from happening.</li>
+          <li>The published number is an estimate of the selected model’s error that has been allowed to peek at the noise in the same estimate. <a href="ch05.html#proof-bias-variance">Proof 5.1</a> splits error into bias, variance, and noise for a predictor fit on a training set. Reusing the test set adds a third fitting step, with the model index as the parameter. A set touched once, after the choice is frozen, is what keeps that step from happening.</li>
         </ol>
         </div>
       </details>
