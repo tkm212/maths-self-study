@@ -58,12 +58,14 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 1</p>
       <ol>
+        <li><a href="#def-notation">Notation</a></li>
         <li><a href="#sec-subject">1.1 The subject</a></li>
         <li><a href="#sec-layers">1.2 Layers</a></li>
         <li><a href="#sec-reader">1.3 Who it is for</a></li>
         <li><a href="#sec-history">1.4 Three waves</a></li>
         <li><a href="#sec-scale">1.5 Data, size, accuracy</a></li>
         <li><a href="#sec-ahead">1.6 What follows</a></li>
+        <li><a href="#sec-exercises">Exercises</a></li>
       </ol>
     </nav>
     <main id="content">
@@ -71,8 +73,30 @@
       <h1>Introduction</h1>
       <p class="lede">Deep learning is a way of building functions by stacking simple pieces, then fitting those pieces to data. This chapter says what that idea is for, why it returned after earlier winters, and which mathematical facts the rest of Part I has to earn.</p>
 
+      <div class="note">
+        <p class="box-label">Before and after</p>
+        <p><strong>You need</strong> derivatives, matrix multiplication and a first course in probability. Nothing from later chapters.</p>
+        <p><strong>You will be able to</strong> say what a learning problem consists of, show why a stack of linear layers collapses, and explain which changes since 2012 made deep networks work.</p>
+      </div>
+
+      <div class="definition" id="def-notation">
+        <p class="box-label">Notation</p>
+        <h3>Letters for this chapter</h3>
+        <ul class="clean">
+          <li>\(x\) is an input. \(y\) is a target. \(\hat y\) is the model’s prediction.</li>
+          <li>\(h^{(\ell)}\) is the vector produced by layer \(\ell\). Layer \(0\) is the input, so \(h^{(0)} = x\).</li>
+          <li>\(W^{(\ell)}\) and \(b^{(\ell)}\) are the parameters of layer \(\ell\). They are what training changes.</li>
+          <li>\(\phi^{(\ell)}\) is a fixed map, chosen before training. A nonlinearity, a softmax, or the identity are all allowed.</li>
+        </ul>
+      </div>
+
       <h2 id="sec-subject"><span class="sec-num">1.1</span> The subject</h2>
-      <p>A learning algorithm searches a family of functions for one that does well on a task, judged by a number computed from examples. The task might be naming the object in a photograph, predicting the next word, or scoring a trading signal. The number is a performance measure: error rate, log-likelihood, squared loss. The examples are the experience.</p>
+      <p class="question">What has to be named before a learning algorithm is a specific formula?</p>
+      <div class="definition" id="def-learning">
+        <p class="box-label">Definition</p>
+        <h3>Task, experience, performance</h3>
+        <p>A learning algorithm searches a family of functions for one that does well on a task, judged by a number computed from examples. The task might be naming the object in a photograph, predicting the next word, or scoring a trading signal. The number is a performance measure: error rate, log-likelihood, squared loss. The examples are the experience.</p>
+      </div>
       <p>What makes the <em>deep</em> variant specific is the shape of the family. Instead of committing in advance to a fixed set of features — edges written by hand, word counts, financial ratios — the model is allowed to build intermediate representations. Each layer transforms the representation it receives. Training moves all of those transformations together.</p>
       <div class="remark" id="remark-depth-collapses">
         <p class="box-label">Remark</p>
@@ -85,12 +109,11 @@
       </div>
 
       <h2 id="sec-layers"><span class="sec-num">1.2</span> Layers</h2>
+      <p class="question">Once the family is a stack, what is one layer, and why does a stack of linear layers fail to be deep?</p>
       <p>Think of a representation as a vector. A grayscale image might be flattened into one long vector, or kept as a grid with channels. A sentence might be a sequence of vectors. A network is then a recipe:</p>
-      \[
-        h^{(1)} = \phi^{(1)}(W^{(1)} x + b^{(1)}), \qquad
-        h^{(2)} = \phi^{(2)}(W^{(2)} h^{(1)} + b^{(2)}), \qquad
-        \hat y = \phi^{(L)}(W^{(L)} h^{(L-1)} + b^{(L)}).
-      \]
+      \[ h^{(1)} = \phi^{(1)}(W^{(1)} x + b^{(1)}), \]
+      \[ h^{(2)} = \phi^{(2)}(W^{(2)} h^{(1)} + b^{(2)}), \]
+      \[ \hat y = \phi^{(L)}(W^{(L)} h^{(L-1)} + b^{(L)}). \]
       <p>\(W^{(\ell)}\) and \(b^{(\ell)}\) are parameters. \(\phi^{(\ell)}\) is a fixed nonlinearity, or an output map such as a softmax. Learning means choosing the parameters so that \(\hat y\) scores well under a loss, on examples drawn from the same process that will produce future inputs.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 118" role="img" aria-label="A feedforward stack: input, two hidden maps, then the prediction">
@@ -110,22 +133,35 @@
           <text x="418" y="64" text-anchor="middle" font-size="15">layer 2</text>
           <text x="574" y="64" text-anchor="middle" font-size="15">ŷ</text>
         </svg>
-        <figcaption>Each layer is an affine map and a fixed nonlinearity. The parameters sit in the arrows; the nonlinearities are what stop the whole stack from collapsing into one matrix.</figcaption>
+        <figcaption>Each layer is an affine map and a fixed nonlinearity. The parameters sit in the arrows. The nonlinearities are what stop the whole stack from collapsing into one matrix.</figcaption>
       </figure>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Two linear maps are one map</h3>
+        <p>Take scalar layers with no nonlinearity: \(h^{(1)} = 3x + 1\) and \(\hat y = 2h^{(1)} + 4\). Substitute:</p>
+        \[ \hat y = 2(3x + 1) + 4 = 6x + 6. \]
+        <p>One layer with weight 6 and bias 6 computes the same function. In every dimension,</p>
+        \[ W^{(2)}\big(W^{(1)}x + b^{(1)}\big) + b^{(2)} = \underbrace{W^{(2)}W^{(1)}}_{\text{one matrix}}x + \underbrace{W^{(2)}b^{(1)} + b^{(2)}}_{\text{one bias}}. \]
+        <p>Insert a ReLU between the layers and the collapse no longer happens: \(\operatorname{ReLU}(x) + \operatorname{ReLU}(-x) = |x|\), which no affine map equals.</p>
+      </div>
       <p>Nothing in that recipe is mysterious once three languages are in place. The parameters live in the linear algebra of <a href="ch02.html">Chapter 2</a>. The loss is a statement about probability, usually a likelihood, from <a href="ch03.html">Chapter 3</a>. Fitting the parameters is a numerical optimisation problem, from <a href="ch04.html">Chapter 4</a>. <a href="ch05.html">Chapter 5</a> assembles those pieces into the vocabulary of capacity, generalisation, and estimators.</p>
 
       <h2 id="sec-reader"><span class="sec-num">1.3</span> Who it is for</h2>
+      <p class="question">Which mathematics does the rest of the argument assume, and which of it is re-derived here?</p>
       <p>The book this reader follows is written for people who will implement or modify learning algorithms, not only use a library. The mathematical prerequisites are calculus (derivatives, a little multivariable chain rule), comfort with matrices, and a first course in probability. Chapters 2–4 are those prerequisites, aimed at the facts the later chapters actually call.</p>
       <p>You can read this document without the dashboards, and you can run the dashboards without this document. They meet at the same objects: an eigendecomposition is a plot in the Chapter 2 dashboard and a proof <a href="ch02.html#proof-spectral">here</a>.</p>
 
       <h2 id="sec-history"><span class="sec-num">1.4</span> Three waves</h2>
+      <p class="question">If the functional form is old, why did it look useless for long stretches and then look inevitable?</p>
       <p>The same stack of ideas has been fashionable under three names. The dates below are a sketch of emphasis, not a partition of history.</p>
       <p><strong>Cybernetics, roughly the 1940s to the 1960s.</strong> Researchers built trainable linear models and simple networks, studied the perceptron, and connected learning to control and neuroscience. A single thresholded linear unit can represent some decision rules and not others. Once that limitation was clear, and once compute and data stayed small, the programme lost momentum.</p>
       <p><strong>Connectionism, roughly the 1980s and early 1990s.</strong> Back-propagation made multilayer networks practical to train. Distributed representations — a concept spread across many units, instead of one unit per symbol — became a serious alternative to hand-built symbolic features. The algorithms worked. They did not, on the datasets and machines of the time, beat well-tuned classical methods often enough to carry the field.</p>
       <p><strong>Deep learning, from about 2006.</strong> The name marks a return to deep stacks, first with a wave of unsupervised pretraining, then with a plainer recipe that turned out to be enough: large labelled sets, deeper and wider models, rectified linear units, better initialisation, and stochastic gradient methods on fast hardware. Speech and image benchmarks moved by margins that were hard to attribute to a single trick.</p>
-      <p>The useful lesson is not that one tribe won. It is that the same functional form can look useless or inevitable depending on the size of the data, the cost of a multiply, and the care taken with optimisation. Those three dependencies are why Part I spends a chapter on numerics and a chapter on generalisation before any particular architecture.</p>
+      <p><strong>Attention and scale, from about 2017.</strong> The transformer replaced recurrence with attention, which trains in parallel across a sequence. Models were then pretrained on very large unlabelled text collections by predicting the next token, and adapted afterwards to many tasks. The parts are ones this reader derives: cross-entropy (Chapter 5), Adam (Chapter 8), residual connections and attention (Chapter 10).</p>
+      <p>The lesson of all four periods is the same. A functional form can look useless or inevitable depending on three things: the amount of data, the cost of a multiplication, and the care taken with optimisation. That is why Part I covers numerics and generalisation before any architecture.</p>
 
       <h2 id="sec-scale"><span class="sec-num">1.5</span> Data, size, accuracy</h2>
+      <p class="question">Which of the usual three trends changes the mathematics you are allowed to reach for, and which one only changes the cost of being wrong?</p>
       <p>Three trends are usually cited together, and they pull in different directions.</p>
       <p><strong>Datasets grew.</strong> A model with more capacity can fit more complicated structure, and it can also fit noise. More examples are what make the second effect smaller relative to the first. The precise split is the <a href="ch05.html#proof-bias-variance">bias–variance decomposition</a>: extra capacity can cut bias and raise variance, and variance is paid for with data. Benchmarks that jumped from tens of thousands of examples to millions changed which side of that trade was affordable.</p>
       <p><strong>Models grew.</strong> Width adds parallel features. Depth adds successive transformations. Both add parameters, and both make the optimisation problem less like the convex least-squares problem solved in closed form by the <a href="ch04.html#proof-normal-equations">normal equations</a>. The numerical chapter exists because “make it bigger” is also “make the conditioning, the step size, and the initialisation matter.”</p>
@@ -137,6 +173,7 @@
       </div>
 
       <h2 id="sec-ahead"><span class="sec-num">1.6</span> What follows</h2>
+      <p class="question">Which results have to be in place before a later chapter is safe to open in the middle?</p>
       <p>Read in order if the subjects are rusty. If they are not, drop into the argument you need. The dependencies worth knowing before you skip:</p>
       <ul class="clean">
         <li>PCA, conditioning, and the Hessian test for least squares all sit on the <a href="ch02.html#proof-spectral">spectral theorem</a>.</li>
@@ -144,6 +181,38 @@
         <li>Softmax, as implemented, sits on the <a href="ch04.html#proof-log-sum-exp">log-sum-exp shift</a>.</li>
         <li>The claim that training error is the wrong thing to celebrate sits on <a href="ch05.html#proof-bias-variance">bias and variance</a> and on a <a href="ch05.html#sec-validation">validation set</a> that the optimiser never sees.</li>
       </ul>
+      <div class="remark" id="sec-summary">
+        <p class="box-label">Summary</p>
+        <h3>What to remember</h3>
+        <ul class="clean">
+          <li>A learning problem names a family of functions, a loss and a source of examples.</li>
+          <li>A layer is an affine map followed by a fixed nonlinearity: \(h^{(\ell)} = \phi(W^{(\ell)}h^{(\ell-1)} + b^{(\ell)})\).</li>
+          <li>Without the nonlinearity, any depth equals one affine map.</li>
+          <li>Data, compute and optimisation decide whether a functional form is useful.</li>
+        </ul>
+      </div>
+
+      <h2 id="sec-exercises">Exercises</h2>
+      <p>Work each one on paper before you open the solution.</p>
+      <details class="proof" id="ex-1">
+        <summary><span class="box-label">Exercise 1</span><span class="proof-name">A network has layer widths 4, 8, 8, 3, with biases. How many parameters does it have?</span></summary>
+        <div class="proof-body">
+          <p>Each layer has (inputs × outputs) weights plus one bias per output: \(4\cdot 8 + 8 = 40\), \(8\cdot 8 + 8 = 72\) and \(8 \cdot 3 + 3 = 27\). The total is 139.</p>
+        </div>
+      </details>
+      <details class="proof" id="ex-2">
+        <summary><span class="box-label">Exercise 2</span><span class="proof-name">Write \(\max(a, b)\) using one ReLU and linear maps.</span></summary>
+        <div class="proof-body">
+          <p>\(\max(a,b) = b + \operatorname{ReLU}(a - b)\). If \(a &gt; b\) the second term adds the difference; otherwise it adds zero.</p>
+        </div>
+      </details>
+      <details class="proof" id="ex-3">
+        <summary><span class="box-label">Exercise 3</span><span class="proof-name">For predicting tomorrow’s demand from past sales, name the task, the experience and the performance measure. Give one reason the training loss might differ from the performance measure.</span></summary>
+        <div class="proof-body">
+          <p>Task: map past sales to a demand forecast. Experience: historical pairs of inputs and demand. Performance: for example, the cost of over- and under-stocking on future days. That cost may have kinks or steps, so one might train on squared or quantile loss, which is easier to differentiate.</p>
+        </div>
+      </details>
+
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 1, <a href="https://www.deeplearningbook.org/contents/intro.html">deeplearningbook.org/contents/intro.html</a>. The historical sketch above is this reader’s summary of that chapter’s themes.</p>
       <nav class="pager" aria-label="Chapter">
         <a href="index.html">← Contents</a>
