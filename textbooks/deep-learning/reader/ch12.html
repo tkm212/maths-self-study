@@ -58,11 +58,14 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 12</p>
       <ol>
+        <li><a href="#def-notation">Notation</a></li>
         <li><a href="#sec-scale-dl">12.1 Large-scale deep learning</a></li>
         <li><a href="#sec-vision">12.2 Computer vision</a></li>
         <li><a href="#sec-speech">12.3 Speech recognition</a></li>
         <li><a href="#sec-nlp">12.4 Natural language processing</a></li>
         <li><a href="#sec-other-app">12.5 Other applications</a></li>
+        <li><a href="#sec-exercises">Exercises</a></li>
+        <li><a href="#sec-reading">Further reading</a></li>
       </ol>
     </nav>
     <main id="content">
@@ -70,12 +73,34 @@
       <h1>Applications</h1>
       <p class="lede">The same training loop meets different grids: images, spectrograms, and token sequences. What changes is the architecture that respects the grid, and the engineering that keeps a gradient step cheap enough to run on the data one actually has.</p>
 
+      <div class="note">
+        <p class="box-label">Before and after</p>
+        <p><strong>You need</strong> unbiased mini-batch gradients (<a href="ch05.html#proof-sgd-unbiased">Theorem 5.7</a>), convolution, and the transformer block of Chapter 10.</p>
+        <p><strong>You will be able to</strong> say what parallel training changes, compute a CTC loss by hand, and describe how a language model is trained, sampled and adapted.</p>
+      </div>
+
+      <div class="definition" id="def-notation">
+        <p class="box-label">Notation</p>
+        <h3>Letters for this chapter</h3>
+        <ul class="clean">
+          <li>\(\theta\) is the parameter and \(J\) its training cost. \(g^{(s)}\) is the mini-batch gradient on device \(s\), and \(r\) is the number of devices.</li>
+          <li>In the language section, \(n\) is the width of an \(n\)-gram, not a dimension. \(e(w)\) is the embedding of a token \(w\), a vector of length \(d\).</li>
+          <li>A blank symbol in speech is part of the alignment, not a latent \(h\). Latent variables return in Chapter 13.</li>
+        </ul>
+      </div>
+
       <h2 id="sec-scale-dl"><span class="sec-num">12.1</span> Large-scale deep learning</h2>
+      <p class="question">When is an average of gradients from several devices still a gradient, and what does that average fail to shrink?</p>
       <p>A step of stochastic gradient descent needs a forward pass, a backward pass, and an update of \(\theta\). At the scale where the model or the batch no longer fits on one device, those three pieces are split. Data parallelism copies the model and gives each copy a different batch. Model parallelism cuts the model itself across devices when a single copy does not fit. The first is the common one, and it is only correct if the averaged gradient is still a gradient.</p>
+      <div class="theorem" id="thm-data-parallel">
+        <p class="box-label">Theorem 12.1</p>
+        <h3>Averaging data-parallel gradients preserves unbiasedness</h3>
+        <p>Let \(r\) devices each draw an independent mini-batch gradient \(g^{(s)}\), and let \(g = r^{-1}\sum_{s=1}^r g^{(s)}\).</p>
+      </div>
       <details class="proof" id="proof-data-parallel">
         <summary>
           <span class="box-label">Proof 12.1</span>
-          <span class="proof-name">Averaging data-parallel gradients preserves unbiasedness</span>
+          <span class="proof-name">Linearity for the mean, independence for the variance</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -83,9 +108,8 @@
             <a rel="uses" href="ch03.html#proof-linearity">linearity of expectation</a>
           </p>
         </div>
-        <p>Let \(r\) devices each draw an independent mini-batch gradient \(g^{(s)}\), and let \(g = r^{-1}\sum_{s=1}^r g^{(s)}\).</p>
         <ol class="steps">
-          <li>If each batch is drawn as in <a href="ch05.html#proof-sgd-unbiased">Proof 5.7</a>, then \(\mathbb{E}[g^{(s)} \mid \theta] = \nabla J(\theta)\).</li>
+          <li>If each batch is drawn as in <a href="ch05.html#proof-sgd-unbiased">Theorem 5.7</a>, then \(\mathbb{E}[g^{(s)} \mid \theta] = \nabla J(\theta)\).</li>
           <li><a href="ch03.html#proof-linearity">Linearity</a> gives \(\mathbb{E}[g \mid \theta] = \nabla J(\theta)\). The average of unbiased estimators is unbiased. Data parallelism does not change the direction one is estimating.</li>
           <li>The variance of \(g\) is about \(1/r\) times the variance of one device’s gradient when the batches are independent and the same size. The communication cost is the all-reduce of a vector the size of \(\theta\). Overlapping that reduction with the next forward pass is an implementation detail. It does not change the expectation.</li>
         </ol>
@@ -109,16 +133,26 @@
           <rect class="fill-soft proof" x="430" y="52" width="160" height="36" rx="8" stroke-width="1.4"/>
           <text x="510" y="74" text-anchor="middle" font-size="13">mean gradient</text>
         </svg>
-        <figcaption>Each device holds the same parameters and a different slice of the batch. The average of those gradients is the estimator Proof 12.1 shows is still unbiased for \(\nabla J\).</figcaption>
+        <figcaption>Each device holds the same parameters and a different slice of the batch. The average of those gradients is the estimator <a href="#proof-data-parallel">Theorem 12.1</a> shows is still unbiased for \(\nabla J\).</figcaption>
       </figure>
       <p>What a device actually stores is three arrays. The parameters \(\theta\). The activations of the forward pass, which the backward pass multiplies by. The gradient being accumulated. A wider batch stores more activations, so the batch that fits is a memory constraint, not a statistical one. Data parallelism does not shrink any of those arrays on a single device: it replicates them and splits the examples. Model parallelism is the cut that shrinks them. A matrix that does not fit is split by rows or by columns, each device computes a piece of the activation, and the forward pass gathers those pieces before the next layer. The unbiasedness argument applies to replicas that see different data. It does not apply to a shard that multiplied by an activation from a stale step.</p>
       <div class="example">
         <p class="box-label">Example</p>
         <h3>Variance falls, communication does not</h3>
-        <p>Suppose one device’s mini-batch gradient has variance \(\sigma^2\) about \(\nabla J\), and \(r\) devices draw independent batches of the same size. The average has variance \(\sigma^2 / r\). Going from 1 device to 8 divides the gradient noise by 8 and multiplies the number of examples per step by 8. The vector that must be summed across devices is still the size of \(\theta\). If \(\theta\) is \(10^{8}\) parameters and each step waits on that all-reduce, the step time stops falling long before the variance does. Overlapping the reduction with the next forward pass hides some of the wait. Quantising the vector, or reducing only the rows a sparse batch touched, shrinks the wait. Neither changes the expectation in Proof 12.1. An asynchronous device that steps on a \(\theta\) already moved by the others estimates \(\nabla J\) at the old point. The bias is the change in the gradient over that delay, and it grows when the learning rate is large or the straggler is slow.</p>
+        <p>One device’s gradient has variance \(\sigma^2\). The model has \(10^8\) parameters, or 400 MB in single precision.</p>
+        <table class="math-table">
+          <thead><tr><th>Devices</th><th>Examples per step</th><th>Gradient variance</th><th>Sent per device per step</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>\(B\)</td><td>\(\sigma^2\)</td><td>none</td></tr>
+            <tr><td>8</td><td>\(8B\)</td><td>\(\sigma^2/8\)</td><td>about 700 MB</td></tr>
+            <tr><td>64</td><td>\(64B\)</td><td>\(\sigma^2/64\)</td><td>about 790 MB</td></tr>
+          </tbody>
+        </table>
+        <p>A ring all-reduce sends \(2(r-1)/r\) times the gradient size from each device, which approaches twice the gradient. So communication per step is nearly constant, while computation per step stays fixed on each device. Adding devices lowers variance. It speeds up training only while lower variance lets you take larger steps.</p>
       </div>
 
       <h2 id="sec-vision"><span class="sec-num">12.2</span> Computer vision</h2>
+      <p class="question">What changes between a class label, a set of boxes, and a label at every pixel, and what does pooling throw away before the head sees it?</p>
       <p>Image tasks differ in the shape of the output more than in the first layers. Classification emits one distribution over labels, built from a convolutional stack whose last map has been pooled over space. Detection emits a variable set of boxes and labels. Segmentation emits a label per pixel, so the stack must restore spatial resolution, by a learned upsampling or by keeping skip connections from early maps. A keypoint heatmap is a dense output with a different loss.</p>
       <p>The shared inductive bias is Chapter 9: local detectors, tied across the grid, followed by enough depth that the receptive field covers the object. The failures that remain are the ones the bias does not cover. A class that depends on a small object in a large scene needs the early resolution that pooling threw away. A class that depends on counting needs a representation that did not max-pool the count into a single bit. Looking at those errors is the methodology of Chapter 11 applied to a conv net.</p>
       <figure class="diagram">
@@ -154,6 +188,7 @@
       </div>
 
       <h2 id="sec-speech"><span class="sec-num">12.3</span> Speech recognition</h2>
+      <p class="question">How can a loss score a label string when nobody marked where each character started?</p>
       <p>Speech is a sequence whose alignment to phonemes or characters is not given at the sample level. The classical pipeline cut the waveform into frames, modelled each frame, and then decoded a path with a language model. A deep model can replace the frame classifier and leave the decoder, or it can emit a character sequence directly and let a differentiable alignment — a forward-backward over blank-augmented paths, or an attention decoder — absorb the unknown timing.</p>
       <p>The input grid is either the waveform or a time-frequency image. A convolutional front end on that image is the same equivariance argument as in vision, along time and frequency. A recurrent or attention layer then carries identities that last longer than a frame: a vowel, a word, a speaker trait one may or may not have wanted the model to use. Speaker dependence is a reminder that a lower error can be a model that memorised a nuisance. The test set has to contain speakers, channels, and noise the training speakers did not.</p>
       <figure class="diagram">
@@ -182,19 +217,39 @@
         <figcaption>The waveform is sliced into many more frames than there are phonemes or characters. Any one alignment is a guess. A loss that sums the probability of every alignment that collapses to the right label does not need the guess to be given.</figcaption>
       </figure>
       <p>The classical system forced the guess. A frame classifier emitted a distribution over phonetic states, and a hidden Markov model summed paths, with a language model contributing transition scores. Replacing only the frame classifier with a network keeps that sum and inherits its alignments. Emitting characters directly asks the network to define the path. One way is the encoder–decoder of Chapter 10, which learns the alignment as attention weights. Another introduces a blank symbol and says two paths are the same label when deleting blanks and collapsing repeats leaves the same string. The probability of a label is the sum of the probabilities of those paths, and that sum is a forward recursion of the same shape as the Markov one, differentiable in the network that scores each frame. The training signal is the label string. Nobody has to mark where each character started.</p>
+      <p><strong>The CTC recursion.</strong> Let the network output \(y_t(c)\), the probability of character \(c\) (or blank) at frame \(t\). Insert blanks around every character of the label to get \(\ell'\); for “ab” this is \((-, a, -, b, -)\). Let \(\alpha_t(s)\) be the total probability of all paths that have reached position \(s\) of \(\ell'\) after \(t\) frames. Then</p>
+      \[ \alpha_t(s) = y_t(\ell'_s)\,A_t(s), \]
+      \[ A_t(s) = \begin{cases} \alpha_{t-1}(s) + \alpha_{t-1}(s-1) &amp; \ell'_s \text{ blank or } \ell'_s = \ell'_{s-2}, \\ \alpha_{t-1}(s) + \alpha_{t-1}(s-1) + \alpha_{t-1}(s-2) &amp; \text{otherwise.} \end{cases} \]
+      <p>A path may stay, move on by one, or skip a blank between two <em>different</em> characters. Between repeated characters the blank is required, or they would merge. Start with \(\alpha_1(1) = y_1(-)\) and \(\alpha_1(2) = y_1(\ell'_2)\). The label probability is the sum of the last two entries at the final frame. The cost is proportional to frames × label length, although the number of paths grows exponentially.</p>
+      <p><strong>By hand.</strong> Label “a”, two frames, and \(y_t(a) = 0.6\), \(y_t(-) = 0.4\) at both. The paths that collapse to “a” are \(aa\), \(a-\) and \(-a\): \(0.36 + 0.24 + 0.24 = 0.84\).</p>
       <p>A spectrogram is a grid in time and frequency, obtained by a short windowed transform of the waveform. Locality in that grid is real: a formant is a ridge, a plosive is a short vertical event. A convolution along both axes is the right prior for those. It is the wrong prior for speaker identity, which is closer to a global property of the utterance. If the training speakers and the test speakers are the same people, a model can lower the error by recognising the person. A split by speaker, not by random frames, is what makes that strategy fail on the validation set.</p>
 
       <h2 id="sec-nlp"><span class="sec-num">12.4</span> Natural language processing</h2>
+      <p class="question">Why is a table of token triples mostly empty, and what does an embedding share that the table cannot?</p>
       <p>Tokens are discrete, and the first layer of a language model is an embedding that the rest of the network treats as a vector. An \(n\)-gram model is the baseline: the next token is a table of counts given the previous \(n-1\) tokens, and the table is mostly zeros. A neural language model replaces the table by a function of the embeddings, so that “cat sat” and “dog sat” can share statistical strength. The function may be a feedforward window, a recurrent net, or a convolution over the token axis.</p>
       <p>Machine translation is the sequence-to-sequence problem of Chapter 10. Tagging is a label at each token, often bidirectional because the whole sentence is available. The metric is rarely the token log-likelihood one trained. A translation is judged by a comparison to references, a tagger by span accuracy. Chapter 11’s warning applies directly: early stopping on the surrogate will keep a model the metric does not prefer. Subword vocabularies, shared across languages or not, are a hyperparameter of the input representation, and they decide whether a rare word is a single vector or a composition the model has to learn.</p>
       <div class="example">
         <p class="box-label">Example</p>
         <h3>A table that is almost empty</h3>
-        <p>A vocabulary of \(10^{4}\) words makes a trigram table of \(10^{12}\) cells, one count for each triple. A corpus of \(10^{8}\) tokens fills a vanishing fraction of them. The maximum-likelihood trigram assigns probability zero to any triple it did not see, so the model is smoothed by backing off to shorter histories. Even then, “cat sat on” and “dog sat on” share nothing unless those exact strings occurred: the table has no notion that cat and dog are similar contexts for sat. An embedding \(e(w) \in \mathbb{R}^{d}\) with \(d\) around a few hundred stores \(10^{4} d\) numbers, not \(10^{12}\). The next-token distribution is a softmax of a function of \(e(w_{t-n+1}), \ldots, e(w_t)\). If the function is continuous, a context near one it has seen gets a nearby prediction. That sharing is the entire gain over the table. It is not a gain if the function ignores the embeddings and memorizes indices, which a wide enough network on a small corpus will do. The baseline to beat is the smoothed \(n\)-gram on the same split, not a uniform guess.</p>
+        <p>A vocabulary of \(10^4\) words has \(10^{12}\) possible triples. A corpus of \(10^8\) tokens contains at most \(10^8\) of them, or 0.01%.</p>
+        <ul class="clean">
+          <li><strong>Trigram table:</strong> gives probability 0 to every unseen triple, so it must back off to shorter histories. “cat sat on” tells it nothing about “dog sat on”.</li>
+          <li><strong>Embeddings:</strong> with \(d = 300\) they store \(3\times10^6\) numbers. If “cat” and “dog” have similar vectors, a continuous model gives them similar predictions.</li>
+        </ul>
+        <p>Sharing between similar words is the gain. The baseline to beat is a well-smoothed \(n\)-gram model on the same split.</p>
       </div>
       <p>The output of a language model is a distribution over the next token, and the training loss is the negative log probability of the token that occurred. At test time one may want a sample, or the mode, or a beam of partial strings whose total log probability is high. Beam search keeps the \(B\) best prefixes at each length and extends those. It is not the maximum of the sum over all strings, and a larger beam is not monotonically better once the training objective and the search objective differ. Length normalisation — dividing the log probability by the length, or by a power of it — exists because a sum of negative numbers prefers short strings. That factor is a hyperparameter, scored on the translation metric, not on the token loss.</p>
+      <h3>Large language models</h3>
+      <p>Most current language models are stacks of the causal transformer blocks of <a href="ch10.html#sec-transformer">section 10.13</a>. Their life has three stages.</p>
+      <p><strong>Tokenising.</strong> Text is split into subwords. Byte-pair encoding starts from single bytes or characters and repeatedly merges the most frequent adjacent pair, until the vocabulary reaches a chosen size. Common words become one token and rare words become several.</p>
+      <p><strong>Pretraining</strong> minimises the average negative log-likelihood of the next token over a large corpus:</p>
+      \[ J(\theta) = -\frac1n\sum_{t=1}^{n}\log p_\theta(x_t \mid x_1, \dots, x_{t-1}). \]
+      <p>Its exponential \(e^J\) is the <strong>perplexity</strong>. A model that is uniform over \(k\) choices has perplexity \(k\). Empirically, held-out loss falls as a smooth power law in parameters, data and computation. For a fixed amount of computation, parameters and tokens should grow together (Hoffmann et al., 2022).</p>
+      <p><strong>Adapting.</strong> The pretrained model is fine-tuned on examples of the desired behaviour, and often on human preferences between pairs of outputs. A cheap variant, <strong>LoRA</strong>, freezes each weight matrix \(W\) and learns only a low-rank change \(W + UV^\top\), with \(U, V\) of rank \(r\). A \(4096\times4096\) matrix has 16.8 million entries; at \(r = 8\) the update has 65,536.</p>
+      <p><strong>Sampling.</strong> A temperature \(\tau\) divides the logits before the softmax. \(\tau &lt; 1\) sharpens the distribution and \(\tau \to 0\) picks the most likely token. Nucleus sampling draws from the smallest set of tokens whose total probability exceeds a threshold, which cuts off the unreliable tail.</p>
 
       <h2 id="sec-other-app"><span class="sec-num">12.5</span> Other applications</h2>
+      <p class="question">Which split makes a validation number describe next week, and which column makes that number a copy of the label?</p>
       <p>Recommendation, reinforcement learning, and scientific measurements reuse the same pieces with a different likelihood. A recommender predicts a click or a rating from a pair of embeddings. The loss is a classification or regression loss. The distinctive bug is leakage: a feature that contains the future, or a random split that puts the same user on both sides of the cut, produces a number that will not survive contact with next week’s data. The fix is a split that matches the deployment, which is a Chapter 11 decision, not a new architecture.</p>
       <p>A policy network maps a state to an action and is trained from a reward that arrives late. The gradient estimate is noisier than a supervised mini-batch, and the data distribution depends on the policy one is changing. Neither fact changes back-propagation through the network. Both facts change how much one should trust a single learning curve. In the sciences — a density, a force, a diagnosis — the output layer should be a distribution one is willing to report, and the input layer should respect whatever grid or symmetry the measurement has. The chapters after this one are what to do when that distribution is itself a complicated latent-variable model rather than a softmax.</p>
       <div class="example">
@@ -202,6 +257,47 @@
         <h3>A split that sees the future</h3>
         <p>A recommender is scored by predicting whether a user clicks. The rows are shuffled and cut 80/20. The same user, and often the same session, lands on both sides. A feature “number of clicks by this user today” then contains clicks from the test side, or a model can identify the user and repeat their historical rate. Validation accuracy is high. Next week, on users and sessions that did not exist when the model was fit, the feature is either missing or computed only from the past, and the accuracy falls to the baseline that predicts the global click rate. The split that matches deployment is by time: train on logs before a cutoff, validate on logs after it, and build every feature from events that precede the click being predicted. That is a change in the data pipeline. No architecture compensates for a column that contains the label.</p>
       </div>
+
+      <div class="remark" id="sec-summary">
+        <p class="box-label">Summary</p>
+        <h3>What to remember</h3>
+        <ul class="clean">
+          <li>Averaging gradients over devices keeps them unbiased and divides the variance by the number of devices.</li>
+          <li>Vision tasks share early layers and differ in the output head.</li>
+          <li>CTC sums over all alignments with a recursion linear in the number of frames.</li>
+          <li>A language model is trained on next-token cross-entropy, and perplexity is its exponential.</li>
+          <li>The validation split must match deployment: by time, by user or by speaker.</li>
+        </ul>
+      </div>
+
+      <h2 id="sec-exercises">Exercises</h2>
+      <p>Work each one on paper before you open the solution.</p>
+      <details class="proof" id="ex-1">
+        <summary><span class="box-label">Exercise 1</span><span class="proof-name">A language model has loss 2.0 nats per token. What is its perplexity? How many bits per token?</span></summary>
+        <div class="proof-body">
+          <p>\(e^2 \approx 7.39\), and \(2/\log 2 \approx 2.89\) bits.</p>
+        </div>
+      </details>
+      <details class="proof" id="ex-2">
+        <summary><span class="box-label">Exercise 2</span><span class="proof-name">Compute the CTC probability of the label “aa” in three frames with \(y_t(a) = 0.6\) and \(y_t(-) = 0.4\).</span></summary>
+        <div class="proof-body">
+          <p>A blank must separate the repeated characters, so the only path is \(a-a\): \(0.6\cdot0.4\cdot0.6 = 0.144\).</p>
+        </div>
+      </details>
+      <details class="proof" id="ex-3">
+        <summary><span class="box-label">Exercise 3</span><span class="proof-name">Logits \((2, 1, 0)\). Give the top probability at \(\tau = 1\) and \(\tau = 0.5\).</span></summary>
+        <div class="proof-body">
+          <p>At \(\tau = 1\): \(7.39/11.11 = 0.665\). At \(\tau = 0.5\) the logits are \((4, 2, 0)\): \(54.6/63.0 = 0.867\).</p>
+        </div>
+      </details>
+
+      <h2 id="sec-reading">Further reading</h2>
+      <ul class="clean">
+        <li>Graves et al. (2006): connectionist temporal classification.</li>
+        <li>Sennrich, Haddow and Birch (2016): subword units by byte-pair encoding.</li>
+        <li>Hoffmann et al. (2022), <em>Training Compute-Optimal Large Language Models</em>.</li>
+        <li>Hu et al. (2022), <em>LoRA</em>.</li>
+      </ul>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 12, <a href="https://www.deeplearningbook.org/contents/applications.html">deeplearningbook.org/contents/applications.html</a>.</p>
       <nav class="pager" aria-label="Chapter">
