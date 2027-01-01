@@ -73,12 +73,19 @@
         <li><a href="#sec-continuous">3.12 Continuous variables</a></li>
         <li><a href="#sec-information">3.13 Information</a></li>
         <li><a href="#sec-graphs">3.14 Structured models</a></li>
+        <li><a href="#sec-exercises">Exercises</a></li>
       </ol>
     </nav>
     <main id="content">
       <p class="kicker">Chapter 3</p>
       <h1>Probability and information theory</h1>
       <p class="lede">A trained network is a function. The reason for preferring one function over another is a statement about how probable the data are, or about how much uncertainty the prediction leaves. This chapter fixes those statements.</p>
+
+      <div class="note">
+        <p class="box-label">Before and after</p>
+        <p><strong>You need</strong> sums, integrals and <a href="ch02.html#proof-spectral">the spectral theorem</a> for the multivariate Gaussian.</p>
+        <p><strong>You will be able to</strong> move between joint, marginal and conditional distributions, prove that KL divergence is nonnegative, and compute the Gaussian KL used by variational autoencoders.</p>
+      </div>
 
       <div class="definition" id="def-notation">
         <p class="box-label">Notation</p>
@@ -92,12 +99,12 @@
       </div>
 
       <h2 id="sec-why"><span class="sec-num">3.1</span> Why probability</h2>
-      <p>Which of the three reasons for writing a number between 0 and 1 is the one a network training loop is usually in?</p>
+      <p class="question">Which of the three reasons for writing a number between 0 and 1 is the one a network training loop is usually in?</p>
       <p>Three different situations produce a number between 0 and 1, and the same algebra serves all three. The data really are random, as with a noisy measurement. The data are fixed but incomplete, so a probability encodes what the model has not pinned down. Or the model is a device that emits probabilities because the loss we intend to minimise — log-likelihood — is written in that language. Deep learning spends most of its time in the third situation. A softmax layer is not a claim that the world sampled a label from that vector. It is a convenient, differentiable family of distributions over a finite set.</p>
-      <p>The rules below are the Kolmogorov rules for a discrete space, stated without the measure-theoretic packaging. The continuous case is the same arithmetic with densities, and the one place a Jacobian appears is the Gaussian integral in <a href="#proof-gaussian-norm">Proof 3.5</a>.</p>
+      <p>The rules below are the Kolmogorov rules for a discrete space, stated without the measure-theoretic packaging. The continuous case is the same arithmetic with densities, and the one place a Jacobian appears is the Gaussian integral in <a href="#proof-gaussian-norm">Theorem 3.5</a>.</p>
 
       <h2 id="sec-rv"><span class="sec-num">3.2</span> Random variables</h2>
-      <p>What is the difference between the variable and one of its values?</p>
+      <p class="question">What is the difference between the variable and one of its values?</p>
       <div class="definition" id="def-rv">
         <p class="box-label">Definition</p>
         <h3>Random variable</h3>
@@ -105,7 +112,7 @@
       </div>
 
       <h2 id="sec-distributions"><span class="sec-num">3.3</span> Probability distributions</h2>
-      <p>What has to sum or integrate to 1, and why may a density itself exceed 1?</p>
+      <p class="question">What has to sum or integrate to 1, and why may a density itself exceed 1?</p>
       <div class="definition" id="def-pmf">
         <p class="box-label">Definition</p>
         <h3>Mass and density</h3>
@@ -114,7 +121,7 @@
       <p>Notation in the rest of Part I follows the usual compromise. \(P\) is a mass function or a probability of an event. \(p\) is a density, or a distribution when the distinction does not matter. Parameters sit after a semicolon or under the distribution’s name: \(p(x; \theta)\) is the density of \(x\) when the parameter is \(\theta\), and it is not a conditional distribution over a random \(\theta\). Conditional distributions use a bar, as in the next sections. The distinction becomes the difference between maximum likelihood and a posterior in <a href="ch05.html#sec-bayesian">Chapter 5</a>.</p>
 
       <h2 id="sec-marginal"><span class="sec-num">3.4</span> Marginal probability</h2>
-      <p>How do you throw away a variable you wrote into the joint, and why is that sum often the expensive one?</p>
+      <p class="question">How do you throw away a variable you wrote into the joint, and why is that sum often the expensive one?</p>
       <p>The distribution of one coordinate, ignoring the others, is the <strong>marginal</strong>. For discrete variables,</p>
       \[
         P(x) = \sum_y P(x, y).
@@ -131,7 +138,7 @@
       </div>
 
       <h2 id="sec-conditional"><span class="sec-num">3.5</span> Conditional probability</h2>
-      <p>Once one variable is known, how is the joint renormalised into a distribution on what remains?</p>
+      <p class="question">Once one variable is known, how is the joint renormalised into a distribution on what remains?</p>
       <div class="definition" id="def-conditional">
         <p class="box-label">Definition</p>
         <h3>Conditional probability</h3>
@@ -153,13 +160,21 @@
       </div>
 
       <h2 id="sec-chain"><span class="sec-num">3.6</span> The chain rule</h2>
-      <p>How does a joint over many variables factor into one marginal and a sequence of conditionals?</p>
+      <p class="question">How does a joint over many variables factor into one marginal and a sequence of conditionals?</p>
       <p>Rearranging the definition gives \(P(x, y) = P(x \mid y)\,P(y) = P(y \mid x)\,P(x)\). For more than two variables the same step iterates. The order of the variables is a choice; each order is a different factorisation of the same joint.</p>
 
+      <div class="theorem" id="thm-chain-rule">
+        <p class="box-label">Theorem 3.1</p>
+        <h3>Chain rule</h3>
+        <p>For discrete variables, and equally for densities,</p>
+        \[
+          P(x_1, \ldots, x_n) = P(x_1) \prod_{i=2}^{n} P(x_i \mid x_1, \ldots, x_{i-1}).
+        \]
+      </div>
       <details class="proof" id="proof-chain-rule">
         <summary>
           <span class="box-label">Proof 3.1</span>
-          <span class="proof-name">Chain rule</span>
+          <span class="proof-name">Induct, treating the first \(n-1\) variables as one</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -168,10 +183,6 @@
             <a rel="used-by" href="ch16.html#proof-chain-ci">a chain blocks a path</a>
           </p>
         </div>
-        <p>For discrete variables, and equally for densities,</p>
-        \[
-          P(x_1, \ldots, x_n) = P(x_1) \prod_{i=2}^{n} P(x_i \mid x_1, \ldots, x_{i-1}).
-        \]
         <ol class="steps">
           <li>The case \(n = 1\) is the empty product. The case \(n = 2\) is the definition of conditional probability, rearranged, and it requires \(P(x_1) &gt; 0\) on the values we care about.</li>
           <li>Write \(P(x_1, \ldots, x_n) = P(x_n \mid x_1, \ldots, x_{n-1})\, P(x_1, \ldots, x_{n-1})\) by the same definition, with the first \(n-1\) variables treated as one bundle.</li>
@@ -182,7 +193,7 @@
       <p>A directed graphical model, later in this chapter, is a chain rule in which many of the conditionings are dropped because the missing variables were assumed irrelevant.</p>
 
       <h2 id="sec-independence"><span class="sec-num">3.7</span> Independence and conditional independence</h2>
-      <p>When does knowing one variable leave the distribution of another unchanged, and why is that different from the same statement given a third variable?</p>
+      <p class="question">When does knowing one variable leave the distribution of another unchanged, and why is that different from the same statement given a third variable?</p>
       <div class="definition" id="def-independence">
         <p class="box-label">Definition</p>
         <h3>Independence</h3>
@@ -195,17 +206,24 @@
       </div>
 
       <h2 id="sec-expectation"><span class="sec-num">3.8</span> Expectation, variance, and covariance</h2>
-      <p>What average does a random variable have, and which identity computes its variance from two raw moments?</p>
+      <p class="question">What average does a random variable have, and which identity computes its variance from two raw moments?</p>
       <div class="definition" id="def-expectation">
         <p class="box-label">Definition</p>
         <h3>Expectation</h3>
         <p>The expectation of a function \(f\) of a discrete random variable is \(\mathbb{E}[f(X)] = \sum_x f(x)\,P(x)\). For a density, replace the sum by \(\int f(x)\,p(x)\,dx\). The expectation may fail to exist if the sum or integral does not converge absolutely.</p>
       </div>
 
+      <div class="theorem" id="thm-linearity">
+        <p class="box-label">Theorem 3.2</p>
+        <h3>Linearity of expectation</h3>
+        <p>For constants \(a, b\) and random variables \(X, Y\) whose expectations exist,</p>
+        \[ \mathbb{E}[aX + bY] = a\,\mathbb{E}[X] + b\,\mathbb{E}[Y], \]
+        <p>whether or not \(X\) and \(Y\) are independent.</p>
+      </div>
       <details class="proof" id="proof-linearity">
         <summary>
           <span class="box-label">Proof 3.2</span>
-          <span class="proof-name">Linearity of expectation</span>
+          <span class="proof-name">Split the double sum and marginalise</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -218,9 +236,6 @@
             <a rel="used-by" href="ch17.html#proof-importance">importance sampling</a>
           </p>
         </div>
-        <p>For constants \(a, b\) and random variables \(X, Y\) whose expectations exist,</p>
-        \[ \mathbb{E}[aX + bY] = a\,\mathbb{E}[X] + b\,\mathbb{E}[Y], \]
-        <p>whether or not \(X\) and \(Y\) are independent.</p>
         <ol class="steps">
           <li>In the discrete case, expand the joint: \(\mathbb{E}[aX + bY] = \sum_{x,y} (ax + by)\,P(x, y)\).</li>
           <li>Split the sum. \(\sum_{x,y} x\,P(x, y) = \sum_x x\,P(x)\) because summing out \(y\) is marginalisation. The same holds for \(y\).</li>
@@ -234,18 +249,20 @@
         <p class="box-label">Definition</p>
         <h3>Variance and covariance</h3>
         <p>When the second moment exists,</p>
-        \[
-          \operatorname{Var}(X) = \mathbb{E}\bigl[(X - \mathbb{E} X)^2\bigr],
-          \qquad
-          \operatorname{Cov}(X, Y) = \mathbb{E}\bigl[(X - \mathbb{E} X)(Y - \mathbb{E} Y)\bigr].
-        \]
+      \[ \operatorname{Var}(X) = \mathbb{E}\bigl[(X - \mathbb{E} X)^2\bigr], \]
+      \[ \operatorname{Cov}(X, Y) = \mathbb{E}\bigl[(X - \mathbb{E} X)(Y - \mathbb{E} Y)\bigr]. \]
         <p>The standard deviation is \(\sqrt{\operatorname{Var}(X)}\). For a random vector the covariance is the matrix \(\operatorname{Cov}(X) = \mathbb{E}\bigl[(X - \mathbb{E} X)(X - \mathbb{E} X)^\top\bigr]\), which is symmetric and positive semi-definite.</p>
       </div>
 
+      <div class="theorem" id="thm-variance">
+        <p class="box-label">Theorem 3.3</p>
+        <h3>Computational identity for the variance</h3>
+        \[ \operatorname{Var}(X) = \mathbb{E}[X^2] - \mathbb{E}[X]^2. \]
+      </div>
       <details class="proof" id="proof-variance">
         <summary>
           <span class="box-label">Proof 3.3</span>
-          <span class="proof-name">Computational identity for the variance</span>
+          <span class="proof-name">Expand the square</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -253,6 +270,7 @@
             <a rel="uses" href="#proof-linearity">linearity of expectation</a>
           </p>
           <p><span class="link-label">Used by</span>
+            <a rel="used-by" href="#proof-gaussian-kl">KL between Gaussians</a>
             <a rel="used-by" href="ch05.html#proof-bias-variance">bias–variance</a>
             <a rel="used-by" href="ch07.html#proof-bagging-variance">ensemble variance</a>
             <a rel="used-by" href="ch08.html#proof-xavier">initialisation scale</a>
@@ -266,10 +284,16 @@
         </div>
       </details>
 
+      <div class="theorem" id="thm-covariance-bound">
+        <p class="box-label">Theorem 3.4</p>
+        <h3>Covariance is at most the product of standard deviations</h3>
+        <p>If the variances are finite,</p>
+        \[ \bigl|\operatorname{Cov}(X, Y)\bigr| \le \sqrt{\operatorname{Var}(X)\,\operatorname{Var}(Y)}. \]
+      </div>
       <details class="proof" id="proof-covariance-bound">
         <summary>
           <span class="box-label">Proof 3.4</span>
-          <span class="proof-name">Covariance is at most the product of standard deviations</span>
+          <span class="proof-name">\(\mathbb{E}[UV]\) is an inner product</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -277,8 +301,6 @@
             <a rel="uses" href="ch02.html#proof-cauchy-schwarz">Cauchy–Schwarz</a>
           </p>
         </div>
-        <p>If the variances are finite,</p>
-        \[ \bigl|\operatorname{Cov}(X, Y)\bigr| \le \sqrt{\operatorname{Var}(X)\,\operatorname{Var}(Y)}. \]
         <ol class="steps">
           <li>Let \(U = X - \mathbb{E} X\) and \(V = Y - \mathbb{E} Y\). Then \(\operatorname{Cov}(X, Y) = \mathbb{E}[UV]\), \(\operatorname{Var}(X) = \mathbb{E}[U^2]\), and \(\operatorname{Var}(Y) = \mathbb{E}[V^2]\).</li>
           <li>The product \(\langle U, V \rangle = \mathbb{E}[UV]\) is an inner product on the vector space of square-integrable random variables, up to identifying variables that agree almost surely. It is bilinear, symmetric, and \(\langle U, U \rangle \ge 0\).</li>
@@ -291,11 +313,11 @@
       <div class="example">
         <p class="box-label">Example</p>
         <h3>A fair bit</h3>
-        <p>Let \(X \in \{0, 1\}\) with \(P(X=1) = \phi\). Then \(X^2 = X\), so \(\mathbb{E}[X^2] = \mathbb{E}[X] = \phi\). Proof 3.3 gives \(\operatorname{Var}(X) = \phi - \phi^2 = \phi(1-\phi)\). At \(\phi = \tfrac{1}{2}\) the variance is \(\tfrac{1}{4}\). At \(\phi = 0\) or \(\phi = 1\) the variance is 0: the variable is a constant, and the second moment has nothing left to vary. The identity did not assume a second copy of \(X\). It only used linearity on \(X^2\), \(X\), and the constant \(\phi^2\).</p>
+        <p>Let \(X \in \{0, 1\}\) with \(P(X=1) = \phi\). Then \(X^2 = X\), so \(\mathbb{E}[X^2] = \mathbb{E}[X] = \phi\). <a href="#proof-variance">Theorem 3.3</a> gives \(\operatorname{Var}(X) = \phi - \phi^2 = \phi(1-\phi)\). At \(\phi = \tfrac{1}{2}\) the variance is \(\tfrac{1}{4}\). At \(\phi = 0\) or \(\phi = 1\) the variance is 0: the variable is a constant, and the second moment has nothing left to vary. The identity did not assume a second copy of \(X\). It only used linearity on \(X^2\), \(X\), and the constant \(\phi^2\).</p>
       </div>
 
       <h2 id="sec-families"><span class="sec-num">3.9</span> Common distributions</h2>
-      <p>Which few families are enough for an output layer, and what does each one force the loss to be?</p>
+      <p class="question">Which few families are enough for an output layer, and what does each one force the loss to be?</p>
       <p>A small catalogue covers most output layers and most noise models in Part I.</p>
       <ul class="clean">
         <li><strong>Bernoulli.</strong> A bit \(X \in \{0, 1\}\) with \(P(X = 1) = \phi\). Then \(\mathbb{E}[X] = \phi\) and \(\operatorname{Var}(X) = \phi(1-\phi)\). A sigmoid unit parameterises \(\phi\).</li>
@@ -311,13 +333,19 @@
         <li><strong>Exponential and Laplace.</strong> The exponential density \(\mathbf{1}_{x \ge 0}\, \lambda e^{-\lambda x}\) is a simple model of a positive waiting time. The Laplace density \((2b)^{-1} \exp(-|x-\mu|/b)\) has heavier tails than a Gaussian and a nondifferentiable peak; an \(L^1\) penalty is the negative log of a Laplace prior.</li>
         <li><strong>Dirac.</strong> A point mass at \(\mu\). It is the limit of a Gaussian whose variance tends to zero, and it is the distribution a deterministic network output implicitly uses when the loss is not written as a likelihood.</li>
         <li><strong>Mixture.</strong> \(p(x) = \sum_i c_i\, p_i(x)\) with \(c_i \ge 0\) and \(\sum_i c_i = 1\). A mixture of Gaussians can place mass on several modes. The latent component index is a discrete random variable that has been marginalised.</li>
-        <li><strong>Empirical.</strong> Given sample \(x^{(1)}, \ldots, x^{(m)}\), the empirical distribution puts mass \(1/m\) on each sample point, with ties adding. Maximum likelihood on a finite set is a divergence from this distribution; that is <a href="ch05.html#proof-mle-kl">Proof 5.4</a>.</li>
+        <li><strong>Empirical.</strong> Given sample \(x^{(1)}, \ldots, x^{(m)}\), the empirical distribution puts mass \(1/m\) on each sample point, with ties adding. Maximum likelihood on a finite set is a divergence from this distribution; that is <a href="ch05.html#proof-mle-kl">Theorem 5.4</a>.</li>
       </ul>
 
+      <div class="theorem" id="thm-gaussian-norm">
+        <p class="box-label">Theorem 3.5</p>
+        <h3>The Gaussian density integrates to one</h3>
+        <p>For positive definite \(\Sigma \in \mathbb{R}^{n\times n}\),</p>
+        \[ \int_{\mathbb{R}^n} \exp\Bigl(-\tfrac12 (x-\mu)^\top \Sigma^{-1}(x-\mu)\Bigr)dx = (2\pi)^{n/2}(\det\Sigma)^{1/2}. \]
+      </div>
       <details class="proof" id="proof-gaussian-norm">
         <summary>
           <span class="box-label">Proof 3.5</span>
-          <span class="proof-name">The Gaussian density integrates to one</span>
+          <span class="proof-name">Rotate to independent coordinates</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -327,14 +355,9 @@
         </div>
         <ol class="steps">
           <li>Translate \(x\) by \(\mu\). The integral is unchanged, so take \(\mu = 0\). The covariance \(\Sigma\) is symmetric positive definite.</li>
-          <li>By the spectral theorem, as packaged in <a href="ch02.html#proof-det-eigenvalues">Proof 2.8</a>, \(\Sigma = Q \Lambda Q^\top\) with \(\lambda_i &gt; 0\) and \(\det \Sigma = \prod_i \lambda_i\). Then \(\Sigma^{-1} = Q \Lambda^{-1} Q^\top\) and \(x^\top \Sigma^{-1} x = z^\top \Lambda^{-1} z\) for \(z = Q^\top x\).</li>
+          <li>By the spectral theorem, as packaged in <a href="ch02.html#proof-det-eigenvalues">Theorem 2.9</a>, \(\Sigma = Q \Lambda Q^\top\) with \(\lambda_i &gt; 0\) and \(\det \Sigma = \prod_i \lambda_i\). Then \(\Sigma^{-1} = Q \Lambda^{-1} Q^\top\) and \(x^\top \Sigma^{-1} x = z^\top \Lambda^{-1} z\) for \(z = Q^\top x\).</li>
           <li>The change of variables \(z = Q^\top x\) has Jacobian determinant \(\pm 1\), because \(Q\) is orthogonal. The quadratic form separates across coordinates:
-            \[
-              \int \exp\bigl(-\tfrac12 x^\top \Sigma^{-1} x\bigr)\, dx
-              = \prod_{i=1}^n \int_{-\infty}^{\infty} \exp\bigl(-z_i^2 / (2\lambda_i)\bigr)\, dz_i
-              = \prod_{i=1}^n \sqrt{2\pi \lambda_i}
-              = (2\pi)^{n/2} (\det \Sigma)^{1/2}.
-            \]
+            \[ \begin{aligned} \int \exp\bigl(-\tfrac12 x^\top \Sigma^{-1} x\bigr)\, dx &= \prod_{i=1}^n \int_{-\infty}^{\infty} \exp\bigl(-z_i^2 / (2\lambda_i)\bigr)\, dz_i  \\ &= \prod_{i=1}^n \sqrt{2\pi \lambda_i} = (2\pi)^{n/2} (\det \Sigma)^{1/2}. \end{aligned} \]
           </li>
           <li>Dividing by that constant produces a density. The one-dimensional integral \(\int e^{-z^2/(2\lambda)}\,dz = \sqrt{2\pi \lambda}\) is the standard Gaussian integral after the substitution \(z = \sqrt{\lambda}\,u\).</li>
         </ol>
@@ -342,12 +365,12 @@
       </details>
 
       <h2 id="sec-functions"><span class="sec-num">3.10</span> Sigmoid and softplus</h2>
-      <p>How do you turn an unconstrained number into a probability, or into a positive scale, without the optimiser having to stay inside that set?</p>
+      <p class="question">How do you turn an unconstrained number into a probability, or into a positive scale, without the optimiser having to stay inside that set?</p>
       <p>Two scalar functions turn an unconstrained number into something a distribution can use. The <strong>logistic sigmoid</strong> is</p>
       \[
         \sigma(t) = \frac{1}{1 + e^{-t}} = \frac{e^{t}}{e^{t} + 1}.
       \]
-      <p>It maps \(\mathbb{R}\) onto \((0, 1)\), so it can be a Bernoulli parameter. Its derivative is \(\sigma(t)\,(1 - \sigma(t))\), which is small when \(\sigma(t)\) saturates near 0 or 1. The second expression is a two-class softmax: \(\sigma(t) = \operatorname{softmax}(t, 0)_1\). That identity is the bridge from <a href="ch05.html#proof-softmax">Proof 5.5</a> to logistic regression.</p>
+      <p>It maps \(\mathbb{R}\) onto \((0, 1)\), so it can be a Bernoulli parameter. Its derivative is \(\sigma(t)\,(1 - \sigma(t))\), which is small when \(\sigma(t)\) saturates near 0 or 1. The second expression is a two-class softmax: \(\sigma(t) = \operatorname{softmax}(t, 0)_1\). That identity is the bridge from <a href="ch05.html#proof-softmax">Theorem 5.5</a> to logistic regression.</p>
       <p>The <strong>softplus</strong> is \(\zeta(t) = \log(1 + e^{t})\). It is a smooth approximation to \(\max(t, 0)\), and \(\zeta'(t) = \sigma(t)\). A positive scale parameter is sometimes written \(e^{t}\) or \(\zeta(t)\) so that an unconstrained optimiser cannot step onto a negative variance.</p>
       <div class="example">
         <p class="box-label">Example</p>
@@ -356,13 +379,21 @@
       </div>
 
       <h2 id="sec-bayes"><span class="sec-num">3.11</span> Bayes’ rule</h2>
-      <p>How do you reverse a conditional, and what stays unknown until the marginal of the evidence is computed?</p>
+      <p class="question">How do you reverse a conditional, and what stays unknown until the marginal of the evidence is computed?</p>
       <p>Conditioning runs in either direction. Bayes’ rule converts a model of the evidence given the hypothesis, together with a prior on the hypothesis, into a distribution on the hypothesis given the evidence.</p>
 
+      <div class="theorem" id="thm-bayes">
+        <p class="box-label">Theorem 3.6</p>
+        <h3>Bayes’ rule</h3>
+        <p>If \(P(E) &gt; 0\),</p>
+        \[
+          P(H \mid E) = \frac{P(E \mid H)\, P(H)}{P(E)}.
+        \]
+      </div>
       <details class="proof" id="proof-bayes">
         <summary>
           <span class="box-label">Proof 3.6</span>
-          <span class="proof-name">Bayes’ rule</span>
+          <span class="proof-name">Write the joint in both orders</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -373,10 +404,6 @@
             <a rel="used-by" href="#proof-posterior">posterior</a>
           </p>
         </div>
-        <p>If \(P(E) &gt; 0\),</p>
-        \[
-          P(H \mid E) = \frac{P(E \mid H)\, P(H)}{P(E)}.
-        \]
         <ol class="steps">
           <li>The two-variable case of the <a href="#proof-chain-rule">chain rule</a> says \(P(H, E) = P(E \mid H)\,P(H)\), provided \(P(H) &gt; 0\). If \(P(H) = 0\) both sides of the claimed identity are zero whenever the conditional \(P(E \mid H)\) is left undefined, and the interesting case is a hypothesis with positive prior.</li>
           <li>The definition of conditional probability says \(P(H \mid E) = P(H, E) / P(E)\).</li>
@@ -386,10 +413,18 @@
         </div>
       </details>
 
+      <div class="theorem" id="thm-posterior">
+        <p class="box-label">Theorem 3.7</p>
+        <h3>Posterior in proportion to likelihood times prior</h3>
+        <p>Let the unknown be a parameter \(\theta\) and the evidence a sample \(x\). <a href="#proof-bayes">Bayes’ rule</a> gives</p>
+        \[
+          p(\theta \mid x) = \frac{p(x \mid \theta)\, p(\theta)}{p(x)}.
+        \]
+      </div>
       <details class="proof" id="proof-posterior">
         <summary>
           <span class="box-label">Proof 3.7</span>
-          <span class="proof-name">Posterior in proportion to likelihood times prior</span>
+          <span class="proof-name">Drop what does not depend on \(\theta\)</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -403,10 +438,6 @@
             <a rel="used-by" href="ch07.html#proof-l2-map">\(L^2\) penalty as a prior</a>
           </p>
         </div>
-        <p>Let the unknown be a parameter \(\theta\) and the evidence a sample \(x\). <a href="#proof-bayes">Bayes’ rule</a> gives</p>
-        \[
-          p(\theta \mid x) = \frac{p(x \mid \theta)\, p(\theta)}{p(x)}.
-        \]
         <ol class="steps">
           <li>The denominator \(p(x) = \int p(x \mid \theta)\,p(\theta)\,d\theta\) does not depend on \(\theta\). As a function of \(\theta\) it is a constant.</li>
           <li>Therefore \(p(\theta \mid x) \propto p(x \mid \theta)\, p(\theta)\). The normalising constant is whatever makes the right-hand side integrate to 1.</li>
@@ -426,7 +457,7 @@
       </div>
 
       <h2 id="sec-continuous"><span class="sec-num">3.12</span> Technical details of continuous variables</h2>
-      <p>Why does a change of coordinates multiply a density, and why is the probability of one exact real number the wrong question?</p>
+      <p class="question">Why does a change of coordinates multiply a density, and why is the probability of one exact real number the wrong question?</p>
       <p>A density is not unique in the way a mass function is. Changing the coordinates multiplies the density by the absolute value of the Jacobian determinant, because probabilities of regions, not point values, are the objects that have to be preserved. If \(z = g(x)\) is a smooth invertible change of variables, then</p>
       \[
         p_x(x) = p_z\bigl(g(x)\bigr)\, \bigl|\det J_g(x)\bigr|.
@@ -435,7 +466,7 @@
       <p>Mixtures and empirical distributions are allowed to combine a density with point masses. The formal home for that combination is a measure. Nothing later in this reader requires manipulating measures beyond the two operations already used: integrate a density, and put mass \(1/m\) on each sample.</p>
 
       <h2 id="sec-information"><span class="sec-num">3.13</span> Information theory</h2>
-      <p>What number measures the gap between two distributions, and when is that gap zero?</p>
+      <p class="question">What number measures the gap between two distributions, and when is that gap zero?</p>
       <p>Self-information of an event of probability \(p\) is \(-\log p\). The base of the logarithm chooses the unit; base 2 gives bits, and the natural logarithm gives nats. Learning theory mostly uses nats, because the derivative of \(\log\) is then \(1/t\) with no extra factor. The choice cancels in any comparison of two models.</p>
       <div class="definition" id="def-entropy">
         <p class="box-label">Definition</p>
@@ -448,15 +479,20 @@
         \[
           D_{\mathrm{KL}}(P \,\Vert\, Q) = \sum_x P(x) \log \frac{P(x)}{Q(x)} = \mathbb{E}_{x \sim P}\bigl[\log P(x) - \log Q(x)\bigr],
         \]
-        <p>defined when \(Q(x) = 0\) implies \(P(x) = 0\). The <strong>cross-entropy</strong> is \(H(P, Q) = -\sum_x P(x) \log Q(x)\), and the three quantities add:</p>
+        <p>and it equals \(+\infty\) if \(Q(x) = 0\) at some point where \(P(x) &gt; 0\). The <strong>cross-entropy</strong> is \(H(P, Q) = -\sum_x P(x) \log Q(x)\), and the three quantities add:</p>
         \[ H(P, Q) = H(P) + D_{\mathrm{KL}}(P \,\Vert\, Q). \]
       </div>
       <p>KL divergence is not a distance. It is not symmetric, and it does not satisfy the triangle inequality. It is nonnegative, and that fact is what makes cross-entropy at least as large as entropy.</p>
 
+      <div class="theorem" id="thm-log-inequality">
+        <p class="box-label">Theorem 3.8</p>
+        <h3>The logarithm lies under its tangent</h3>
+        <p>For every \(t &gt; 0\), \(\log t \le t - 1\), with equality if and only if \(t = 1\).</p>
+      </div>
       <details class="proof" id="proof-log-inequality">
         <summary>
           <span class="box-label">Proof 3.8</span>
-          <span class="proof-name">The logarithm lies under its tangent</span>
+          <span class="proof-name">A concave function lies under its tangent</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -464,7 +500,6 @@
             <a rel="used-by" href="#proof-gibbs">Gibbs’ inequality</a>
           </p>
         </div>
-        <p>For every \(t &gt; 0\), \(\log t \le t - 1\), with equality if and only if \(t = 1\).</p>
         <ol class="steps">
           <li>Let \(g(t) = \log t\). Then \(g'(t) = 1/t\) and \(g''(t) = -1/t^2 &lt; 0\), so \(g\) is strictly concave: its graph lies strictly below every tangent except at the point of contact.</li>
           <li>The tangent at \(t = 1\) is \(g(1) + g'(1)\,(t - 1) = t - 1\).</li>
@@ -473,10 +508,15 @@
         </div>
       </details>
 
+      <div class="theorem" id="thm-gibbs">
+        <p class="box-label">Theorem 3.9</p>
+        <h3>Gibbs’ inequality</h3>
+        <p>For discrete distributions on the same support, \(D_{\mathrm{KL}}(P \,\Vert\, Q) \ge 0\), with equality if and only if \(P = Q\).</p>
+      </div>
       <details class="proof" id="proof-gibbs">
         <summary>
           <span class="box-label">Proof 3.9</span>
-          <span class="proof-name">Gibbs’ inequality</span>
+          <span class="proof-name">Apply the tangent bound to \(Q/P\)</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -487,10 +527,12 @@
             <a rel="used-by" href="ch05.html#proof-mle-kl">likelihood as a divergence</a>
             <a rel="used-by" href="ch19.html#proof-elbo">evidence lower bound</a>
           </p>
+          <p><span class="link-label">See</span>
+            <a rel="see" href="#proof-gaussian-kl">KL between Gaussians</a>
+          </p>
         </div>
-        <p>For discrete distributions on the same support, \(D_{\mathrm{KL}}(P \,\Vert\, Q) \ge 0\), with equality if and only if \(P = Q\).</p>
         <ol class="steps">
-          <li>On the support of \(P\), set \(t(x) = Q(x) / P(x)\). <a href="#proof-log-inequality">Proof 3.8</a> gives \(\log t(x) \le t(x) - 1\).</li>
+          <li>On the support of \(P\), set \(t(x) = Q(x) / P(x)\). <a href="#proof-log-inequality">Theorem 3.8</a> gives \(\log t(x) \le t(x) - 1\).</li>
           <li>Multiply by \(-P(x)\), which reverses the inequality: \(-P(x) \log \bigl(Q(x)/P(x)\bigr) \ge -Q(x) + P(x)\).</li>
           <li>The left side is \(P(x) \log \bigl(P(x)/Q(x)\bigr)\). Sum over \(x\):
             \[
@@ -504,23 +546,51 @@
         </ol>
         </div>
       </details>
+      <div class="theorem" id="thm-gaussian-kl">
+        <p class="box-label">Theorem 3.10</p>
+        <h3>KL divergence between a Gaussian and the standard normal</h3>
+        <p>For \(q = \mathcal{N}(\mu, \sigma^2)\) and \(p = \mathcal{N}(0, 1)\),</p>
+        \[ D_{\mathrm{KL}}(q \,\Vert\, p) = \tfrac12\big(\mu^2 + \sigma^2 - 1 - \log\sigma^2\big). \]
+        <p>For independent coordinates the divergences add.</p>
+      </div>
+      <details class="proof" id="proof-gaussian-kl">
+        <summary>
+          <span class="box-label">Proof 3.10</span>
+          <span class="proof-name">Take the expectation of a log ratio of two quadratics</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="#proof-variance">variance identity</a>
+          </p>
+          <p><span class="link-label">See</span>
+            <a rel="see" href="#proof-gibbs">Gibbs’ inequality</a>
+          </p>
+        </div>
+        <ol class="steps">
+          <li>Write out the log ratio. The \(\log 2\pi\) terms cancel: \[ \log\frac{q(z)}{p(z)} = -\tfrac12\log\sigma^2 - \frac{(z-\mu)^2}{2\sigma^2} + \frac{z^2}{2}. \]</li>
+          <li>Take the expectation under \(q\). By definition \(\mathbb{E}_q[(z-\mu)^2] = \sigma^2\), and by the variance identity \(\mathbb{E}_q[z^2] = \mu^2 + \sigma^2\).</li>
+          <li>Collect terms: \(-\tfrac12\log\sigma^2 - \tfrac12 + \tfrac12(\mu^2 + \sigma^2)\).</li>
+          <li>Check: it is zero at \(\mu = 0, \sigma = 1\). It is positive elsewhere because \(t - 1 - \log t \ge 0\).</li>
+        </ol>
+        </div>
+      </details>
       <p>The continuous definitions replace sums by integrals. The same tangent argument applies to densities under the same support condition, with the same conclusion. Differential entropy \(\,-\int p \log p\) can be negative; the discrete entropy of a mass function cannot, because \(-\log P(x) \ge 0\).</p>
       <div class="example">
         <p class="box-label">Example</p>
         <h3>A certain bit against a fair coin</h3>
-        <p>Let \(P(1) = 1\) and \(P(0) = 0\), and let \(Q(1) = Q(0) = \tfrac{1}{2}\). The convention \(0 \log 0 = 0\) drops the \(x = 0\) term of the divergence, because \(P(0) = 0\). The remaining term is</p>
-        \[
-          D_{\mathrm{KL}}(P \,\Vert\, Q) = 1 \cdot \log \frac{1}{1/2} = \log 2.
-        \]
-        <p>In the other order, \(Q\) puts mass where \(P\) puts none, so \(D_{\mathrm{KL}}(Q \,\Vert\, P)\) is undefined. The divergence is not a distance. Equality to zero fails because \(P \neq Q\). The entropy of \(P\) is 0, a discrete entropy that cannot go lower. A standard normal on the line has differential entropy \(\tfrac{1}{2}\log(2\pi e)\), which is positive, but a very narrow Gaussian has negative differential entropy. The sign restriction is only for mass functions.</p>
+        <p>Let \(P(1) = 1\), \(P(0) = 0\), and \(Q(1) = Q(0) = \tfrac12\).</p>
+        <ul class="clean">
+          <li><strong>\(P\) against \(Q\):</strong> the \(x = 0\) term vanishes, since \(0 \log 0 = 0\). What remains is \(D_{\mathrm{KL}}(P \,\Vert\, Q) = 1 \cdot \log\frac{1}{1/2} = \log 2\).</li>
+          <li><strong>\(Q\) against \(P\):</strong> \(Q\) puts mass on \(0\), where \(P\) has none, so \(D_{\mathrm{KL}}(Q \,\Vert\, P) = +\infty\).</li>
+        </ul>
+        <p>The two directions disagree completely. Chapter 19 uses this: the order of the arguments decides which mistakes an approximation makes.</p>
       </div>
       <div class="definition">
         <p class="box-label">Definition</p>
         <h3>Conditional entropy and mutual information</h3>
         <p>The joint entropy is \(H(X, Y) = -\mathbb{E}[\log P(X, Y)]\). The chain rule splits it as \(H(X, Y) = H(X) + H(Y \mid X)\), where the conditional entropy \(H(Y \mid X) = \mathbb{E}[-\log P(Y \mid X)]\) averages \(-\log P(y \mid x)\) under the joint. <strong>Mutual information</strong> is the KL divergence from the product of the marginals to the joint,</p>
-        \[
-          I(X; Y) = D_{\mathrm{KL}}\big(P_{X,Y} \,\Vert\, P_X P_Y\big) = H(X) - H(X \mid Y) = H(Y) - H(Y \mid X).
-        \]
+        \[ \begin{aligned} I(X; Y) &= D_{\mathrm{KL}}\big(P_{X,Y} \,\Vert\, P_X P_Y\big)  \\ &= H(X) - H(X \mid Y) = H(Y) - H(Y \mid X). \end{aligned} \]
         <p>Gibbs’ inequality says \(I(X; Y) \ge 0\), with equality if and only if \(X\) and \(Y\) are independent. Mutual information is symmetric even though KL divergence is not, because swapping the two arguments of the joint does not change the divergence from the product of marginals.</p>
       </div>
       <p>A short consequence is the data-processing inequality. Suppose \(X \to Y \to Z\) is a Markov chain, so \(X\) and \(Z\) are independent given \(Y\). The chain rule for mutual information expands the same joint in two orders:</p>
@@ -530,7 +600,7 @@
       <p>\(I(X; Z \mid Y)\) is zero by the Markov assumption, so the first expansion collapses to \(I(X; Y)\). What remains is \(I(X; Y) = I(X; Z) + I(X; Y \mid Z)\). The conditional mutual information is nonnegative by Gibbs applied inside the conditional distributions. Therefore \(I(X; Z) \le I(X; Y)\). Processing \(Y\) into \(Z\) cannot create information about \(X\). It can only destroy some. A deterministic function of \(Y\) is the extreme case, and equality holds when that function is invertible. This is why a representation \(h = f(x)\) satisfies \(I(h; y) \le I(x; y)\): whatever a downstream classifier reads in \(h\) was already in \(x\), and a careless \(f\) can throw the label away.</p>
 
       <h2 id="sec-graphs"><span class="sec-num">3.14</span> Structured probabilistic models</h2>
-      <p>How do you write a joint over many variables without a free number for every configuration, and which of the two graphs still has a partition function?</p>
+      <p class="question">How do you write a joint over many variables without a free number for every configuration, and which of the two graphs still has a partition function?</p>
       <p>A joint distribution over \(x_1, \ldots, x_n\) has, in the worst case, exponentially many free numbers. A structured model cuts that down by declaring which variables interact.</p>
       <p>A <strong>directed</strong> model draws an edge \(j \to i\) when \(x_j\) appears in the conditional for \(x_i\). The joint is a chain rule with most parents omitted:</p>
       \[
@@ -548,19 +618,54 @@
       <div class="remark">
         <p class="box-label">Remark</p>
         <h3>Where this meets a network</h3>
-        <p>A feedforward classifier is a directed conditional model \(p(y \mid x)\) with a very large deterministic middle. The “graph” is a path from \(x\) through the hidden units to \(y\), and the only random variable scored by the usual loss is \(y\). The machinery of \(Z\) stays quiet until the model tries to be a joint distribution over \(x\) itself. The information identities do not stay quiet: training that classifier by cross-entropy is minimising a KL divergence from the empirical label distribution, which is <a href="ch05.html#proof-mle-kl">Proof 5.4</a> applied to a conditional.</p>
+        <p>A feedforward classifier is a directed conditional model \(p(y \mid x)\) with a very large deterministic middle. The “graph” is a path from \(x\) through the hidden units to \(y\), and the only random variable scored by the usual loss is \(y\). The machinery of \(Z\) stays quiet until the model tries to be a joint distribution over \(x\) itself. The information identities do not stay quiet: training that classifier by cross-entropy is minimising a KL divergence from the empirical label distribution, which is <a href="ch05.html#proof-mle-kl">Theorem 5.4</a> applied to a conditional.</p>
       </div>
 
-      <div class="remark">
-        <p class="box-label">Closed book</p>
-        <h3>Redo these without the page</h3>
-        <ul>
-          <li>Prove \(\log t \le t - 1\), then Gibbs’ inequality, and name the equality case. The equality case is the one later chapters use when a bound is tight.</li>
-          <li>Expand \(I(X; Y) = D_{\mathrm{KL}}(P_{X,Y} \,\Vert\, P_X P_Y)\) into \(H(X) - H(X \mid Y)\). Then, for a Markov chain \(X \to Y \to Z\), show \(I(X; Z) \le I(X; Y)\) by writing \(I(X; Y, Z)\) in both orders. The step that fails if the chain is not Markov is \(I(X; Z \mid Y) = 0\).</li>
-          <li>Give a discrete entropy that cannot be negative, and a differential entropy that can. The continuous KL divergence is still nonnegative.</li>
-          <li>From linearity of expectation, derive \(\operatorname{Var}(X) = \mathbb{E}[X^2] - \mathbb{E}[X]^2\) and the covariance bound. Linearity does not need independence. The variance of a sum does.</li>
+
+      <div class="remark" id="sec-summary">
+        <p class="box-label">Summary</p>
+        <h3>What to remember</h3>
+        <ul class="clean">
+          <li>Joint = conditional × marginal. Bayes’ rule is that identity read twice.</li>
+          <li>Expectation is linear without independence. Variances add only when covariances vanish.</li>
+          <li>\(\log t \le t - 1\) gives \(D_{\mathrm{KL}}(P\,\Vert\,Q) \ge 0\), with equality only at \(P = Q\).</li>
+          <li>Cross-entropy = entropy + KL. Minimising cross-entropy over the model minimises KL.</li>
+          <li>Changing coordinates multiplies a density by a Jacobian factor.</li>
         </ul>
       </div>
+
+      <h2 id="sec-exercises">Exercises</h2>
+      <p>Work each one on paper before you open the solution.</p>
+      <details class="proof" id="ex-1">
+        <summary><span class="box-label">Exercise 1</span><span class="proof-name">A test detects a disease with probability 0.99 and gives a false positive with probability 0.05. The disease has prevalence 0.01. What is the probability of disease after a positive test?</span></summary>
+        <div class="proof-body">
+          <p>\(P(+) = 0.99 \cdot 0.01 + 0.05 \cdot 0.99 = 0.0594\). So \(P(D \mid +) = 0.0099/0.0594 \approx 0.167\). The low prior outweighs an accurate test.</p>
+        </div>
+      </details>
+      <details class="proof" id="ex-2">
+        <summary><span class="box-label">Exercise 2</span><span class="proof-name">Give two variables with zero covariance that are dependent.</span></summary>
+        <div class="proof-body">
+          <p>Let \(X\) be uniform on \(\{-1, 0, 1\}\) and \(Y = X^2\). Then \(\mathbb{E}[XY] = \mathbb{E}[X^3] = 0\) and \(\mathbb{E}[X] = 0\), so the covariance is 0. But \(Y\) is a function of \(X\).</p>
+        </div>
+      </details>
+      <details class="proof" id="ex-3">
+        <summary><span class="box-label">Exercise 3</span><span class="proof-name">Show that the uniform distribution has the largest entropy on \(k\) outcomes.</span></summary>
+        <div class="proof-body">
+          <p>Let \(U\) be uniform. Then \(0 \le D_{\mathrm{KL}}(P \,\Vert\, U) = \sum_x P(x)\log P(x) + \log k = \log k - H(P)\). So \(H(P) \le \log k\), with equality only for \(P = U\).</p>
+        </div>
+      </details>
+      <details class="proof" id="ex-4">
+        <summary><span class="box-label">Exercise 4</span><span class="proof-name">\(Z \sim \mathcal{N}(0,1)\) and \(X = e^Z\). What is the density of \(X\)?</span></summary>
+        <div class="proof-body">
+          <p>The inverse is \(z = \log x\), with derivative \(1/x\). So \(p_X(x) = \frac{1}{x\sqrt{2\pi}}\exp(-\tfrac12(\log x)^2)\) for \(x &gt; 0\), the log-normal density.</p>
+        </div>
+      </details>
+      <details class="proof" id="ex-5">
+        <summary><span class="box-label">Exercise 5</span><span class="proof-name">Compute \(D_{\mathrm{KL}}(\mathcal{N}(1, 4)\,\Vert\,\mathcal{N}(0,1))\).</span></summary>
+        <div class="proof-body">
+          <p>\(\tfrac12(1 + 4 - 1 - \log 4) = \tfrac12(4 - 1.386) \approx 1.307\) nats.</p>
+        </div>
+      </details>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 3, <a href="https://www.deeplearningbook.org/contents/prob.html">deeplearningbook.org/contents/prob.html</a>.</p>
       <nav class="pager" aria-label="Chapter">

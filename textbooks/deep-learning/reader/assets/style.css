@@ -472,6 +472,39 @@ figcaption {
 
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.15rem 0; }
 
+.question { font-style: italic; color: var(--muted); }
+
+.math-table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 0.9rem 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.math-table th {
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: left;
+  color: var(--muted);
+}
+.math-table th, .math-table td {
+  padding: 0.45rem 0.9rem 0.45rem 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.table-note {
+  font-family: var(--sans);
+  font-size: 0.86rem;
+  color: var(--muted);
+  margin-top: -0.4rem;
+}
+.example h3, .remark h3 { margin-top: 0.15rem; }
+.diagram .plot-line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.diagram .grid { stroke: var(--line); stroke-width: 1; }
+
 @media (max-width: 880px) {
   .topbar { padding-left: 0.9rem; padding-right: 0.9rem; }
   .layout {
