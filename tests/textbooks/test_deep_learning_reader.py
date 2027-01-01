@@ -1,4 +1,4 @@
-"""The Part I HTML reader links every proof to the results it cites."""
+"""The HTML reader links every proof to the results it cites."""
 
 from __future__ import annotations
 
@@ -37,6 +37,7 @@ PROOFS = (
     "proof-svd",
     "proof-pseudoinverse",
     "proof-trace-cycle",
+    "proof-eckart-young",
     "proof-det-eigenvalues",
     "proof-pca",
     "proof-chain-rule",
@@ -48,6 +49,7 @@ PROOFS = (
     "proof-posterior",
     "proof-log-inequality",
     "proof-gibbs",
+    "proof-gaussian-kl",
     "proof-log-sum-exp",
     "proof-condition",
     "proof-descent-direction",
@@ -62,8 +64,8 @@ PROOFS = (
     "proof-logistic",
     "proof-sgd-unbiased",
     "proof-xor",
-    "proof-relu-pwl",
     "proof-softmax-grad",
+    "proof-relu-pwl",
     "proof-backprop",
     "proof-l2-map",
     "proof-early-stopping-l2",
