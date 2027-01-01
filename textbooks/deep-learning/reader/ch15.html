@@ -65,12 +65,20 @@
         <li><a href="#sec-distributed">15.4 Distributed representation</a></li>
         <li><a href="#sec-depth-gain">15.5 Exponential gains from depth</a></li>
         <li><a href="#sec-clues">15.6 Clues that reveal the causes</a></li>
+        <li><a href="#sec-exercises">Exercises</a></li>
+        <li><a href="#sec-reading">Further reading</a></li>
       </ol>
     </nav>
     <main id="content">
       <p class="kicker">Chapter 15</p>
       <h1>Representation learning</h1>
       <p class="lede">A representation is a map from the raw observation to a vector on which the task becomes easier. This chapter asks when an unsupervised or a transferred map deserves to be that vector, and why a distributed, deep map can name more situations than a shallow lookup of the same size.</p>
+
+      <div class="note">
+        <p class="box-label">Before and after</p>
+        <p><strong>You need</strong> capacity (Chapter 5), the XOR network (<a href="ch06.html#proof-xor">Theorem 6.1</a>) and autoencoders.</p>
+        <p><strong>You will be able to</strong> count what a distributed code can and cannot express, give a function that depth describes cheaply, and choose how much of a pretrained model to freeze.</p>
+      </div>
 
       <div class="definition" id="def-notation">
         <p class="box-label">Notation</p>
@@ -83,7 +91,7 @@
       </div>
 
       <h2 id="sec-pretrain"><span class="sec-num">15.1</span> Greedy layer-wise unsupervised pretraining</h2>
-      <p>What does layer \(\ell\) never see while layer \(\ell+1\) is being fit, and when does fine-tuning erase the only information the unlabelled data contributed?</p>
+      <p class="question">What does layer \(\ell\) never see while layer \(\ell+1\) is being fit, and when does fine-tuning erase the only information the unlabelled data contributed?</p>
       <p>Greedy pretraining fits one layer at a time. The first layer is an autoencoder, a sparse coder, or a restricted Boltzmann machine on \(x\). Its codes become the training set of the next layer. Each layer is asked only to model its input, not to improve the final loss. After the stack is built, a supervised head is attached and the whole network can be fine-tuned.</p>
       <p>The procedure was a practical answer to optimisation that stalled in deep sigmoid nets. As a regulariser it still has a reading: the unsupervised layers prefer features that describe \(x\), and fine-tuning is not allowed to wander arbitrarily far if one keeps a penalty toward the pretrained weights. As an optimiser it is less necessary once rectifiers, better initialisation, and batch normalisation let a supervised loss train the same depth from a random start. It remains a reasonable initialisation when labels are scarce and unlabelled \(x\) are not.</p>
       <figure class="diagram">
@@ -105,9 +113,12 @@
         <figcaption>Greedy pretraining never shows layer 2 the raw \(x\), and it never shows layer 1 the label. The supervised loss arrives only after the stack exists, and it may then move every layer.</figcaption>
       </figure>
       <p>The greediness is that layer \(\ell\) is frozen, or at least not trained jointly, while layer \(\ell+1\) is fit. A joint unsupervised loss on the whole stack could ask layer 1 for features that layer 2 can model. The greedy procedure does not. What it does ask is that each layer’s input be describable by the next map, which is a weaker and cheaper demand. Fine-tuning minimises the supervised loss from that initialisation. If the labels are few, a large learning rate on the early layers will overwrite the only information the unlabelled data contributed. The practical control is a smaller learning rate on the pretrained layers than on the new head, which is a hyperparameter scored on the labelled validation set.</p>
+      <p><strong>Current practice.</strong> Layer-wise pretraining is now rare, but pretraining itself is standard. The whole network is trained on a task built from unlabelled data, such as predicting hidden words, or bringing two augmented views of one image together. The contrastive version uses, for a representation \(h_i\), its positive partner \(h_i^+\) and \(N\) candidates in the batch:</p>
+      \[ L_i = -\log\frac{\exp(\operatorname{sim}(h_i, h_i^+)/\tau)}{\sum_{j=1}^{N}\exp(\operatorname{sim}(h_i, h_j^+)/\tau)}. \]
+      <p>This is an \(N\)-way softmax classification: pick the true partner. The augmentations decide what the representation ignores. If colour is randomised between views, the code is pushed to discard colour, which is good for object shape and bad for sorting ripe fruit.</p>
 
       <h2 id="sec-transfer"><span class="sec-num">15.2</span> Transfer learning and domain adaptation</h2>
-      <p>Which layers should stay frozen when the target set is small, and which number reveals that the frozen features threw the signal away?</p>
+      <p class="question">Which layers should stay frozen when the target set is small, and which number reveals that the frozen features threw the signal away?</p>
       <p>Transfer learning trains on a source task and reuses part of the network on a target task. The usual cut is to keep the early layers, which are hoped to be generic features, and retrain the head. Fine-tuning some of the reused layers is a compromise controlled by the learning rate and by how much target data one has. A very small target set should move the head and leave the features. A large target set can move everything, and the pretrained weights are then only an initialisation.</p>
       <p>Domain adaptation is the case where the task is the same and \(p(x)\) changes. A representation that still predicts \(y\) and has become indistinguishable across the two domains is the goal of adversarial domain classifiers and of penalties that match feature distributions. The failure mode is a representation that throws away the domain by throwing away the signal that happened to be correlated with the domain. The target validation set, not the source accuracy, is the number that notices.</p>
       <figure class="diagram">
@@ -129,17 +140,24 @@
       <p>Whether the early layers are generic is an empirical claim about the two tasks, not a theorem. Edges transfer between photographic datasets. A feature that detects a watermark in the source does not transfer, and freezing it forces the head to work around a coordinate that is constant, or nonsense, on the target. The diagnostic is the same as Chapter 11: if the head cannot fit the target training set, the frozen features are the bottleneck and some of them should be released. If the head fits and the target validation error is high, the features transfer and the target sample is the bottleneck.</p>
 
       <h2 id="sec-causal"><span class="sec-num">15.3</span> Semi-supervised disentangling of causal factors</h2>
-      <p>What would it mean for one coordinate of the code to be one cause, and which training signal actually enforces that?</p>
+      <p class="question">What would it mean for one coordinate of the code to be one cause, and which training signal actually enforces that?</p>
       <p>Suppose the observation \(x\) is produced by several causes, one of which is the label \(y\) and the others of which are nuisances. A representation that isolates \(y\) from the nuisances lets a simple classifier read \(y\) off, and it lets the model ignore a nuisance it has not been asked about. Semi-supervised data help when the nuisances vary in the unlabelled mass and the label is constant on regions the unlabelled data reveal. They do not help when the label and the nuisance are entangled in every observation one can collect.</p>
       <p>Disentangling is a claim about the coordinates of \(h\): each coordinate, or a small group, should correspond to one cause, and changing that coordinate in the decoder should change only that cause. Reconstruction and likelihood do not enforce the claim. Extra structure — a factorised prior, a penalty on total correlation, an environment indicator that tells the model which cause changed — is what one adds when the claim is the point of the representation.</p>
 
       <h2 id="sec-distributed"><span class="sec-num">15.4</span> Distributed representation</h2>
-      <p>How many regions can \(n\) coordinates name, and why is that count not yet a count of regions the training procedure will separate?</p>
+      <p class="question">How many regions can \(n\) coordinates name, and why is that count not yet a count of regions the training procedure will separate?</p>
       <p>A local representation uses one coordinate per region: a cluster index, a nearest prototype, a one-hot bin. A distributed representation uses a pattern across many coordinates, and each coordinate participates in many patterns. The difference is combinatorial.</p>
+      <div class="theorem" id="thm-distributed">
+        <p class="box-label">Theorem 15.1</p>
+        <h3>What \(n\) features can distinguish</h3>
+        <p>A one-hot code of width \(n\) names \(n\) regions. Now take \(n\) binary features, each the sign of an affine function on \(\mathbb{R}^d\). They take at most \(2^n\) patterns, and the number of patterns that actually occur as regions is at most</p>
+        \[ r(n, d) = \sum_{j=0}^{d}\binom{n}{j}. \]
+        <p>This equals \(2^n\) when \(d \ge n\), and grows only like \(n^d\) when \(d\) is fixed.</p>
+      </div>
       <details class="proof" id="proof-distributed">
         <summary>
           <span class="box-label">Proof 15.1</span>
-          <span class="proof-name">\(n\) binary features name \(2^n\) regions; \(n\) prototypes name \(n\)</span>
+          <span class="proof-name">Count the regions each new hyperplane splits</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -148,9 +166,10 @@
           </p>
         </div>
         <ol class="steps">
-          <li>A one-hot code of width \(n\) has \(n\) distinct nonzero patterns. Adding a region requires a new coordinate. The number of representable regions grows linearly with the number of parameters that store prototypes.</li>
-          <li>A binary code of width \(n\) has \(2^n\) possible patterns. If a downstream linear classifier is allowed to depend on the pattern, the number of regions it can treat as distinct grows exponentially in the width, not in the number of labelled examples.</li>
-          <li>The exponential is an upper bound on what the code can name, not a count of regions the training procedure will separate. Unused patterns are free capacity in the sense of Chapter 5, and they are also the patterns that will be nonsense if the decoder was never asked about them. <a href="#proof-depth-efficiency">Proof 15.2</a> is about the cost of building the features that index those patterns, which a single linear map of the raw input may not be able to pay.</li>
+          <li>Each affine function defines a hyperplane, and a pattern of signs is one region of the arrangement. Count regions as hyperplanes are added.</li>
+          <li>Adding the \(n\)-th hyperplane \(P\) splits some regions in two. The number it splits equals the number of regions that the other \(n-1\) hyperplanes cut inside \(P\), which has dimension \(d-1\). So \(r(n, d) \le r(n-1, d) + r(n-1, d-1)\), with \(r(0, d) = r(n, 0) = 1\).</li>
+          <li>The sum \(\sum_{j\le d}\binom nj\) satisfies the same recurrence with equality, by Pascal’s rule \(\binom nj = \binom{n-1}{j} + \binom{n-1}{j-1}\).</li>
+          <li>For \(d \ge n\) the sum contains every binomial coefficient, and equals \(2^n\).</li>
         </ol>
         </div>
       </details>
@@ -177,22 +196,38 @@
           </g>
           <text x="430" y="90" font-size="13">3 bits, 8 patterns</text>
         </svg>
-        <figcaption>A filled cell is a bit that is on in one pattern. The picture shows one of the eight, not a prototype that owns a region by itself. Proof 15.1 is this count.</figcaption>
+        <figcaption>A filled cell is a bit that is on in one pattern. The picture shows one of the eight, not a prototype that owns a region by itself. <a href="#proof-distributed">Theorem 15.1</a> is this count.</figcaption>
       </figure>
       <div class="example">
         <p class="box-label">Example</p>
-        <h3>Ten coordinates</h3>
-        <p>Ten prototypes name \(10\) regions, and a new region needs an eleventh coordinate. Ten binary features name \(2^{10} = 1024\) patterns. A downstream linear map can treat those patterns as different cases. Most of the \(1024\) will contain no training point. The exponential is an upper bound on what the code can say. It is not a promise that a fresh combination of the ten bits is a situation the task has a label for. A one-hot code of width \(10\) cannot represent that combination at all.</p>
+        <h3>Ten features in different dimensions</h3>
+        <p>Ten prototypes name 10 regions. For ten linear threshold features, the number of regions depends on the input dimension:</p>
+        <table class="math-table">
+          <thead><tr><th>Input dimension \(d\)</th><th>Regions \(r(10, d)\)</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>11</td></tr>
+            <tr><td>2</td><td>56</td></tr>
+            <tr><td>3</td><td>176</td></tr>
+            <tr><td>10</td><td>1,024</td></tr>
+          </tbody>
+        </table>
+        <p>In low dimension most of the \(2^{10}\) patterns are geometrically impossible. Even so, ten shared features separate far more regions than ten prototypes.</p>
       </div>
-      <p>The count is sharpest on Boolean features and still the right comparison for real vectors. A softmax over \(n\) prototypes partitions the space into \(n\) cells. A layer of \(n\) sigmoids can, if the downstream weights are free, treat each of the \(2^n\) orthants of its output as a different case. Most of those orthants will not contain data. The capacity that matters is the number of regions that do, and whether the features were learned so that “same label” lines up with “same pattern”. A one-hot code cannot represent a situation it did not allocate a coordinate to. A distributed code can represent a new combination of old features, which is generalisation only when that combination is one the task actually uses.</p>
+      <p>Real-valued features behave the same way. A distributed code can represent a new combination of familiar features without a new unit, which a one-hot code cannot. That becomes generalisation when the combination is one the task actually produces.</p>
+      <p><strong>Naming is not labelling.</strong> A linear classifier on \(n\) features has only \(n + 1\) parameters. It cannot give arbitrary labels to all those regions: on two bits it already fails at XOR. This limit is useful. The code can distinguish many situations, while the classifier on top keeps low capacity and so generalises from few labels, provided the features line up with the task.</p>
 
       <h2 id="sec-depth-gain"><span class="sec-num">15.5</span> Exponential gains from depth</h2>
-      <p>When does depth shorten a description that a shallow expansion must write out in full?</p>
+      <p class="question">When does depth shorten a description that a shallow expansion must write out in full?</p>
       <p>Distributed features still have to be computed from \(x\). A shallow network can compute some of them and not others, except by becoming very wide. Depth is a way to reuse a feature inside a larger feature.</p>
+      <div class="theorem" id="thm-depth-efficiency">
+        <p class="box-label">Theorem 15.2</p>
+        <h3>Parity is cheap with depth and expensive without it</h3>
+        <p>Parity of \(d\) bits can be computed by a tree of \(d - 1\) two-input XOR gates of depth \(\lceil\log_2d\rceil\). Written as an OR of ANDs of the inputs and their negations, it needs \(2^{d-1}\) terms.</p>
+      </div>
       <details class="proof" id="proof-depth-efficiency">
         <summary>
           <span class="box-label">Proof 15.2</span>
-          <span class="proof-name">A deep sum of shared pieces can be exponentially smaller than a shallow expansion</span>
+          <span class="proof-name">A short AND term cannot see a flipped bit</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -201,11 +236,11 @@
             <a rel="see" href="ch06.html#proof-relu-pwl">piecewise-linear depth</a>
           </p>
         </div>
-        <p>Consider Boolean parity on \(d\) bits, \(\bigoplus_{i=1}^d x_i\), computed with gates of fan-in 2.</p>
         <ol class="steps">
-          <li>A balanced tree of XOR gates uses \(d - 1\) gates and has depth \(\lceil \log_2 d \rceil\). Each gate reuses nothing but a bit, and the tree reuses intermediate parities.</li>
-          <li>A depth-2 representation that is a sum of products, with each product allowed to see the raw bits and no intermediate reuse, needs a term for every odd-sized subset in the XOR expansion, which is \(2^{d-1}\) terms. The shallow form is exponential in \(d\). The deep form is linear in \(d\).</li>
-          <li>The same counting is why <a href="ch06.html#proof-relu-pwl">a shallow piecewise-linear network</a> can match a target that a deep rectifier stack also matches, and why the shallow width can be exponential in the number of folds. Depth is not required for existence. It is required for a short description. A distributed code of the kind in <a href="#proof-distributed">Proof 15.1</a> is useful when the features being combined are themselves computed, and depth is one way to compute them with reuse.</li>
+          <li><strong>Deep.</strong> Each gate combines two partial parities into one. Going from \(d\) values to 1 takes \(d - 1\) gates, and a balanced tree halves the count at each level.</li>
+          <li><strong>Shallow.</strong> Suppose an AND term leaves out variable \(x_i\). Take an input where the term is true and flip \(x_i\): the term stays true, but the parity changes. So the formula would be wrong on one of the two inputs. Every term must mention all \(d\) variables.</li>
+          <li>A term that mentions all \(d\) variables is true at exactly one input. Parity is 1 at \(2^{d-1}\) inputs, so it needs \(2^{d-1}\) terms.</li>
+          <li>This proves a gap for one shallow form and one function. ReLU networks show a similar effect: for some functions, a deep network needs exponentially fewer units than a shallow one (Telgarsky, 2016). It does not say that depth helps every function.</li>
         </ol>
         </div>
       </details>
@@ -213,11 +248,15 @@
       <div class="example">
         <p class="box-label">Example</p>
         <h3>Parity on four bits</h3>
-        <p>The parity of four bits is \(x_1 \oplus x_2 \oplus x_3 \oplus x_4\). A tree \((x_1 \oplus x_2) \oplus (x_3 \oplus x_4)\) uses \(4 - 1 = 3\) gates and has depth \(2\), which is \(\lceil \log_2 4 \rceil\). A depth-2 sum of products, with no intermediate parity to reuse, needs one term for every odd-sized subset: \(2^{4-1} = 8\) terms. The function is the same. The shallow description is exponential in the number of bits, and the deep description is linear. Existence of a shallow form was never the question.</p>
+        <ul class="clean">
+          <li><strong>Tree:</strong> \((x_1 \oplus x_2) \oplus (x_3 \oplus x_4)\) uses 3 gates and depth 2.</li>
+          <li><strong>OR of ANDs:</strong> \(2^3 = 8\) terms of four variables each.</li>
+          <li><strong>At 20 bits:</strong> 19 gates against 524,288 terms.</li>
+        </ul>
       </div>
 
       <h2 id="sec-clues"><span class="sec-num">15.6</span> Providing clues to discover underlying causes</h2>
-      <p>What, other than the likelihood of \(x\), rules out a latent-variable model that fits the observations and misses the cause the task needs?</p>
+      <p class="question">What, other than the likelihood of \(x\), rules out a latent-variable model that fits the observations and misses the cause the task needs?</p>
       <p>Unsupervised learning does not discover “the” causes of \(x\) from \(x\) alone. Many latent-variable models are consistent with the same observations. What one can provide are clues that rule some of them out: a slowness penalty if the causes move slowly, a sparsity penalty if few causes are active, a known group of observations that share a cause, a pair of inputs that differ by one cause, an intervention that changes one factor on purpose. Each clue is an extra term or an extra observed variable. None of them is implied by maximum likelihood of \(p(x)\).</p>
       <p>The practical reading is modest. Pretraining, transfer, and disentangling work when the clue matches the target task’s nuisance. A representation trained to reconstruct images preserves ink and also preserves the nuisance the classifier then has to unlearn. The chapters on graphical models and inference are the language in which those clues become a joint distribution rather than a pile of penalties.</p>
       <div class="example">
@@ -225,6 +264,46 @@
         <h3>A clue that matches, and one that does not</h3>
         <p>Handwritten digits differ by identity and by slant. A penalty that consecutive frames of a writer’s pen move slowly will track the stroke, which is almost the identity, and will treat slant as the fast residual. That clue matches a classifier of digit identity. The same penalty on a dataset where the label is the slant — forensic pen angle, say — treats the thing one cares about as the nuisance and keeps the digit. Unlabelled data do not say which factor was the label. The clue does. A pair of images known to be the same object under a changed light is a different clue: the representation is asked to match across the pair and may vary everywhere else. Maximum likelihood of \(p(x)\) accepts both representations, and many others. The pair, or the slowness penalty, is what rules one of them out.</p>
       </div>
+
+      <div class="remark" id="sec-summary">
+        <p class="box-label">Summary</p>
+        <h3>What to remember</h3>
+        <ul class="clean">
+          <li>A distributed code names exponentially many patterns, limited by the input dimension.</li>
+          <li>A linear classifier on top cannot label all of them freely, which helps it generalise.</li>
+          <li>Depth gives short descriptions of some functions, such as parity.</li>
+          <li>Self-supervised pretraining replaces labels by a task built from the data. Its augmentations decide what is ignored.</li>
+          <li>With few target labels freeze more layers, and with many labels fine-tune more.</li>
+        </ul>
+      </div>
+
+      <h2 id="sec-exercises">Exercises</h2>
+      <p>Work each one on paper before you open the solution.</p>
+      <details class="proof" id="ex-1">
+        <summary><span class="box-label">Exercise 1</span><span class="proof-name">How many regions do 5 lines in general position cut the plane into?</span></summary>
+        <div class="proof-body">
+          <p>\(1 + 5 + 10 = 16\).</p>
+        </div>
+      </details>
+      <details class="proof" id="ex-2">
+        <summary><span class="box-label">Exercise 2</span><span class="proof-name">In contrastive learning with \(N = 256\), what is the loss of a model whose similarities are all equal?</span></summary>
+        <div class="proof-body">
+          <p>\(\log 256 \approx 5.55\). A loss near this value means nothing has been learned.</p>
+        </div>
+      </details>
+      <details class="proof" id="ex-3">
+        <summary><span class="box-label">Exercise 3</span><span class="proof-name">You have 200 labelled medical images and a model pretrained on photographs. What do you train first, and what result would make you unfreeze more?</span></summary>
+        <div class="proof-body">
+          <p>Train only a new output layer. If it cannot fit even the training images, the frozen features lack something the task needs, so unfreeze later layers with a small learning rate.</p>
+        </div>
+      </details>
+
+      <h2 id="sec-reading">Further reading</h2>
+      <ul class="clean">
+        <li>Montúfar, Pascanu, Cho and Bengio (2014), <em>On the Number of Linear Regions of Deep Neural Networks</em>.</li>
+        <li>Telgarsky (2016), <em>Benefits of depth in neural networks</em>.</li>
+        <li>Chen et al. (2020), <em>SimCLR</em>: contrastive learning.</li>
+      </ul>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 15, <a href="https://www.deeplearningbook.org/contents/representation.html">deeplearningbook.org/contents/representation.html</a>.</p>
       <nav class="pager" aria-label="Chapter">

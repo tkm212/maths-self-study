@@ -64,12 +64,20 @@
         <li><a href="#sec-sfa">13.3 Slow feature analysis</a></li>
         <li><a href="#sec-sparse-coding">13.4 Sparse coding</a></li>
         <li><a href="#sec-manifold-pca">13.5 Manifold interpretation of PCA</a></li>
+        <li><a href="#sec-exercises">Exercises</a></li>
+        <li><a href="#sec-reading">Further reading</a></li>
       </ol>
     </nav>
     <main id="content">
       <p class="kicker">Chapter 13</p>
       <h1>Linear factor models</h1>
       <p class="lede">A linear factor model explains a high-dimensional observation as a known kind of noise around a low-dimensional code. The models in this chapter differ in what they assume about that code. The decoder, in every case, is linear.</p>
+
+      <div class="note">
+        <p class="box-label">Before and after</p>
+        <p><strong>You need</strong> the spectral theorem, PCA (<a href="ch02.html#proof-pca">Theorem 2.10</a>), and Gaussian maximum likelihood.</p>
+        <p><strong>You will be able to</strong> derive the covariance a linear latent model implies, fit probabilistic PCA in closed form, explain when sources can be separated, and compute a sparse code.</p>
+      </div>
 
       <div class="definition" id="def-notation">
         <p class="box-label">Notation</p>
@@ -82,16 +90,21 @@
       </div>
 
       <h2 id="sec-ppca"><span class="sec-num">13.1</span> Probabilistic PCA and factor analysis</h2>
-      <p>What covariance does a linear-Gaussian latent model force on \(x\), and which leftover variances is it not allowed to give different coordinates?</p>
+      <p class="question">What covariance does a linear-Gaussian latent model force on \(x\), and which leftover variances is it not allowed to give different coordinates?</p>
       <div class="definition" id="def-factor">
         <p class="box-label">Definition</p>
         <h3>Linear-Gaussian latent model</h3>
         <p>A code \(h \in \mathbb{R}^k\) is drawn from a simple prior, and the observation is \(x = W h + \mu + \text{noise}\). In probabilistic PCA the prior is standard normal and the noise is isotropic, \(p(x \mid h) = \mathcal{N}(Wh + \mu, \sigma^2 I)\). In factor analysis the noise covariance is an arbitrary diagonal matrix. The columns of \(W\) are the factor loadings. The code is unobserved.</p>
       </div>
+      <div class="theorem" id="thm-ppca-marginal">
+        <p class="box-label">Theorem 13.1</p>
+        <h3>The marginal of probabilistic PCA is Gaussian with covariance \(WW^\top + \sigma^2 I\)</h3>
+        <p>Let \(h \sim \mathcal{N}(0, I_k)\) and \(x \mid h \sim \mathcal{N}(Wh + \mu, \sigma^2 I)\), independent noise.</p>
+      </div>
       <details class="proof" id="proof-ppca-marginal">
         <summary>
           <span class="box-label">Proof 13.1</span>
-          <span class="proof-name">The marginal of probabilistic PCA is Gaussian with covariance \(WW^\top + \sigma^2 I\)</span>
+          <span class="proof-name">Add the covariances of two independent Gaussians</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -102,18 +115,58 @@
             <a rel="see" href="#proof-factor-covariance">factor analysis covariance</a>
           </p>
         </div>
-        <p>Let \(h \sim \mathcal{N}(0, I_k)\) and \(x \mid h \sim \mathcal{N}(Wh + \mu, \sigma^2 I)\), independent noise.</p>
         <ol class="steps">
           <li>Write \(x = Wh + \mu + \sigma \varepsilon\) with \(\varepsilon \sim \mathcal{N}(0, I)\) independent of \(h\). <a href="ch03.html#proof-linearity">Linearity</a> gives \(\mathbb{E}[x] = \mu\).</li>
           <li>The covariance is \(\mathbb{E}[(Wh + \sigma\varepsilon)(Wh + \sigma\varepsilon)^\top]\). The cross term vanishes because \(h\) and \(\varepsilon\) are independent and both centred. The rest is \(W\mathbb{E}[hh^\top]W^\top + \sigma^2 I = WW^\top + \sigma^2 I\).</li>
-          <li>An affine image of a Gaussian is Gaussian, and the sum of independent Gaussians is Gaussian, so \(x\) is \(\mathcal{N}(\mu, WW^\top + \sigma^2 I)\). Maximum likelihood matches \(\mu\) to the sample mean and matches this parametric covariance to the sample covariance. The optimal \(W\) spans the leading eigenvectors of that covariance, which is why the model contains PCA and adds a noise variance the plain singular vectors do not state.</li>
+          <li>An affine image of a Gaussian is Gaussian, and a sum of independent Gaussians is Gaussian. So \(x \sim \mathcal{N}(\mu, WW^\top + \sigma^2I)\).</li>
         </ol>
         </div>
       </details>
-      <details class="proof" id="proof-factor-covariance">
+      <div class="theorem" id="thm-ppca-mle">
+        <p class="box-label">Theorem 13.2</p>
+        <h3>Maximum likelihood for probabilistic PCA</h3>
+        <p>Let \(S\) be the sample covariance (dividing by \(m\)), with eigenvalues \(\lambda_1 \ge \cdots \ge \lambda_n &gt; 0\) and eigenvectors \(u_i\). The likelihood is maximised by</p>
+        \[ \hat\sigma^2 = \frac{1}{n-k}\sum_{i&gt;k}\lambda_i, \qquad \hat W = U_k(\Lambda_k - \hat\sigma^2I)^{1/2}R, \]
+        <p>where \(U_k, \Lambda_k\) hold the top \(k\) eigenvectors and eigenvalues and \(R\) is any orthogonal matrix. The noise variance is the average discarded eigenvalue.</p>
+      </div>
+      <details class="proof" id="proof-ppca-mle">
         <summary>
           <span class="box-label">Proof 13.2</span>
-          <span class="proof-name">Factor analysis frees the noise variances and keeps them diagonal</span>
+          <span class="proof-name">Reduce to the eigenvalues, then minimise one at a time</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="ch02.html#proof-spectral">spectral theorem</a>
+          </p>
+          <p><span class="link-label">See</span>
+            <a rel="see" href="ch05.html#proof-gaussian-mle">Gaussian maximum likelihood</a>
+          </p>
+        </div>
+        <ol class="steps">
+          <li>With \(C = WW^\top + \sigma^2I\) and \(\hat\mu\) the sample mean, the average negative log-likelihood is, up to a constant, \(\tfrac12\big[\log\det C + \operatorname{tr}(C^{-1}S)\big]\).</li>
+          <li>Let \(c_1 \ge \cdots \ge c_n\) be the eigenvalues of \(C\). Since \(WW^\top\) has rank at most \(k\), the last \(n-k\) of them equal \(\sigma^2\).</li>
+          <li>The determinant depends only on the \(c_i\). For fixed \(c_i\), von Neumann’s trace inequality gives \(\operatorname{tr}(C^{-1}S) \ge \sum_i \lambda_i/c_i\), with equality when \(C\) and \(S\) share eigenvectors in the same order. So take the eigenvectors of \(C\) to be the \(u_i\).</li>
+          <li>It remains to minimise \(\sum_i(\log c_i + \lambda_i/c_i)\). For \(i \le k\) each term is minimised at \(c_i = \lambda_i\).</li>
+          <li>For the rest, \((n-k)\log\sigma^2 + \sigma^{-2}\sum_{i&gt;k}\lambda_i\) is minimised at \(\sigma^2 = \tfrac{1}{n-k}\sum_{i&gt;k}\lambda_i\). This is at most \(\lambda_k\), so the ordering in step 2 is respected.</li>
+          <li>Finally \(WW^\top = C - \sigma^2I = U_k(\Lambda_k - \sigma^2I)U_k^\top\), which gives \(\hat W\). Any \(R\) leaves \(WW^\top\) unchanged.</li>
+        </ol>
+        </div>
+      </details>
+      <p>As \(\sigma^2 \to 0\) this becomes ordinary PCA. For positive \(\sigma^2\) the model also gives a posterior over codes:</p>
+      \[ h \mid x \sim \mathcal{N}\big(M^{-1}W^\top(x - \mu),\ \sigma^2M^{-1}\big), \qquad M = W^\top W + \sigma^2I. \]
+      <p><strong>Example.</strong> If \(S\) has eigenvalues \(5, 1, 0.5\) and \(k = 1\), then \(\hat\sigma^2 = 0.75\) and the loading has length \(\sqrt{5 - 0.75} \approx 2.06\).</p>
+      <div class="theorem" id="thm-factor-covariance">
+        <p class="box-label">Theorem 13.3</p>
+        <h3>Factor analysis frees the noise variances and keeps them diagonal</h3>
+        <p>If \(x = Wh + \mu + \epsilon\) with \(h \sim \mathcal{N}(0, I_k)\) and independent noise \(\epsilon \sim \mathcal{N}(0, \Psi)\), \(\Psi\) diagonal, then</p>
+        \[ \operatorname{Cov}(x) = WW^\top + \Psi. \]
+        <p>All correlation between coordinates comes from \(W\). The loadings are determined only up to \(W \to WR\) with \(R\) orthogonal.</p>
+      </div>
+      <details class="proof" id="proof-factor-covariance">
+        <summary>
+          <span class="box-label">Proof 13.3</span>
+          <span class="proof-name">Repeat the calculation with diagonal noise</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -122,7 +175,7 @@
           </p>
         </div>
         <ol class="steps">
-          <li>Replace \(\sigma^2 I\) by a diagonal \(\Psi\) with positive entries. The same expansion as <a href="#proof-ppca-marginal">Proof 13.1</a> gives \(\operatorname{Cov}(x) = WW^\top + \Psi\). Off-diagonal covariance has to be explained by the shared factors. Diagonal covariance can be explained by private noise.</li>
+          <li>Replace \(\sigma^2 I\) by a diagonal \(\Psi\) with positive entries. The same expansion as <a href="#proof-ppca-marginal">Theorem 13.1</a> gives \(\operatorname{Cov}(x) = WW^\top + \Psi\). Off-diagonal covariance has to be explained by the shared factors. Diagonal covariance can be explained by private noise.</li>
           <li>The isotropic model forces every coordinate the factors do not explain to have the same leftover variance. A coordinate measured in different units, or a coordinate that is almost pure noise, violates that. Factor analysis fits those leftovers separately.</li>
           <li>The price is rotational identifiability in both models: \(W\) and \(WR\) give the same \(WW^\top\) for orthogonal \(R\), and the standard normal prior is invariant to \(R\). Extra constraints, or a preference such as sparsity, are what pick one rotation.</li>
         </ol>
@@ -143,12 +196,17 @@
       </div>
 
       <h2 id="sec-ica"><span class="sec-num">13.2</span> Independent component analysis</h2>
-      <p>Why does a Gaussian code refuse to reveal its axes, and what about a non-Gaussian code makes one rotation better than another?</p>
+      <p class="question">Why does a Gaussian code refuse to reveal its axes, and what about a non-Gaussian code makes one rotation better than another?</p>
       <p>Independent component analysis keeps a linear decoder and replaces “uncorrelated Gaussian codes” with “independent, non-Gaussian codes.” Uncorrelation is all a Gaussian has to offer, so a Gaussian code cannot be separated beyond its covariance. A heavy-tailed or skewed code can. The observed mixture \(x = W h\) is unmixed by seeking a matrix \(V\) such that the coordinates of \(Vx\) are independent, often by maximising a contrast that is zero only for Gaussians — kurtosis, or a negentropy approximation.</p>
+      <div class="theorem" id="thm-ica">
+        <p class="box-label">Theorem 13.4</p>
+        <h3>A Gaussian code is unchanged by rotation, so ICA needs non-Gaussian sources</h3>
+        <p>If \(h \sim \mathcal{N}(0, I)\), the distribution of \(x = Wh\) is the same for \(W\) and \(WR\), for every orthogonal \(R\). So Gaussian sources cannot be separated. Linear separation is possible, up to order and scale, when the sources are independent and at most one of them is Gaussian (Comon, 1994).</p>
+      </div>
       <details class="proof" id="proof-ica">
         <summary>
-          <span class="box-label">Proof 13.3</span>
-          <span class="proof-name">A Gaussian code is unchanged by rotation, so ICA needs non-Gaussian sources</span>
+          <span class="box-label">Proof 13.4</span>
+          <span class="proof-name">A standard normal looks the same from every angle</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -171,7 +229,7 @@
       </div>
 
       <h2 id="sec-sfa"><span class="sec-num">13.3</span> Slow feature analysis</h2>
-      <p>Which feature of a time series is kept, and why does the zero function have to be ruled out by a constraint?</p>
+      <p class="question">Which feature of a time series is kept, and why does the zero function have to be ruled out by a constraint?</p>
       <p>Slow feature analysis uses time. Among unit-variance functions of the input, it prefers the one whose value changes least from \(t\) to \(t+1\). The slowness penalty is \(\mathbb{E}[(f(x^{(t+1)}) - f(x^{(t)}))^2]\), minimised under the constraint that \(f(x)\) has mean zero and variance one, and that successive features are uncorrelated. For a linear \(f\), this is a generalised eigenvalue problem on the covariance of \(x\) and the covariance of \(\Delta x\).</p>
       <p>The assumption is that the underlying causes move more slowly than the sensors. A light flickers; the identity of the object does not. A linear slow feature will find that identity only if it is a linear function of the sensors. The nonlinear version expands \(x\) through a fixed dictionary and runs the same eigenproblem, which is a reminder that “linear” in this chapter often means linear in a representation one chose first.</p>
       <figure class="diagram">
@@ -191,22 +249,32 @@
       <p>The unit-variance constraint is the whole content of the method. Without it the minimum of \(\mathbb{E}[(f(x^{(t+1)}) - f(x^{(t)}))^2]\) is \(f = 0\). With mean zero and variance one, a feature that never moves is illegal, and the optimisation has to spend its variance on something. For linear \(f(x) = w^\top x\) the objective is \(w^\top \Sigma_{\Delta} w\) and the constraint is \(w^\top \Sigma_x w = 1\), with \(\Sigma_{\Delta}\) the covariance of \(x^{(t+1)} - x^{(t)}\). The stationary points are generalised eigenvectors \(\Sigma_{\Delta} w = \lambda \Sigma_x w\), and the slowest feature is the smallest \(\lambda\). Further features are the next eigenvalues, taken orthogonal in the \(\Sigma_x\) inner product so they are uncorrelated. A flicker that is a linear function of the pixels is then a fast feature and is discarded. A flicker that is not linear in the pixels survives until the dictionary expansion makes it linear in the expanded coordinates.</p>
 
       <h2 id="sec-sparse-coding"><span class="sec-num">13.4</span> Sparse coding</h2>
-      <p>How is the code for one \(x\) obtained, and when does the penalty set a small true code to zero?</p>
+      <p class="question">How is the code for one \(x\) obtained, and when does the penalty set a small true code to zero?</p>
       <p>Sparse coding keeps the linear decoder \(x \approx Wh\) and puts a sparsity-inducing prior on \(h\), typically a Laplace or a heavier-tailed factorised distribution. The code for a new \(x\) is a MAP inference, not a matrix multiplication: one minimises \(\lVert x - Wh \rVert_2^2 + \lambda \Omega(h)\) in \(h\), with \(W\) held fixed. Learning alternates that inference with an update of \(W\). The columns of \(W\) are pushed to look like the pieces that reconstructions actually use.</p>
+      <p><strong>Computing the code.</strong> With several columns there is no closed form, but a gradient step on the squared error followed by soft thresholding converges. This is ISTA. With \(S_\tau(u) = \operatorname{sign}(u)\max(|u| - \tau, 0)\) applied elementwise, and \(\sigma^2 = 1\):</p>
+      \[ h \leftarrow S_{\lambda/L}\Big(h + \tfrac1LW^\top(x - Wh)\Big), \qquad L = \lVert W\rVert_2^2. \]
+      <p>One iteration looks like one layer of a network with a shrinkage nonlinearity, which is the link to the encoders of Chapter 14.</p>
+      <div class="theorem" id="thm-sparse-coding">
+        <p class="box-label">Theorem 13.5</p>
+        <h3>Laplace-prior MAP is an \(L^1\)-penalised reconstruction</h3>
+        <p>With \(x \mid h \sim \mathcal{N}(Wh, \sigma^2I)\) and prior \(p(h) \propto e^{-\lambda\lVert h\rVert_1}\), the most probable code solves</p>
+        \[ \min_h\ \frac{1}{2\sigma^2}\lVert x - Wh\rVert_2^2 + \lambda\lVert h\rVert_1. \]
+      </div>
       <details class="proof" id="proof-sparse-coding">
         <summary>
-          <span class="box-label">Proof 13.4</span>
-          <span class="proof-name">Laplace-prior MAP is an \(L^1\)-penalised reconstruction</span>
+          <span class="box-label">Proof 13.5</span>
+          <span class="proof-name">Take the negative log posterior</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
           <p><span class="link-label">See</span>
+            <a rel="see" href="ch07.html#proof-l1-soft">soft thresholding</a>
             <a rel="see" href="ch07.html#proof-l2-map">norm penalties as priors</a>
           </p>
         </div>
         <ol class="steps">
           <li>Let \(p(h) \propto \exp(-\lambda \lVert h \rVert_1)\) and \(p(x \mid h) = \mathcal{N}(Wh, \sigma^2 I)\), up to a fixed scale absorbed into \(\lambda\).</li>
-          <li>The log posterior in \(h\), by the same proportionality as <a href="ch07.html#proof-l2-map">Proof 7.1</a>, is \(-\tfrac{1}{2\sigma^2}\lVert x - Wh \rVert_2^2 - \lambda \lVert h \rVert_1\) plus a constant. Maximising it is the penalised reconstruction.</li>
+          <li>The log posterior in \(h\), by the same proportionality as <a href="ch07.html#proof-l2-map">Theorem 7.1</a>, is \(-\tfrac{1}{2\sigma^2}\lVert x - Wh \rVert_2^2 - \lambda \lVert h \rVert_1\) plus a constant. Maximising it is the penalised reconstruction.</li>
           <li>Unlike a Gaussian prior, the Laplace penalty is non-differentiable on the axes and the maximiser is often exactly sparse. Inference is an optimisation per example. A parametric encoder that predicts the sparse code in one pass is the step from this model to a trained encoder, taken in Chapter 14.</li>
         </ol>
         </div>
@@ -230,20 +298,25 @@
           </g>
           <path class="accent" fill="none" stroke-width="1.4" d="M400 52 H470"/>
           <rect class="fill-soft proof" x="470" y="28" width="70" height="48" rx="6" stroke-width="1.4"/>
-          <text x="505" y="56" text-anchor="middle" font-size="14">\(x\)</text>
-          <text x="194" y="100" text-anchor="middle" font-size="13">columns of \(W\); three coefficients nonzero</text>
+          <text x="505" y="56" text-anchor="middle" font-size="14">x</text>
+          <text x="194" y="100" text-anchor="middle" font-size="13">columns of W; three coefficients nonzero</text>
         </svg>
         <figcaption>The code \(h\) is inferred for this \(x\), not read off by a matrix. Most coordinates are zero. The reconstruction is a sum of the columns that survived the \(L^1\) penalty.</figcaption>
       </figure>
       <div class="example">
         <p class="box-label">Example</p>
         <h3>One coefficient, soft-thresholded</h3>
-        <p>Let \(W = 1\), \(\sigma^2 = 1\), \(\lambda = 1\), and \(x = 3\). For \(h &gt; 0\) the derivative of \(\tfrac12 (x - h)^2 + \lambda |h|\) is \(h - 3 + 1\). It vanishes at \(h = 2\). The reconstruction is \(2\), and the residual \(1\) equals \(\lambda\). If instead \(x = \tfrac12\), every positive \(h\) has derivative \(h - \tfrac12 + 1 &gt; 0\), and every negative \(h\) has derivative \(h - \tfrac12 - 1 &lt; 0\), so the minimum is \(h = 0\). A true code smaller than the penalty is deleted. The reconstruction is then \(0\), and no later update of \(W\) on this example can recover a coefficient the inference refused to use.</p>
+        <p>With \(W = 1\), \(\sigma^2 = 1\) and \(\lambda = 1\), <a href="ch07.html#proof-l1-soft">the soft-thresholding rule</a> gives \(h = \operatorname{sign}(x)\max(|x| - 1, 0)\).</p>
+        <ul class="clean">
+          <li>\(x = 3\): \(h = 2\). The reconstruction is 2, short of \(x\) by exactly \(\lambda\).</li>
+          <li>\(x = 0.5\): \(h = 0\). The signal is below the threshold and is removed.</li>
+        </ul>
+        <p>The penalty buys sparsity at the price of shrinking the coefficients it keeps.</p>
       </div>
       <p>Learning alternates two convex problems when the other variable is held fixed, and the joint problem is not convex. With \(W\) fixed, each example solves the penalised reconstruction of Proof 13.4 on its own, so the examples parallelise. With every \(h\) fixed, \(W\) is a least-squares map from codes to data, often with the columns rescaled to unit norm so the penalty cannot be gamed by growing \(W\) and shrinking \(h\). A column that no code ever uses receives no gradient and dies. A column that many codes use is pulled toward the residual those examples share. The dictionary therefore comes to look like pieces — edges, strokes — because those are what a sparse sum needs. The inference cost is the reason a deployed system often replaces the inner optimisation by the encoder of Chapter 14.</p>
 
       <h2 id="sec-manifold-pca"><span class="sec-num">13.5</span> Manifold interpretation of PCA</h2>
-      <p>When is the best plane the right summary of the cloud, and when does the bend force a second coordinate that a curve would not need?</p>
+      <p class="question">When is the best plane the right summary of the cloud, and when does the bend force a second coordinate that a curve would not need?</p>
       <p>PCA can be read as a probability model, as above, or as geometry. The probabilistic reading says the data are a Gaussian blob, elongated along a few axes. The geometric reading says the data concentrate near a \(k\)-dimensional affine subspace, and PCA finds the subspace that minimises squared distance to the points. Those are the same algebra when the noise is isotropic and the subspace is flat. They diverge as soon as the data concentrate near a curved set. Squared distance to the best plane then wastes coordinates on the curvature, and a local chart — a manifold in the sense of <a href="ch05.html#sec-challenges">Chapter 5</a> — needs a decoder that is not linear. Autoencoders are that decoder.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 140" role="img" aria-label="A straight fit to a curved cloud spends a second axis on the bend. A curved chart uses one coordinate along the cloud.">
@@ -256,7 +329,47 @@
         </svg>
         <figcaption>The best plane through a bent cloud is tilted, and the residual bend is a second direction of variance. A coordinate that runs along the curve describes the same cloud with one number, but only a nonlinear decoder can embed that number back into the plane.</figcaption>
       </figure>
-      <p>The squared distance that PCA minimises is \(\sum_i \lVert x^{(i)} - UU^\top x^{(i)} \rVert^2\) for an \(n \times k\) matrix \(U\) with orthonormal columns. The optimal \(U\) is the leading eigenvectors of the covariance, which is Proof 2.9 read geometrically. On the curve in the figure, the second eigenvector points across the bend. Projecting onto the first eigenvector alone smears the two arms of the curve together. Keeping both eigenvectors reconstructs the bend and has used two coordinates to describe a one-dimensional set. A decoder \(g: \mathbb{R}^{1} \to \mathbb{R}^{2}\) that traces the curve spends the single coordinate on position along the set. Finding that \(g\) is not an eigenproblem. It is the autoencoder training problem of the next chapter, and it has many bad minima that reconstruct the training points without tracing the set between them.</p>
+      <p>The squared distance that PCA minimises is \(\sum_i \lVert x^{(i)} - UU^\top x^{(i)} \rVert^2\) for an \(n \times k\) matrix \(U\) with orthonormal columns. The optimal \(U\) is the leading eigenvectors of the covariance, which is <a href="ch02.html#proof-pca">Theorem 2.10</a> read geometrically. On the curve in the figure, the second eigenvector points across the bend. Projecting onto the first eigenvector alone smears the two arms of the curve together. Keeping both eigenvectors reconstructs the bend and has used two coordinates to describe a one-dimensional set. A decoder \(g: \mathbb{R}^{1} \to \mathbb{R}^{2}\) that traces the curve spends the single coordinate on position along the set. Finding that \(g\) is not an eigenproblem. It is the autoencoder training problem of the next chapter, and it has many bad minima that reconstruct the training points without tracing the set between them.</p>
+
+      <div class="remark" id="sec-summary">
+        <p class="box-label">Summary</p>
+        <h3>What to remember</h3>
+        <ul class="clean">
+          <li>A linear-Gaussian latent model implies \(\operatorname{Cov}(x) = WW^\top + \text{noise}\).</li>
+          <li>Probabilistic PCA has a closed-form fit: top eigenvectors, and noise equal to the mean discarded eigenvalue.</li>
+          <li>Gaussian sources cannot be unmixed. ICA needs independent, non-Gaussian ones.</li>
+          <li>A Laplace prior gives an \(L^1\) penalty and sparse codes.</li>
+          <li>All these models have linear decoders. Curved data need Chapter 14.</li>
+        </ul>
+      </div>
+
+      <h2 id="sec-exercises">Exercises</h2>
+      <p>Work each one on paper before you open the solution.</p>
+      <details class="proof" id="ex-1">
+        <summary><span class="box-label">Exercise 1</span><span class="proof-name">\(S\) has eigenvalues \(6, 3, 0.6, 0.4\) and \(k = 2\). Find \(\hat\sigma^2\) and the squared lengths of the two loadings (with \(R = I\)).</span></summary>
+        <div class="proof-body">
+          <p>\(\hat\sigma^2 = 0.5\). The squared lengths are \(5.5\) and \(2.5\).</p>
+        </div>
+      </details>
+      <details class="proof" id="ex-2">
+        <summary><span class="box-label">Exercise 2</span><span class="proof-name">Why does changing the units of one feature change probabilistic PCA but not factor analysis, in an essential way?</span></summary>
+        <div class="proof-body">
+          <p>If \(x' = Dx\) with \(D\) diagonal, the covariance becomes \(DWW^\top D + D\Psi D\). The noise is still diagonal, so factor analysis describes it with rescaled parameters. Isotropic noise \(\sigma^2I\) becomes \(\sigma^2D^2\), which probabilistic PCA cannot represent.</p>
+        </div>
+      </details>
+      <details class="proof" id="ex-3">
+        <summary><span class="box-label">Exercise 3</span><span class="proof-name">Find the sparse code for \(W = I_2\), \(x = (2, -0.3)\), \(\lambda = 0.5\), \(\sigma^2 = 1\).</span></summary>
+        <div class="proof-body">
+          <p>The coordinates separate: \(h = (1.5, 0)\).</p>
+        </div>
+      </details>
+
+      <h2 id="sec-reading">Further reading</h2>
+      <ul class="clean">
+        <li>Tipping and Bishop (1999), <em>Probabilistic Principal Component Analysis</em>.</li>
+        <li>Comon (1994), <em>Independent component analysis, a new concept?</em></li>
+        <li>Olshausen and Field (1996): sparse coding of natural images.</li>
+      </ul>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 13, <a href="https://www.deeplearningbook.org/contents/linear_factors.html">deeplearningbook.org/contents/linear_factors.html</a>.</p>
       <nav class="pager" aria-label="Chapter">
