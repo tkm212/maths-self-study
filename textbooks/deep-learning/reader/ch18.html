@@ -66,12 +66,20 @@
         <li><a href="#sec-dsm">18.5 Denoising score matching</a></li>
         <li><a href="#sec-nce">18.6 Noise-contrastive estimation</a></li>
         <li><a href="#sec-estimate-z">18.7 Estimating the partition function</a></li>
+        <li><a href="#sec-exercises">Exercises</a></li>
+        <li><a href="#sec-reading">Further reading</a></li>
       </ol>
     </nav>
     <main id="content">
       <p class="kicker">Chapter 18</p>
       <h1>Confronting the partition function</h1>
       <p class="lede">An energy-based model writes \(p(x) = \tilde p(x) / Z\) with \(\tilde p(x) = e^{-E(x)}\) easy to evaluate and \(Z = \sum_x e^{-E(x)}\) a sum over every configuration. Likelihood needs \(Z\), or at least its gradient. This chapter is the family of ways to train the energy without summing it.</p>
+
+      <div class="note">
+        <p class="box-label">Before and after</p>
+        <p><strong>You need</strong> KL divergence, Markov chains (Chapter 17) and integration by parts.</p>
+        <p><strong>You will be able to</strong> derive the two-phase gradient, prove the score-matching identity with the right sign, and say what each method avoids and what it gives up.</p>
+      </div>
 
       <div class="definition" id="def-notation">
         <p class="box-label">Notation</p>
@@ -84,12 +92,36 @@
       </div>
 
       <h2 id="sec-ll-grad"><span class="sec-num">18.1</span> The log-likelihood gradient</h2>
-      <p>Which term of the gradient lowers the energy of the data, and which term stops every energy from falling without bound?</p>
-      <p>For one observation \(x\), \(\log p(x) = -E(x) - \log Z\). Differentiating in a parameter \(\theta\) that enters the energy,</p>
-      \[
-        \frac{\partial}{\partial \theta}\log p(x) = -\frac{\partial E(x)}{\partial \theta} + \mathbb{E}_{x' \sim p}\Big[\frac{\partial E(x')}{\partial \theta}\Big].
-      \]
-      <p>The first term pulls the energy down at the data. The second term, the negative phase, pushes the energy up wherever the model currently places mass, so that \(Z\) does not grow without bound. The positive phase is a sample one already has. The negative phase is an expectation under the model one is trying to fit, which is the expectation Markov-chain methods were invented to estimate, and the reason a naive gradient step is circular.</p>
+
+      <p class="question">Which term lowers the energy of the data, and which term stops every energy from falling?</p>
+      <p>An energy model defines</p>
+      \[ p_\theta(x) = \frac{e^{-E_\theta(x)}}{Z(\theta)}, \qquad Z(\theta) = \sum_x e^{-E_\theta(x)}. \]
+      <p>The energy is cheap to evaluate and \(Z\) is not. Its gradient has a simple form.</p>
+      <div class="theorem" id="thm-two-phase">
+        <p class="box-label">Theorem 18.1</p>
+        <h3>The log-likelihood gradient has two phases</h3>
+        \[ \nabla_\theta\log p_\theta(x) = \underbrace{-\nabla_\theta E_\theta(x)}_{\text{positive phase}} \;+\; \underbrace{\mathbb{E}_{x' \sim p_\theta}\big[\nabla_\theta E_\theta(x')\big]}_{\text{negative phase}}. \]
+      </div>
+      <details class="proof" id="proof-two-phase">
+        <summary>
+          <span class="box-label">Proof 18.1</span>
+          <span class="proof-name">Differentiate \(\log Z\) and recognise an expectation</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">See</span>
+            <a rel="see" href="#proof-cd-bias">contrastive divergence</a>
+            <a rel="see" href="ch20.html#proof-rbm-cond">sampling a restricted Boltzmann machine</a>
+          </p>
+        </div>
+        <ol class="steps">
+          <li>Take logs: \(\log p_\theta(x) = -E_\theta(x) - \log Z(\theta)\). The first term gives the positive phase.</li>
+          <li>Differentiate \(\log Z\): \[ \begin{aligned} \nabla\log Z &= \frac{1}{Z}\sum_{x'}\nabla e^{-E(x')} = -\sum_{x'}\frac{e^{-E(x')}}{Z}\,\nabla E(x')  \\ &= -\mathbb{E}_{x' \sim p_\theta}[\nabla E(x')]. \end{aligned} \]</li>
+          <li>Subtract it. For continuous \(x\), replace the sum by an integral.</li>
+        </ol>
+        </div>
+      </details>
+      <p>Gradient ascent lowers the energy at the data and raises it where the model currently puts its probability. Averaged over the data, the gradient is zero when the two expectations of \(\nabla E\) agree. The difficulty is the negative phase: it needs samples from the model being trained.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 120" role="img" aria-label="Energy falls at the data and rises at a model sample">
           <line class="faint" x1="80" y1="90" x2="80" y2="24" stroke-width="1.3"/>
@@ -106,21 +138,35 @@
       </figure>
       <div class="example">
         <p class="box-label">Example</p>
-        <h3>Two states, and a gradient that only saw one</h3>
-        <p>Let the state space be \(\{0, 1\}\), the data always \(0\), and \(E(0) = E(1) = 0\), so \(Z = 2\) and \(p\) is uniform. A parameter \(\theta\) enters only as \(E(0) = \theta\), with \(E(1) = 0\). Then \(\log p(0) = -\theta - \log(e^{-\theta} + 1)\), whose derivative is \(-1 + p(0)\). The positive phase contributes \(-1\). The negative phase contributes \(p(0)\), because \(\partial E / \partial \theta\) is \(1\) at state \(0\) and \(0\) at state \(1\), so its expectation under the model is \(p(0)\). At \(\theta = 0\), \(p(0) = 1/2\) and the gradient is \(-1/2\), which decreases \(\theta\), lowers the energy of the data, and is exactly the likelihood gradient. Drop the negative phase and the update decreases \(\theta\) by a full \(1\) every step, \(\theta \to -\infty\), and \(p(0) \to 1\) only because \(E(1)\) happened to be fixed. Give \(E(1)\) the same kind of free parameter and a positive-phase-only update drives both energies to \(-\infty\) with no preference for the data. The negative phase is what compares them.</p>
+        <h3>Two states</h3>
+        <p>Let \(x \in \{0, 1\}\), with \(E(0) = \theta\), \(E(1) = 0\), and data that are always \(0\).</p>
+        <ul class="clean">
+          <li><strong>Positive phase:</strong> \(-\partial E(0)/\partial\theta = -1\).</li>
+          <li><strong>Negative phase:</strong> \(\mathbb{E}_p[\partial E/\partial\theta] = p(0)\).</li>
+          <li><strong>Gradient:</strong> \(-1 + p(0)\). At \(\theta = 0\) this is \(-\tfrac12\), so ascent lowers the energy of the observed state.</li>
+        </ul>
+        <p>As \(p(0) \to 1\) the two phases cancel and learning stops. Without the negative phase the gradient would be \(-1\) for ever. If \(E(1)\) also depended on shared parameters, both energies could fall together without the data becoming any more likely.</p>
       </div>
 
       <h2 id="sec-cd"><span class="sec-num">18.2</span> Stochastic maximum likelihood and contrastive divergence</h2>
-      <p>When is a short chain started at the data a stand-in for a sample from the model, and which modes does that short chain never punish?</p>
+      <p class="question">When is a short chain started at the data a stand-in for a sample from the model, and which modes does that short chain never punish?</p>
       <p>Stochastic maximum likelihood runs a persistent chain under the current model and uses its states as the negative-phase sample. If the chain had mixed, the gradient would be the likelihood gradient. Contrastive divergence starts the chain at the data point and runs only a few steps, often one. It is cheaper, and it is not the same gradient.</p>
+      <div class="theorem" id="thm-cd-bias">
+        <p class="box-label">Theorem 18.2</p>
+        <h3>A \(k\)-step contrastive divergence is not the likelihood gradient</h3>
+        <p>Contrastive divergence starts a chain at a data point, runs \(k\) steps, and uses the result in the negative phase. It replaces \(p_\theta\) by the distribution \(p^{(k)}\) of the chain after \(k\) steps. In general</p>
+        \[ \mathbb{E}_{p^{(k)}}[\nabla E] \ne \mathbb{E}_{p_\theta}[\nabla E], \]
+        <p>so for finite \(k\) the update is biased. The bias vanishes as \(k \to \infty\) if the chain converges to \(p_\theta\).</p>
+      </div>
       <details class="proof" id="proof-cd-bias">
         <summary>
-          <span class="box-label">Proof 18.1</span>
-          <span class="proof-name">A \(k\)-step contrastive divergence is not the likelihood gradient</span>
+          <span class="box-label">Proof 18.2</span>
+          <span class="proof-name">A few steps from the data have not reached the model</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
           <p><span class="link-label">See</span>
+            <a rel="see" href="#proof-two-phase">the two-phase gradient</a>
             <a rel="see" href="#proof-nce">noise-contrastive estimation</a>
           </p>
         </div>
@@ -137,44 +183,59 @@
         <li>Negative phase: take \(k\) transitions of the chain from its current state, and compute the same derivative there.</li>
         <li>Step \(\theta\) by the difference, scaled by a learning rate. Keep the chain’s state for the next minibatch if the chain is persistent; throw it away if it is contrastive divergence.</li>
       </ol>
-      <p>\(k\) and the decision to persist are hyperparameters. They change the estimator, not just its variance. A larger \(k\) moves \(p^{(k)}\) toward \(p_\theta\) and costs a factor \(k\) in the sampler. It does not by itself create a transition that can cross the gap in Proof 17.4.</p>
+      <p>\(k\) and the decision to persist are hyperparameters. They change the estimator, not just its variance. A larger \(k\) moves \(p^{(k)}\) toward \(p_\theta\) and costs a factor \(k\) in the sampler. It does not by itself create a transition that can cross the gap in <a href="ch17.html#proof-mixing">Theorem 17.5</a>.</p>
 
       <h2 id="sec-pseudo"><span class="sec-num">18.3</span> Pseudolikelihood</h2>
-      <p>Which small partition function replaces \(Z\), and which interaction never appears inside a conditional of one variable?</p>
-      <p>Pseudolikelihood replaces \(\log p(x)\) by \(\sum_i \log p(x_i \mid x_{-i})\). Each conditional of a discrete undirected model has its own small partition function, the sum over the states of one variable with the others clamped. The sum is cheap when a variable has few states. The composite likelihood is not the likelihood. It is a consistent estimator for models in which the conditionals determine the joint, and it is blind to interactions that never appear inside a single conditional of that size. It is the objective Gibbs sampling’s conditionals already forced one to write down.</p>
+
+      <p class="question">What can be learned from one-variable conditionals, which never need \(Z\)?</p>
+      <p><strong>Pseudolikelihood</strong> replaces the joint by the product of all one-variable conditionals:</p>
+      \[ \log p(x) \quad\longrightarrow\quad \sum_i\log p(x_i \mid x_{-i}). \]
+      <p>In each conditional \(Z\) cancels, and the normaliser is a sum over the values of \(x_i\) alone. For a binary variable,</p>
+      \[ p(x_i = 1 \mid x_{-i}) = \sigma\big(E(x_i{=}0, x_{-i}) - E(x_i{=}1, x_{-i})\big). \]
+      <p>So each term is a logistic regression loss.</p>
       <div class="example">
         <p class="box-label">Example</p>
         <h3>A conditional with two energies</h3>
-        <p>Clamp every coordinate but one, and let the two energies of the free bit be \(E(0) = 0\) and \(E(1) = 2\). The conditional partition function is \(e^{0} + e^{-2}\). Then</p>
-        \[
-          p(x_i = 1 \mid x_{-i})
-          = \sigma\big(-(2 - 0)\big)
-          = \sigma(-2)
-          \approx 0.119.
-        \]
-        <p>The bit with the higher energy is the less probable one, and the arithmetic used two terms rather than \(Z\). A constraint that depends on three bits at once, and that leaves every one-bit conditional unchanged, does not appear in this number. The loss can fit the conditionals and still miss that constraint.</p>
+        <p>With the other variables fixed, let \(E(x_i{=}0) = 0\) and \(E(x_i{=}1) = 2\). Then \(p(x_i = 1 \mid x_{-i}) = \sigma(-2) \approx 0.119\). Two terms were needed, whatever the number of variables.</p>
       </div>
-      <p>For a binary variable the conditional partition function has two terms. \(p(x_i = 1 \mid x_{-i}) = \sigma\big(-(E(x_i=1, x_{-i}) - E(x_i=0, x_{-i}))\big)\), and the log conditional is a logistic loss. Summing over \(i\) gives a loss one can differentiate without \(Z\). On a pairwise Boltzmann machine this logistic loss sees every edge that touches site \(i\), so pairwise structure is visible. A constraint that involves three variables at once, and that never changes the conditional of any single one beyond what pairwise terms already did, is invisible. The estimator can be consistent for the pairwise parameters and useless for a question whose answer is a joint configuration, because consistency is about recovering the conditionals as \(n \to \infty\), not about a finite-sample joint prediction.</p>
+      <p><strong>Does this lose information?</strong> For a strictly positive distribution, no: the full set of conditionals determines the joint, including interactions among three or more variables. A term \(-2x_1x_2x_3\) in the energy, for example, changes \(p(x_1 = 1 \mid x_2 = x_3 = 1)\) from \(0.5\) to \(0.88\). If the model is correct, maximising pseudolikelihood recovers the true parameters as the sample grows.</p>
+      <p>The costs are different ones:</p>
+      <ul class="clean">
+        <li><strong>Less efficiency.</strong> With a finite sample its estimates usually vary more than maximum likelihood.</li>
+        <li><strong>Misspecification.</strong> If the model is wrong, it fits the conditionals as well as it can, and the joint it implies can be poor.</li>
+        <li><strong>Strong dependence.</strong> When variables nearly determine each other, each conditional is easy to predict, and the overall structure is learned slowly.</li>
+        <li><strong>Latent variables.</strong> The conditionals need the energy of observed variables with latents summed out, which is often unavailable.</li>
+      </ul>
 
       <h2 id="sec-score"><span class="sec-num">18.4</span> Score matching and ratio matching</h2>
-      <p>Which derivative of \(\log p\) does not involve \(Z\), and what global rearrangement of mass can that derivative miss?</p>
+      <p class="question">Which derivative of \(\log p\) does not involve \(Z\), and what global rearrangement of mass can that derivative miss?</p>
       <p>The score of a density is \(\nabla_x \log p(x)\). For an energy model it equals \(-\nabla_x E(x)\), and the unknown \(Z\) has derivative zero in \(x\). Score matching fits the model’s score to the data’s score. The data’s score is not observed, but an integration by parts turns the squared distance between scores into an expression that depends on the model alone, evaluated at data points: the Jacobian of the model score, plus the squared score. Ratio matching is the analogous objective for binary vectors, using ratios of probabilities of neighbouring configurations instead of a derivative. Both objectives avoid \(Z\). Both assume one can differentiate or flip coordinates of \(E\), and both can be indifferent to the global scale of mass in a way likelihood is not.</p>
+      <div class="theorem" id="thm-score-matching">
+        <p class="box-label">Theorem 18.3</p>
+        <h3>The partition function drops out of the score</h3>
+        <p>The score \(\nabla_x\log p_\theta(x) = -\nabla_xE_\theta(x)\) does not involve \(Z\). If \(p_{\text{data}}\) is smooth and \(p_{\text{data}}\nabla_xE_\theta\) vanishes at infinity, then</p>
+        \[ \begin{aligned} &\tfrac12\mathbb{E}_{p_{\text{data}}}\big\lVert\nabla_x\log p_{\text{data}} - \nabla_x\log p_\theta\big\rVert^2 \\ &\quad= \mathbb{E}_{p_{\text{data}}}\Big[\tfrac12\lVert\nabla_xE_\theta(x)\rVert^2 - \sum_i\partial_{x_i}^2E_\theta(x)\Big] + \text{const}. \end{aligned} \]
+        <p>The right-hand side needs only data points and derivatives of the energy.</p>
+      </div>
       <details class="proof" id="proof-score-matching">
         <summary>
-          <span class="box-label">Proof 18.2</span>
-          <span class="proof-name">The partition function drops out of the score</span>
+          <span class="box-label">Proof 18.3</span>
+          <span class="proof-name">Expand the square and integrate the cross term by parts</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
           <p><span class="link-label">See</span>
             <a rel="see" href="ch14.html#proof-tweedie">denoising gives the score</a>
+            <a rel="see" href="#proof-dsm">denoising score matching</a>
             <a rel="see" href="#proof-nce">noise-contrastive estimation</a>
           </p>
         </div>
         <ol class="steps">
-          <li>\(\log p(x) = -E(x) - \log Z\). Differentiate in a coordinate of \(x\). \(Z\) does not depend on \(x\), so \(\partial_{x_i}\log p(x) = -\partial_{x_i} E(x)\).</li>
-          <li>Any objective that depends on the model only through \(\nabla_x \log p_\theta(x)\) is therefore an objective in \(E\) alone. Squared score matching, \(\mathbb{E}_{p_{\mathrm{data}}}\lVert \nabla_x \log p_{\mathrm{data}}(x) - \nabla_x \log p_\theta(x) \rVert^2\), is such an objective.</li>
-          <li>The unknown \(\nabla \log p_{\mathrm{data}}\) can be removed by integration by parts when \(p_{\mathrm{data}}\) vanishes at the boundary of the domain, leaving \(\mathbb{E}_{p_{\mathrm{data}}}\big[\sum_i \big(\partial_{x_i}^2 E + \tfrac12 (\partial_{x_i} E)^2\big)\big]\) up to a constant that does not depend on \(\theta\). One evaluates the energy’s derivatives at samples from the data and never samples the model. <a href="#proof-nce">Noise-contrastive estimation</a> also avoids \(Z\), by comparing data to noise rather than by differentiating the energy in \(x\).</li>
+          <li>\(\log p_\theta(x) = -E_\theta(x) - \log Z\), and \(Z\) does not depend on \(x\). So the score is \(-\nabla_xE_\theta\).</li>
+          <li>Write \(s = \nabla\log p_{\text{data}}\) and expand \(\tfrac12\lVert s + \nabla E\rVert^2 = \tfrac12\lVert s\rVert^2 + s^\top\nabla E + \tfrac12\lVert\nabla E\rVert^2\). The first term does not depend on \(\theta\).</li>
+          <li>The cross term contains the unknown \(s\). Use \(p_{\text{data}}\,s = \nabla p_{\text{data}}\) and integrate by parts in each coordinate: \[ \int p_{\text{data}}\,s_i\,\partial_iE\,dx = \int(\partial_ip_{\text{data}})\,\partial_iE\,dx = -\int p_{\text{data}}\,\partial_i^2E\,dx. \] The boundary term is zero by assumption.</li>
+          <li>Sum over \(i\) and collect terms. The minus sign comes from the integration by parts.</li>
+          <li><strong>Check.</strong> Let \(E = x^2/(2v)\) and let the data have mean 0 and variance \(V\). The objective is \(\frac{V}{2v^2} - \frac1v\), whose derivative vanishes at \(v = V\). With a plus sign it would keep falling as \(v \to \infty\).</li>
         </ol>
         </div>
       </details>
@@ -182,21 +243,58 @@
       <div class="example">
         <p class="box-label">Example</p>
         <h3>A quadratic energy, and a constant that the score ignores</h3>
-        <p>Let \(E(x) = \tfrac12 (x - 2)^2\). Then \(\partial_x E = x - 2\) and the model score is \(2 - x\). At the data point \(x = 2\) the score is \(0\). At \(x = 3\) it is \(-1\), pointing back toward \(2\). Adding \(5\) to \(E\) everywhere multiplies the unnormalised density by \(e^{-5}\) and multiplies \(Z\) by the same factor, so \(p\) is unchanged and the score is still \(2 - x\). The objective never sees the \(5\). It also cannot tell two energies apart when they share this derivative at the data and place different amounts of mass in a region the samples do not visit.</p>
+        <p>Let \(E(x) = \tfrac12(x - 2)^2\). The score is \(2 - x\): zero at \(x = 2\), and \(-1\) at \(x = 3\), pointing back.</p>
+        <p>Add 5 to the energy everywhere. \(\tilde p\) and \(Z\) are both multiplied by \(e^{-5}\), \(p\) is unchanged, and so is the score. Score matching never sees the constant, and never needs it.</p>
       </div>
 
       <h2 id="sec-dsm"><span class="sec-num">18.5</span> Denoising score matching</h2>
-      <p>What vector replaces the unknown score of the data, and which basins does a finite noise scale fail to compare?</p>
-      <p>The integration by parts needs second derivatives and a boundary term that behaves. Denoising score matching avoids both by fitting the score of the noisy data. Corrupt \(x\) to \(\tilde x\) with a known noise density, and train \(\nabla_{\tilde x} \log p_\theta(\tilde x)\) to match \(\nabla_{\tilde x} \log q(\tilde x \mid x)\) on the pairs one can sample. For Gaussian noise the target score is proportional to \(x - \tilde x\). The network is asked to point from the corrupted point back at the clean one, which is the denoising autoencoder’s target read as a score. As the noise level approaches zero the objective approaches score matching on the original density, and at a finite noise level it matches the smoothed density one actually corrupted.</p>
-      <p>With \(\tilde x = x + \sigma \varepsilon\) the conditional score of the noise is \((x - \tilde x)/\sigma^2\). Training a network \(s_\theta(\tilde x)\) by squared error against that vector is denoising score matching. The same network, iterated as \(\tilde x \leftarrow \tilde x + \tfrac12 \sigma^2 s_\theta(\tilde x)\) plus fresh noise, is a sampler for the smoothed density, which is why a denoiser trained at several noise levels can be turned into a generative procedure. Nothing in the objective evaluates \(Z\). The thing it will not notice is a global rearrangement of mass between regions larger than \(\sigma\): two densities with the same local score field at the noise scale one trained, and different amounts of mass in distant basins, can look equally good. Likelihood would have noticed the basins. Score matching noticed the local geometry.</p>
+      <p class="question">What vector replaces the unknown score of the data, and which basins does a finite noise scale fail to compare?</p>
+      <p>Score matching needs second derivatives of the energy, which are expensive in high dimension. Adding noise removes them.</p>
+<div class="theorem" id="thm-dsm">
+        <p class="box-label">Theorem 18.4</p>
+        <h3>Denoising score matching</h3>
+        <p>Let \(\tilde x = x + \sigma\varepsilon\) with density \(p_\sigma\). For any function \(s_\theta\),</p>
+        \[ \mathbb{E}_{\tilde x}\big\lVert s_\theta(\tilde x) - \nabla\log p_\sigma(\tilde x)\big\rVert^2 = \mathbb{E}_{x, \varepsilon}\Big\lVert s_\theta(\tilde x) + \frac{\varepsilon}{\sigma}\Big\rVert^2 + \text{const}. \]
+        <p>Regressing on the noise that was added learns the score of the noisy density.</p>
+      </div>
+      <details class="proof" id="proof-dsm">
+        <summary>
+          <span class="box-label">Proof 18.4</span>
+          <span class="proof-name">The conditional mean of the noise target is the score</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="ch14.html#proof-tweedie">Tweedie’s formula</a>
+          </p>
+          <p><span class="link-label">See</span>
+            <a rel="see" href="#proof-score-matching">score matching</a>
+          </p>
+        </div>
+        <ol class="steps">
+          <li>Conditional on \(x\), \(\nabla_{\tilde x}\log\mathcal{N}(\tilde x; x, \sigma^2I) = (x - \tilde x)/\sigma^2 = -\varepsilon/\sigma\).</li>
+          <li>By <a href="ch14.html#proof-tweedie">Tweedie’s formula</a>, the average of this target given \(\tilde x\) is \((\mathbb{E}[x \mid \tilde x] - \tilde x)/\sigma^2 = \nabla\log p_\sigma(\tilde x)\).</li>
+          <li>For squared error, a target can be replaced by its conditional mean at the cost of a constant: \(\mathbb{E}\lVert s - Y\rVert^2 = \mathbb{E}\lVert s - \mathbb{E}[Y \mid \tilde x]\rVert^2 + \mathbb{E}\lVert Y - \mathbb{E}[Y \mid \tilde x]\rVert^2\). The last term does not involve \(\theta\).</li>
+        </ol>
+        </div>
+      </details>
+      <p><strong>From score to samples.</strong> Langevin dynamics turns a score into a sampler. With a small step \(\eta\) and fresh noise \(\xi \sim \mathcal{N}(0, I)\),</p>
+      \[ x \leftarrow x + \frac{\eta}{2}\,s_\theta(x) + \sqrt{\eta}\,\xi. \]
+      <p>As \(\eta \to 0\) its stationary distribution is the density with that score.</p>
+      <p><strong>What the score misses.</strong> The score is a local quantity. If two modes are separated by a region with almost no data, the relative weight of the modes barely affects the score where data exist. A model can therefore have a good score and the wrong proportions. Using several noise levels, from large to small, fills the gaps and largely repairs this. Section 20.13 builds diffusion models that way.</p>
 
       <h2 id="sec-nce"><span class="sec-num">18.6</span> Noise-contrastive estimation</h2>
-      <p>How does telling data from noise recover a density ratio, and where does a noise source that never visits leave the model free?</p>
+      <p class="question">How does telling data from noise recover a density ratio, and where does a noise source that never visits leave the model free?</p>
       <p>Noise-contrastive estimation turns density estimation into a classification. Draw noise from a known \(p_n\), mix it with data, and train a classifier to say which samples are data. The classifier is parameterised so that its odds are the odds of the model against the noise.</p>
+      <div class="theorem" id="thm-nce">
+        <p class="box-label">Theorem 18.5</p>
+        <h3>The optimal noise-contrastive classifier recovers the density ratio</h3>
+        <p>Let a label \(y = 1\) mean “data” and \(y = 0\) mean “noise,” with equal prior weight, \(p(x \mid y = 1) = p_{\mathrm{data}}(x)\) and \(p(x \mid y = 0) = p_n(x)\).</p>
+      </div>
       <details class="proof" id="proof-nce">
         <summary>
-          <span class="box-label">Proof 18.3</span>
-          <span class="proof-name">The optimal noise-contrastive classifier recovers the density ratio</span>
+          <span class="box-label">Proof 18.5</span>
+          <span class="proof-name">Bayes’ rule for the label</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -206,7 +304,6 @@
             <a rel="see" href="ch20.html#proof-gan">a generator matched by a discriminator</a>
           </p>
         </div>
-        <p>Let a label \(y = 1\) mean “data” and \(y = 0\) mean “noise,” with equal prior weight, \(p(x \mid y = 1) = p_{\mathrm{data}}(x)\) and \(p(x \mid y = 0) = p_n(x)\).</p>
         <ol class="steps">
           <li>Bayes’ rule for the posterior of the label gives \(p(y = 1 \mid x) = p_{\mathrm{data}}(x) / (p_{\mathrm{data}}(x) + p_n(x))\). The posterior odds are \(p_{\mathrm{data}}(x) / p_n(x)\).</li>
           <li>A classifier \(D(x)\) trained by proper scoring on these labels converges, in the nonparametric limit, to that posterior. Setting \(D(x) = \sigma(\log \tilde p_\theta(x) - \log p_n(x))\) makes the odds of \(D\) equal \(\tilde p_\theta / p_n\). Matching the optimal odds forces \(\tilde p_\theta = p_{\mathrm{data}}\) wherever \(p_n &gt; 0\).</li>
@@ -222,13 +319,55 @@
       </div>
 
       <h2 id="sec-estimate-z"><span class="sec-num">18.7</span> Estimating the partition function</h2>
-      <p>Which average estimates \(Z\) after training has avoided it, and when is one draw in that average worth ten times the truth?</p>
+      <p class="question">Which average estimates \(Z\) after training has avoided it, and when is one draw in that average worth ten times the truth?</p>
       <div class="example">
         <p class="box-label">Example</p>
         <h3>Two states whose partition function is 2</h3>
         <p>Let both states have energy \(0\), so \(\tilde p = 1\) and \(Z = 2\). A uniform proposal has \(q = \tfrac12\), and every draw contributes \(\tilde p / q = 2\). The average is exact. Move the proposal to \(q(0) = 0.9\) and \(q(1) = 0.1\). The two contributions become \(1/0.9\) and \(1/0.1 = 10\). Their \(q\)-weighted mean is \(0.9 \cdot (1/0.9) + 0.1 \cdot 10 = 2\), still unbiased. A sample of ten draws that misses state \(1\), which happens with probability \(0.9^{10} \approx 0.35\), averages \(1/0.9\) and reports about \(1.11\). Replacing one of the ten terms \(1/0.9\) by \(10\) moves the average from about \(1.11\) to \(2\). The estimator is unbiased because of that jump. A single run that missed the jump looks precise and is low.</p>
       </div>
       <p>Comparing two models, or reporting a likelihood, still needs \(Z\) or a ratio of \(Z\) values even when training managed to avoid it. Importance sampling estimates \(Z = \int \tilde p(x)\,dx = \mathbb{E}_q[\tilde p(x) / q(x)]\). Annealed importance sampling inserts a sequence of intermediate distributions between a tractable \(q\) and the target, so that no single ratio is enormous. The estimator is unbiased for a carefully constructed annealing schedule and still high-variance if any intermediate step is a bad bridge. A cheap upper or lower bound is often more honest than a high-variance point estimate presented as the log-likelihood. The number one reports should say which estimator produced it.</p>
+
+      <div class="remark" id="sec-summary">
+        <p class="box-label">Summary</p>
+        <h3>What to remember</h3>
+        <ul class="clean">
+          <li>The likelihood gradient is a data average minus a model average of \(\nabla E\).</li>
+          <li>Contrastive divergence uses a short chain from the data. It is cheap and biased.</li>
+          <li>Score matching uses \(\nabla_x\log p\), in which \(Z\) disappears: \(\tfrac12\lVert\nabla E\rVert^2 - \sum_i\partial_i^2E\).</li>
+          <li>Denoising score matching predicts the added noise and needs no second derivatives.</li>
+          <li>Noise-contrastive estimation learns a density ratio by classification.</li>
+          <li>Reporting a likelihood still requires an estimate of \(Z\), with its own error.</li>
+        </ul>
+      </div>
+
+      <h2 id="sec-exercises">Exercises</h2>
+      <p>Work each one on paper before you open the solution.</p>
+      <details class="proof" id="ex-1">
+        <summary><span class="box-label">Exercise 1</span><span class="proof-name">For \(E(x) = \tfrac{a}{2}x^2 - bx\), write the score-matching objective and solve it.</span></summary>
+        <div class="proof-body">
+          <p>\(\nabla E = ax - b\) and \(\partial^2E = a\). The objective is \(\tfrac12\mathbb{E}(ax - b)^2 - a\). In \(b\): \(b = a\mathbb{E}[x]\). Substituting, \(\tfrac{a^2}{2}\operatorname{Var}(x) - a\), minimised at \(a = 1/\operatorname{Var}(x)\). This recovers the Gaussian mean and variance.</p>
+        </div>
+      </details>
+      <details class="proof" id="ex-2">
+        <summary><span class="box-label">Exercise 2</span><span class="proof-name">What does noise-contrastive estimation learn if the noise distribution equals the data distribution?</span></summary>
+        <div class="proof-body">
+          <p>The classes cannot be told apart, so the best classifier outputs \(\tfrac12\) everywhere. The loss is then minimised at \(\tilde p_\theta = p_n\), which is correct, but each example carries little information and learning is slow.</p>
+        </div>
+      </details>
+      <details class="proof" id="ex-3">
+        <summary><span class="box-label">Exercise 3</span><span class="proof-name">Estimate \(Z\) for \(\tilde p(x) = e^{-x^2/2}\) from samples of \(q = \mathcal{N}(0, 4)\). What are the largest and smallest possible weights?</span></summary>
+        <div class="proof-body">
+          <p>\(\tilde p/q = 2\sqrt{2\pi}\,e^{-x^2/2 + x^2/8} = 2\sqrt{2\pi}\,e^{-3x^2/8}\), between 0 and \(5.01\). Bounded weights make this a good proposal. The true value is \(\sqrt{2\pi} \approx 2.507\).</p>
+        </div>
+      </details>
+
+      <h2 id="sec-reading">Further reading</h2>
+      <ul class="clean">
+        <li>Hinton (2002): contrastive divergence.</li>
+        <li>Hyvärinen (2005), <em>Estimation of Non-Normalized Statistical Models by Score Matching</em>.</li>
+        <li>Gutmann and Hyvärinen (2010): noise-contrastive estimation.</li>
+        <li>Song and Ermon (2019), <em>Generative Modeling by Estimating Gradients of the Data Distribution</em>.</li>
+      </ul>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 18, <a href="https://www.deeplearningbook.org/contents/partition.html">deeplearningbook.org/contents/partition.html</a>.</p>
       <nav class="pager" aria-label="Chapter">
