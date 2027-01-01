@@ -66,12 +66,19 @@
         <li><a href="#sec-learn-dep">16.5 Learning about dependencies</a></li>
         <li><a href="#sec-approx-inf">16.6 Inference and approximate inference</a></li>
         <li><a href="#sec-dl-gm">16.7 The deep learning approach</a></li>
+        <li><a href="#sec-exercises">Exercises</a></li>
       </ol>
     </nav>
     <main id="content">
       <p class="kicker">Chapter 16</p>
       <h1>Structured probabilistic models for deep learning</h1>
       <p class="lede">A joint distribution over many variables cannot be stored as a table. A graph says which variables interact directly, and the distribution factors into pieces small enough to learn. Inference — recovering the variables one did not observe — is the computation the factorisation makes possible and, often, the computation one cannot do exactly.</p>
+
+      <div class="note">
+        <p class="box-label">Before and after</p>
+        <p><strong>You need</strong> conditional independence and the chain rule for probabilities (Chapter 3).</p>
+        <p><strong>You will be able to</strong> read independencies from a graph, compute a marginal by elimination, and say which quantities stay intractable.</p>
+      </div>
 
       <div class="definition" id="def-notation">
         <p class="box-label">Notation</p>
@@ -84,11 +91,11 @@
       </div>
 
       <h2 id="sec-unstructured"><span class="sec-num">16.1</span> The challenge of unstructured modelling</h2>
-      <p>How many free numbers does a table over \(d\) binary variables have, and what has to be tied or set to zero before that table can be estimated?</p>
+      <p class="question">How many free numbers does a table over \(d\) binary variables have, and what has to be tied or set to zero before that table can be estimated?</p>
       <p>A discrete distribution over \(d\) binary variables has \(2^d - 1\) free probabilities. At \(d = 100\) that table is not a model one can estimate, store, or sample by enumeration. An unstructured continuous density faces the same curse in a different costume: a kernel density estimate in high dimension needs a sample that grows exponentially to keep a neighbour nearby. Structure is a commitment that most of those degrees of freedom are tied or zero. The commitment can be wrong. Without some commitment there is nothing to estimate.</p>
 
       <h2 id="sec-graphs"><span class="sec-num">16.2</span> Using graphs to describe model structure</h2>
-      <p>Which factorisation is already normalised, and which one still owes a partition function?</p>
+      <p class="question">Which factorisation is already normalised, and which one still owes a partition function?</p>
       <div class="definition" id="def-bn-mn">
         <p class="box-label">Definition</p>
         <h3>Directed and undirected factorisations</h3>
@@ -125,10 +132,15 @@
         </svg>
         <figcaption>On a chain, the middle variable blocks the only path. On a collider, the two parents are independent until the child is observed, and then they compete to explain it.</figcaption>
       </figure>
+      <div class="theorem" id="thm-chain-ci">
+        <p class="box-label">Theorem 16.1</p>
+        <h3>A chain \(X \to Y \to Z\) makes \(X\) and \(Z\) independent given \(Y\)</h3>
+        <p>The graph \(X \to Y \to Z\) means \(p(x, y, z) = p(x)\,p(y \mid x)\,p(z \mid y)\). There is no direct factor linking \(X\) and \(Z\).</p>
+      </div>
       <details class="proof" id="proof-chain-ci">
         <summary>
           <span class="box-label">Proof 16.1</span>
-          <span class="proof-name">A chain \(X \to Y \to Z\) makes \(X\) and \(Z\) independent given \(Y\)</span>
+          <span class="proof-name">Divide the factorised joint by \(p(y)\)</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -139,7 +151,6 @@
             <a rel="see" href="ch20.html#proof-rbm-cond">conditional independence in a restricted Boltzmann machine</a>
           </p>
         </div>
-        <p>The graph \(X \to Y \to Z\) means \(p(x, y, z) = p(x)\,p(y \mid x)\,p(z \mid y)\). There is no direct factor linking \(X\) and \(Z\).</p>
         <ol class="steps">
           <li>By the <a href="ch03.html#proof-chain-rule">chain rule</a>, \(p(x, z \mid y) = p(x, y, z) / p(y)\). Substitute the factorisation: \(p(x)\,p(y \mid x)\,p(z \mid y) / p(y)\).</li>
           <li>\(p(y \mid x)\,p(x) = p(x, y)\), so the expression is \(p(x \mid y)\,p(z \mid y)\). The conditional joint splits into a product of functions of \((x, y)\) and of \((z, y)\).</li>
@@ -152,10 +163,20 @@
         <h3>Observing the child makes the parents compete</h3>
         <p>Let \(X\) and \(Z\) be independent fair bits, and let \(Y\) be their OR. Four atoms, each of probability \(\tfrac14\). Three of them have \(Y = 1\), and two of those three have \(X = 1\), so \(P(X = 1 \mid Y = 1) = \tfrac23\). Condition also on \(Z = 1\). The remaining atoms are \((X, Z) = (0, 1)\) and \((1, 1)\), so \(P(X = 1 \mid Y = 1, Z = 1) = \tfrac12\). The other parent explained the child, and the probability of \(X\) fell. Marginally, \(P(X = 1 \mid Z = 1) = \tfrac12 = P(X = 1)\). The dependence appears only once \(Y\) is observed. That is the collider the chain does not have.</p>
       </div>
+      <p>The three ways a path can pass through a middle node \(Y\) cover every case:</p>
+      <table class="math-table">
+        <thead><tr><th>Pattern</th><th>\(Y\) not observed</th><th>\(Y\) observed</th></tr></thead>
+        <tbody>
+          <tr><td>chain \(X \to Y \to Z\)</td><td>dependence flows</td><td>blocked</td></tr>
+          <tr><td>fork \(X \leftarrow Y \to Z\)</td><td>dependence flows</td><td>blocked</td></tr>
+          <tr><td>collider \(X \to Y \leftarrow Z\)</td><td>blocked</td><td>dependence flows</td></tr>
+        </tbody>
+      </table>
+      <p>Observing a <em>descendant</em> of a collider also opens it. Two sets of nodes are <strong>d-separated</strong> given the observed set when every path between them is blocked somewhere. They are then conditionally independent for every choice of parameters.</p>
       <p>Separation in the graph is a sound way to read independencies off the factorisation. It is not complete for every distribution that happens to factor: a particular choice of conditionals can add an independence the graph does not advertise. The graph lists the independencies one is entitled to use no matter what the parameters are.</p>
 
       <h2 id="sec-sample-gm"><span class="sec-num">16.3</span> Sampling from graphical models</h2>
-      <p>Which graph can be sampled in one pass with no partition function, and which graph has no such order?</p>
+      <p class="question">Which graph can be sampled in one pass with no partition function, and which graph has no such order?</p>
       <p>A directed model samples in topological order. Draw the roots from their priors, then each node from its conditional given the parents already drawn. The cost is one conditional sample per variable, and there is no partition function to estimate. An undirected model does not offer that order. Ancestral sampling is unavailable because the factors are not conditionals. One uses Markov-chain methods from Chapter 17, or a restricted graph — a chain, a tree, a bipartite restricted Boltzmann machine — whose conditionals are cheap even though the joint is not.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 120" role="img" aria-label="Sample the root first, then each child given the parents already drawn">
@@ -176,25 +197,65 @@
       <div class="example">
         <p class="box-label">Example</p>
         <h3>A marginal that a chain computes in one pass</h3>
-        <p>Let \(X \to Y \to Z\) be binary, with \(p(X=1) = 0.2\), \(p(Y=1 \mid X) = 0.9\) if \(X=1\) and \(0.1\) if \(X=0\), and \(p(Z=1 \mid Y)\) the same numbers with \(Y\) in place of \(X\). The marginal \(p(Z=1)\) is \(\sum_{x,y} p(x)\,p(y \mid x)\,p(z=1 \mid y)\). Summing \(x\) first gives \(p(Y=1) = 0.9 \cdot 0.2 + 0.1 \cdot 0.8 = 0.26\), and then \(p(Z=1) = 0.9 \cdot 0.26 + 0.1 \cdot 0.74 = 0.308\). Two sums of two terms. The unstructured table over \((X, Y, Z)\) has eight entries and the same marginal sums four of them, but those eight numbers were never the representation. On a chain of \(d\) binary variables the same elimination is \(O(d)\). On a complete graph it is \(O(2^{d})\). The graph is a claim about which sums factor.</p>
+        <p>Let \(X \to Y \to Z\) be binary with \(p(X=1) = 0.2\). Each arrow copies its parent with probability \(0.9\).</p>
+        <ul class="clean">
+          <li><strong>Eliminate \(X\):</strong> \(p(Y=1) = 0.9\cdot0.2 + 0.1\cdot0.8 = 0.26\).</li>
+          <li><strong>Eliminate \(Y\):</strong> \(p(Z=1) = 0.9\cdot0.26 + 0.1\cdot0.74 = 0.308\).</li>
+        </ul>
+        <p>In general, push each sum inside as far as it goes:</p>
+        \[ \sum_{x,y}p(x)\,p(y \mid x)\,p(z \mid y) = \sum_y p(z \mid y)\Big[\sum_x p(x)\,p(y \mid x)\Big]. \]
+        <p>For a chain of \(d\) variables with \(s\) states each, this takes \(O(ds^2)\) operations, against \(s^d\) for the full table. The bracket is a <em>message</em>. Belief propagation on a tree is this calculation organised so that all marginals come out of two sweeps.</p>
       </div>
 
       <h2 id="sec-structured-adv"><span class="sec-num">16.4</span> Advantages of structured modelling</h2>
-      <p>What does a chain let you sum in time linear in the length, and what does a missing edge cost when the data use it?</p>
+      <p class="question">What does a chain let you sum in time linear in the length, and what does a missing edge cost when the data use it?</p>
       <p>Factorisation is what makes a model writable. It is also what makes some computations local. A marginal over one variable in a chain can be obtained by passing messages, summing one variable at a time, at a cost linear in the length of the chain and in the size of a single variable. The same marginal in an unstructured table is a sum over the other \(2^{d-1}\) states. Parameter counting follows the factors: a conditional probability table grows with the parents of one node, not with the full set of variables. The sample complexity of learning follows the parameter count when the factorisation is correct, and it does not rescue a factorisation that omitted an edge the data use.</p>
 
       <h2 id="sec-learn-dep"><span class="sec-num">16.5</span> Learning about dependencies</h2>
-      <p>What is being searched when the graph itself is unknown, and what does a convolutional tie decide without that search?</p>
+      <p class="question">What is being searched when the graph itself is unknown, and what does a convolutional tie decide without that search?</p>
       <p>Structure learning searches over graphs. Parameter learning takes the graph as given and fits the factors. The second is what deep learning usually means by training a structured model: the designer chooses which variables interact, often in layers, and gradient methods fit the factor parameters. Searching over graphs is a combinatorial problem with a score — a penalised likelihood — that is itself intractable when the partition function or the latent posterior is intractable. A fixed, heavily tied structure, such as a convolution or a recurrent transition, is a structure-learning decision made by hand and then reused at every position.</p>
 
       <h2 id="sec-approx-inf"><span class="sec-num">16.6</span> Inference and approximate inference</h2>
-      <p>On which graph is the posterior a finite sum one can finish, and what replaces that sum when the graph has loops?</p>
+      <p class="question">On which graph is the posterior a finite sum one can finish, and what replaces that sum when the graph has loops?</p>
       <p>Inference asks for \(p(h \mid x)\) or for the marginal \(p(x)\), given a joint that factors. On a tree, belief propagation computes them exactly by dynamic programming. On a graph with loops, or with large factors, the same sums are intractable. Approximate inference replaces the sum. Monte Carlo replaces it by samples. Variational inference replaces it by the closest distribution in a family one can compute with. Both approximations are developed in the following chapters. A model whose training loop calls an intractable inference at every step will not be trained by wishing the inference were exact. The approximation has to be part of the design.</p>
 
       <h2 id="sec-dl-gm"><span class="sec-num">16.7</span> The deep learning approach to structured probabilistic models</h2>
-      <p>What does a neural factor share that a conditional probability table does not, and which sum does that sharing make harder?</p>
+      <p class="question">What does a neural factor share that a conditional probability table does not, and which sum does that sharing make harder?</p>
       <p>Classical graphical models often use a large graph of simple, discrete, loosely tied factors. Deep models often use a small graph — a chain of layers, a bipartite restricted Boltzmann machine — whose factors are themselves neural networks, heavily tied and continuous. The graph contributes conditional independencies and a sampling order. The network contributes a flexible function inside each factor. The partition function and the posterior remain hard for the same reasons as before, and they are harder in the sense that a table lookup no longer implements the factor. Chapters 18, 19, and 20 are the consequences: how to train against an unknown normaliser, how to approximate a posterior, and which generative graphs have been worth the trouble.</p>
       <p>A conditional probability table for a binary node with \(k\) parents has \(2^{k}\) free numbers. A neural factor for the same conditional has however many weights the network has, shared across the patterns of the parents, and it can take real-valued parents without discretising them. The sharing is the same bet as a distributed representation: a parent pattern that was never seen can still produce a sensible conditional if it is near a pattern that was. The cost is that the conditional is no longer a lookup one can sum in closed form. Inference that used to be a sum over a table becomes a sum over a network, which is why the next chapters spend their time on Monte Carlo and on bounds rather than on belief propagation.</p>
+
+      <div class="remark" id="sec-summary">
+        <p class="box-label">Summary</p>
+        <h3>What to remember</h3>
+        <ul class="clean">
+          <li>A table over \(d\) binary variables needs \(2^d - 1\) numbers. A graph says which interactions to keep.</li>
+          <li>Directed models are products of conditionals, normalised and easy to sample.</li>
+          <li>Undirected models are products of factors and need a partition function \(Z\).</li>
+          <li>Chains and forks are blocked by observing the middle node. Colliders are opened by it.</li>
+          <li>On a tree, all marginals cost time linear in the number of variables.</li>
+        </ul>
+      </div>
+
+      <h2 id="sec-exercises">Exercises</h2>
+      <p>Work each one on paper before you open the solution.</p>
+      <details class="proof" id="ex-1">
+        <summary><span class="box-label">Exercise 1</span><span class="proof-name">Rain and a sprinkler both cause wet grass, and are independent. You see wet grass, then learn that it rained. What happens to the probability of the sprinkler?</span></summary>
+        <div class="proof-body">
+          <p>It falls. Wet grass is a collider, so observing it makes the causes dependent, and rain explains the observation away.</p>
+        </div>
+      </details>
+      <details class="proof" id="ex-2">
+        <summary><span class="box-label">Exercise 2</span><span class="proof-name">How many parameters does a chain of 10 binary variables need, compared with a full table?</span></summary>
+        <div class="proof-body">
+          <p>\(1 + 9\cdot2 = 19\), compared with \(2^{10} - 1 = 1023\).</p>
+        </div>
+      </details>
+      <details class="proof" id="ex-3">
+        <summary><span class="box-label">Exercise 3</span><span class="proof-name">In the chain example, compute \(p(X = 1 \mid Z = 1)\).</span></summary>
+        <div class="proof-body">
+          <p>\(p(Z=1 \mid X=1) = 0.9\cdot0.9 + 0.1\cdot0.1 = 0.82\). Bayes’ rule gives \(0.82\cdot0.2/0.308 \approx 0.532\).</p>
+        </div>
+      </details>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 16, <a href="https://www.deeplearningbook.org/contents/graphical_models.html">deeplearningbook.org/contents/graphical_models.html</a>.</p>
       <nav class="pager" aria-label="Chapter">
