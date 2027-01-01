@@ -58,6 +58,7 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 8</p>
       <ol>
+        <li><a href="#def-notation">Notation</a></li>
         <li><a href="#sec-differs">8.1 Learning is not pure optimisation</a></li>
         <li><a href="#sec-challenges">8.2 Challenges</a></li>
         <li><a href="#sec-basic">8.3 Basic algorithms</a></li>
@@ -65,50 +66,231 @@
         <li><a href="#sec-adaptive">8.5 Adaptive learning rates</a></li>
         <li><a href="#sec-second">8.6 Approximate second-order methods</a></li>
         <li><a href="#sec-meta">8.7 Strategies and meta-algorithms</a></li>
+        <li><a href="#sec-exercises">Exercises</a></li>
+        <li><a href="#sec-reading">Further reading</a></li>
       </ol>
     </nav>
     <main id="content">
       <p class="kicker">Chapter 8</p>
       <h1>Optimisation for training deep models</h1>
-      <p class="lede">Training minimises a surrogate on a finite sample. The surrogate is not the quantity one cares about, the minimum one finds is not global, and the gradient one steps along is a noisy estimate. This chapter is the catalogue of what still works.</p>
+      <p class="lede">Training follows noisy gradients of a surrogate loss on a finite sample. This chapter derives how far one step can go, how fast the error shrinks, how much noise is left over, and what momentum, initialisation, Adam and normalisation each change in those three answers.</p>
+
+      <div class="note">
+        <p class="box-label">Before and after</p>
+        <p><strong>You need</strong> eigendecompositions (<a href="ch02.html#proof-spectral">Theorem 2.4</a>), the condition number (<a href="ch04.html#proof-condition">Theorem 4.2</a>), and unbiased mini-batch gradients (<a href="ch05.html#proof-sgd-unbiased">Theorem 5.7</a>).</p>
+        <p><strong>You will be able to</strong> choose a stable step length from curvature, predict the number of steps from the condition number, derive the Glorot and He scales, write AdamW from memory, and say what each method assumes.</p>
+      </div>
+
+      <div class="definition" id="def-notation">
+        <p class="box-label">Notation</p>
+        <h3>Letters for this chapter</h3>
+        <table class="math-table">
+          <thead><tr><th>Symbol</th><th>Meaning</th><th>Shape</th></tr></thead>
+          <tbody>
+            <tr><td>\(\theta_t\)</td><td>parameters after \(t\) updates</td><td>\(\mathbb{R}^d\)</td></tr>
+            <tr><td>\(J(\theta)\)</td><td>training cost, an average over \(m\) examples</td><td>scalar</td></tr>
+            <tr><td>\(R(\theta)\)</td><td>population risk, the same loss averaged over fresh data</td><td>scalar</td></tr>
+            <tr><td>\(g_t\)</td><td>mini-batch gradient at the current parameters; batch size \(B\)</td><td>\(\mathbb{R}^d\)</td></tr>
+            <tr><td>\(H\)</td><td>Hessian \(\nabla^2 J\), with eigenvalues \(\lambda_i\)</td><td>\(d \times d\)</td></tr>
+            <tr><td>\(\mu,\ L\)</td><td>smallest and largest curvature; \(\kappa = L/\mu\)</td><td>scalars</td></tr>
+            <tr><td>\(\eta\)</td><td>step length, or learning rate</td><td>scalar</td></tr>
+            <tr><td>\(v_t,\ \rho\)</td><td>velocity, and its decay \(\rho \in [0,1)\)</td><td>\(\mathbb{R}^d\), scalar</td></tr>
+            <tr><td>\(m_t,\ s_t\)</td><td>Adam’s first and second moment estimates, with decays \(\beta_1, \beta_2\)</td><td>\(\mathbb{R}^d\)</td></tr>
+          </tbody>
+        </table>
+        <p>In section 8.7, \(\mu_{\mathcal B}\) and \(\sigma_{\mathcal B}^2\) are a batch mean and variance. They always carry the subscript, so they cannot be confused with the curvature \(\mu\).</p>
+      </div>
 
       <h2 id="sec-differs"><span class="sec-num">8.1</span> How learning differs from pure optimisation</h2>
-      <p>Pure optimisation wants a minimiser of a known function \(J(\theta)\). Learning wants a predictor that is good on new draws from the same process. The function one can differentiate is an empirical cost \(J(\theta) = \tfrac{1}{m}\sum_i L(f(x^{(i)}; \theta), y^{(i)})\), sometimes plus a regulariser. A minimiser of \(J\) can be a poor predictor, which is overfitting. An algorithm that stops short of that minimiser can be a better predictor, which is why early stopping is rational and also why “did the optimiser converge?” is the wrong success test.</p>
-      <p>A second gap is the batch. The gradient of \(J\) costs a pass over the training set. <a href="ch05.html#proof-sgd-unbiased">Proof 5.7</a> says a mini-batch gradient is unbiased for the full gradient when the batch is drawn uniformly and the current parameters do not depend on that batch. Unbiasedness is enough to aim the step. It does not make the step small in variance, and it does not make \(J\) convex.</p>
+      <p>We can only minimise the training cost, but we care about the risk on new data:</p>
+      \[
+        \underbrace{J(\theta) = \frac1m \sum_{i=1}^m \ell\big(f(x^{(i)};\theta),\, y^{(i)}\big)}_{\text{what we differentiate}}
+      \]
+      \[
+        \underbrace{R(\theta) = \mathbb{E}_{(x,y)}\big[\ell\big(f(x;\theta),\, y\big)\big]}_{\text{what we want small}}
+      \]
+      <p>Add and subtract \(J\) to see that two different things can go wrong:</p>
+      \[
+        R(\theta) = \underbrace{J(\theta)}_{\text{optimisation}} + \underbrace{R(\theta) - J(\theta)}_{\text{generalisation gap}}.
+      \]
+      <p>An optimiser acts on the first term. Early stopping is rational because the second term can grow faster than the first falls. This chapter is about the first term; Chapter 7 was about the second.</p>
+
       <div class="definition" id="def-surrogate">
         <p class="box-label">Definition</p>
         <h3>Empirical risk and surrogate loss</h3>
-        <p>The <strong>empirical risk</strong> is the average of a per-example loss on the training sample. A <strong>surrogate</strong> replaces a performance measure one cannot differentiate — classification error, a quantile, a BLEU score — by a function that is differentiable and that still pushes probability mass toward the correct output. Cross-entropy is the surrogate for 0–1 error. A step that reduces the surrogate need not reduce the error on that batch, and a step that reduces training error need not reduce test error.</p>
+        <p>The <strong>empirical risk</strong> is the average loss \(J\) on the training sample. A <strong>surrogate</strong> is a differentiable loss used in place of the measure we really care about, such as classification error.</p>
       </div>
+      <p>Cross-entropy is a good surrogate for a precise reason: it bounds the error rate from above. If the classifier picks the wrong class, some other class has at least as much probability as the true one, so \(\hat p_y \le \tfrac12\) and \(-\log \hat p_y \ge \log 2\). Therefore</p>
+      \[
+        \mathbf{1}\{\text{error}\} \;\le\; \frac{-\log \hat p_y}{\log 2}.
+      \]
+      <p>Average both sides: a small cross-entropy forces a small error rate. The converse is false. A single step can lower the cross-entropy and raise the number of errors, by making correct predictions more confident while a borderline one flips.</p>
+
+      <h3>What a mini-batch costs in noise</h3>
+      <p>Draw \(B\) examples independently and let \(\Sigma(\theta)\) be the covariance of one per-example gradient. Then</p>
+      \[
+        \mathbb{E}[g_t] = \nabla J(\theta_t), \qquad \operatorname{Cov}(g_t) = \frac{\Sigma(\theta_t)}{B}.
+      \]
+      <p>The typical error of the gradient falls like \(1/\sqrt{B}\). Making the batch 100 times larger costs 100 times the computation and cuts the error only tenfold. That exchange rate is why training uses many cheap steps in place of a few exact ones.</p>
 
       <h2 id="sec-challenges"><span class="sec-num">8.2</span> Challenges in neural network optimisation</h2>
-      <p>The loss surfaces that arise in practice are not the textbook bowls of Chapter 4. Several obstacles show up often enough to have names.</p>
-      <p><strong>Ill-conditioning.</strong> If the Hessian has eigenvalues spread over many orders of magnitude, gradient descent oscillates in the sharp directions long before it has moved in the flat ones. The condition number is the ratio <a href="ch04.html#proof-condition">Proof 4.2</a> identified for a linear map. Momentum and adaptive methods are attempts to take longer steps in the flat directions without diverging in the sharp ones.</p>
-      <p><strong>Local minima.</strong> A critical point where every eigenvalue of the Hessian is positive is a local minimum. In a deep network many critical points are saddles instead: the Hessian has both signs. A local minimum that is only slightly worse than the global one is not, by itself, a failure. A local minimum that memorizes the training set and predicts badly is a generalisation failure, not an optimisation failure. A useful heuristic, not a theorem about networks, comes from random symmetric matrices: if the Hessian at a random critical point behaved like a Gaussian orthogonal ensemble, the chance that all \(n\) eigenvalues are positive would be tiny once \(n\) is in the thousands. The operational content is modest. \(\nabla J = 0\) does not certify a minimum. A direction \(v\) with \(v^\top H v &lt; 0\) is an escape, and <a href="ch02.html#proof-spectral">the spectral theorem</a> says that direction can be taken as a real eigenvector. Whether neural-network Hessians are like random matrices is a modelling assumption one checks by looking at curvature, not something the loss formula forces.</p>
-      <p><strong>Plateaus, cliffs, and exploding products.</strong> Long flat regions make the gradient tiny. Recurrent networks multiply Jacobians over time and can also produce cliffs, where the gradient is enormous on one step and tiny on the next. Gradient clipping replaces an oversized step by a step of fixed length in the same direction. It does not fix a vanishing gradient.</p>
-      <p><strong>Inexact gradients.</strong> A mini-batch, a stochastic regulariser such as dropout, or a model whose forward pass samples latent variables, all return a random vector whose mean is the gradient one wanted, or an approximation of it. The theory that needs an exact line search does not apply. The algorithms below assume only that the noise is not systematically uphill.</p>
+      <p>Most of the difficulties can be read from the second-order Taylor expansion. Take a step \(-\eta g\) with \(g = \nabla J(\theta)\):</p>
+      \[
+        J(\theta - \eta g) \;\approx\; J(\theta) \;-\; \underbrace{\eta\, \lVert g \rVert^2}_{\text{gain from slope}} \;+\; \underbrace{\tfrac12 \eta^2\, g^\top H g}_{\text{cost of curvature}} .
+      \]
+      <p>The gain is linear in \(\eta\) and the curvature term is quadratic, so a long enough step along a positively curved direction always makes things worse.</p>
 
-      <h2 id="sec-basic"><span class="sec-num">8.3</span> Basic algorithms</h2>
-      <p>Stochastic gradient descent updates \(\theta \leftarrow \theta - \eta_t g_t\) with \(g_t\) a mini-batch gradient. The learning rate \(\eta_t\) is the only knob. A schedule that decays \(\eta_t\) is the classical condition for convergence on a convex average of losses. In deep learning a rate that is constant for a long time, then dropped, is the usual schedule, because one is not converging to a minimiser of a fixed convex \(J\). One is tracking a moving, noisy estimate.</p>
+      <p><strong>Ill-conditioning.</strong> If \(H\) has both large and small positive eigenvalues, the largest one limits \(\eta\), and the smallest one then makes very slow progress. Section 8.3 turns this into an exact count of steps.</p>
+
+      <p><strong>Saddle points.</strong> \(\nabla J = 0\) does not certify a minimum. If \(v^\top H v &lt; 0\) for some \(v\), the cost falls along \(v\). By the <a href="ch02.html#proof-spectral">spectral theorem</a>, \(v\) can be taken to be an eigenvector with a negative eigenvalue.</p>
       <div class="example">
         <p class="box-label">Example</p>
-        <h3>One step size cannot serve both axes</h3>
-        <p>Take \(J(\theta) = \tfrac12 (100\, \theta_1^2 + \theta_2^2)\). The gradient is \((100\theta_1,\, \theta_2)\) and the Hessian is \(\operatorname{diag}(100, 1)\), so the condition number is \(100\). Gradient descent multiplies coordinate \(i\) by \(1 - \eta \lambda_i\). The sharp axis stays bounded only for \(0 &lt; \eta \le 1/50\), and it shrinks only for \(\eta &lt; 1/50\). At the boundary \(\eta = 1/50\) that coordinate is multiplied by \(-1\) and oscillates at constant amplitude. At \(\eta = 1/100\) it is multiplied by \(0\) and vanishes in one step, while the flat coordinate is multiplied by \(0.99\). Since \(0.99^{230} \approx 0.1\), cutting the flat error by ten takes about \(230\) steps. Any \(\eta &gt; 1/50\) diverges on the sharp axis. Momentum with a persistent velocity along \(\theta_2\) moves on that axis without raising \(\eta\). Preconditioning by \(H^{-1}\) would zero both coordinates in one Newton step, which is <a href="ch04.html#proof-newton">Proof 4.6</a> on this quadratic.</p>
+        <h3>A saddle looks like convergence</h3>
+        <p>Let \(J(\theta) = \tfrac12(\theta_1^2 - \theta_2^2)\) and \(\eta = 0.1\). The two coordinates are updated by</p>
+        \[
+          \theta_1 \leftarrow 0.9\,\theta_1, \qquad \theta_2 \leftarrow 1.1\,\theta_2 .
+        \]
+        <p>Start at \(\theta_2 = 10^{-6}\). Reaching \(\theta_2 = 1\) takes \(\log 10^6 / \log 1.1 \approx 145\) steps. For most of them the gradient is tiny and the loss curve is flat, and then the loss drops. Starting at exactly \(\theta_2 = 0\), the iterate never escapes. Gradient noise removes that special case.</p>
       </div>
-      <p>The classical sufficient schedule on a convex stochastic problem, under a Lipschitz gradient and a variance bound on the noise, is the Robbins–Monro pair: \(\eta_t &gt; 0\), \(\sum_t \eta_t = \infty\), and \(\sum_t \eta_t^2 &lt; \infty\). The harmonic choice \(\eta_t = 1/t\) satisfies both. A constant \(\eta\) makes the square sum diverge. On a smooth strongly convex problem the iterates then settle into a noise ball whose mean squared radius is proportional to \(\eta\) times the variance of \(g_t\), and that radius does not go to zero. Holding \(\eta\) fixed for a long time and then dropping it is a finite-horizon substitute: the constant phase moves across a nonconvex landscape, and the decay phase shrinks the noise ball once one is willing to stop exploring. It is not a proof that the classical conditions have been met.</p>
-      <figure class="diagram">
-        <svg viewBox="0 0 640 160" role="img" aria-label="Noisy gradient steps jitter. A momentum average keeps the persistent direction.">
-          <polyline class="lemma" fill="none" stroke-width="1.6" points="40,90 90,46 130,112 180,58 230,120 280,70 330,108"/>
-          <polyline class="accent" fill="none" stroke-width="2.2" points="380,96 450,88 520,78 590,66"/>
-          <text x="40" y="28" font-size="14">mini-batch steps</text>
-          <text x="380" y="28" font-size="14">momentum</text>
-        </svg>
-        <figcaption>A single batch gradient changes sign from step to step. The velocity is a moving average, so a direction that persists is kept and a direction that oscillates is cancelled.</figcaption>
-      </figure>
+      <p>How common are saddles in deep networks? A <em>heuristic</em> treats the Hessian at a critical point as a random symmetric matrix, for which all \(d\) eigenvalues being positive is extremely unlikely when \(d\) is large. Real Hessians are structured, so this is motivation and not a theorem.</p>
+
+      <p><strong>Cliffs.</strong> Products of many Jacobians can make the gradient huge in a narrow region. Clipping caps the length of the step and keeps its direction:</p>
+      \[
+        g \;\leftarrow\; g \cdot \min\!\Big(1,\ \frac{\tau}{\lVert g \rVert}\Big).
+      \]
+      <p>Clipping does nothing for a gradient that has vanished.</p>
+
+      <p><strong>Symmetry.</strong> Permuting hidden units, or scaling one ReLU layer by \(a &gt; 0\) and the next by \(1/a\), leaves the function unchanged. Minima are therefore never isolated, and distance in parameter space says little about distance between functions.</p>
+
+      <h2 id="sec-basic"><span class="sec-num">8.3</span> Basic algorithms</h2>
+      <h3>How long can a step be?</h3>
+      <div class="definition" id="def-smooth">
+        <p class="box-label">Definition</p>
+        <h3>\(L\)-smooth</h3>
+        <p>\(J\) is \(L\)-smooth when its gradient cannot change faster than \(L\) per unit distance: \(\lVert \nabla J(a) - \nabla J(b) \rVert \le L \lVert a - b \rVert\) for all \(a, b\). For a twice differentiable \(J\) this says every Hessian eigenvalue lies in \([-L, L]\).</p>
+      </div>
+      <div class="theorem" id="thm-descent">
+        <p class="box-label">Theorem 8.1</p>
+        <h3>Descent lemma</h3>
+        <p>If \(J\) is \(L\)-smooth, a full-gradient step satisfies</p>
+        \[
+          J\big(\theta - \eta \nabla J(\theta)\big) \;\le\; J(\theta) - \eta\Big(1 - \frac{L\eta}{2}\Big)\lVert \nabla J(\theta) \rVert^2 .
+        \]
+        <p>So any \(0 &lt; \eta &lt; 2/L\) decreases the cost whenever the gradient is non-zero. Convexity is not needed.</p>
+      </div>
+      <details class="proof" id="proof-descent-lemma">
+        <summary><span class="box-label">Proof 8.1</span><span class="proof-name">Integrate the gradient along the step</span></summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="ch02.html#proof-cauchy-schwarz">Cauchy–Schwarz</a>
+          </p>
+          <p><span class="link-label">See</span>
+            <a rel="see" href="#proof-scale-invariance">scale invariance of normalised weights</a>
+          </p>
+        </div>
+          <p>Write \(g = \nabla J(\theta)\). The idea is to compare the true change in \(J\) with the change we would see if the gradient stayed constant.</p>
+          <ol class="steps">
+            <li>By the fundamental theorem of calculus along the segment from \(\theta\) to \(\theta - \eta g\),
+              \[ J(\theta - \eta g) - J(\theta) = -\eta \int_0^1 \nabla J(\theta - s\eta g)^\top g \; ds . \]</li>
+            <li>Add and subtract \(g\) inside the integral:
+              \[ = -\eta \lVert g \rVert^2 - \eta \int_0^1 \big(\nabla J(\theta - s\eta g) - g\big)^\top g \; ds . \]</li>
+            <li>By <a href="ch02.html#proof-cauchy-schwarz">Cauchy–Schwarz</a> and smoothness, the integrand is at most \(L\, s\eta \lVert g \rVert \cdot \lVert g \rVert\) in absolute value. Since \(\int_0^1 s\, ds = \tfrac12\),
+              \[ J(\theta - \eta g) - J(\theta) \le -\eta \lVert g \rVert^2 + \tfrac12 L \eta^2 \lVert g \rVert^2 . \]</li>
+          </ol>
+          <p>Collect the terms to get the claim. The only inequality used was smoothness, which is where the \(2/L\) limit comes from.</p>
+        </div>
+      </details>
+      <p>The bound is best at \(\eta = 1/L\), where each step gains at least \(\lVert \nabla J \rVert^2 / (2L)\). Sum that over \(T\) steps. The total decrease cannot exceed \(\Delta = J(\theta_0) - \inf J\), so</p>
+      \[
+        \min_{t &lt; T} \lVert \nabla J(\theta_t) \rVert^2 \;\le\; \frac{2L\Delta}{T}.
+      \]
+      <p>This guarantees a point with a small gradient. It does not say that the point is a minimum, as the saddle example shows.</p>
+
+      <h3>What does mini-batch noise change?</h3>
+      <p>Replace the gradient by \(g_t\), with mean \(\nabla J(\theta_t)\) and \(\mathbb{E}\lVert g_t - \nabla J(\theta_t)\rVert^2 \le s^2/B\). Repeating the argument adds the noise to the curvature term only:</p>
+      \[
+        \mathbb{E}[J(\theta_{t+1}) \mid \theta_t] \;\le\; J(\theta_t) - \eta\Big(1 - \frac{L\eta}{2}\Big)\lVert \nabla J(\theta_t) \rVert^2 + \frac{L\eta^2 s^2}{2B}.
+      \]
+      <p>For \(\eta \le 1/L\) the bracket is at least \(\tfrac12\). Rearranging and averaging over \(T\) steps gives the most useful inequality in the chapter:</p>
+      \[
+        \frac1T \sum_{t=0}^{T-1} \mathbb{E}\lVert \nabla J(\theta_t) \rVert^2 \;\le\; \underbrace{\frac{2\Delta}{\eta T}}_{\text{distance still to travel}} + \underbrace{\frac{L \eta s^2}{B}}_{\text{noise floor}} .
+      \]
+      <p>Read it as advice:</p>
+      <ul class="clean">
+        <li><strong>A large \(\eta\)</strong> removes the first term quickly and leaves a high floor.</li>
+        <li><strong>A small \(\eta\)</strong> lowers the floor and travels slowly.</li>
+        <li><strong>A schedule</strong> uses each where it helps: large first, small later.</li>
+        <li><strong>Doubling \(B\) and \(\eta\) together</strong> leaves the floor unchanged and halves the first term. This is the linear scaling rule, and it stops working once \(\eta\) reaches about \(1/L\).</li>
+      </ul>
+      <p>The classical schedule for convex problems is the Robbins–Monro pair \(\sum_t \eta_t = \infty\) and \(\sum_t \eta_t^2 &lt; \infty\). The first sum says the iterate can travel any distance; the second says the injected noise is finite. \(\eta_t = 1/t\) satisfies both and a constant satisfies only the first. Deep learning usually runs a fixed budget of \(T\) steps, with a linear warm-up over \(T_w\) steps and then a cosine decay:</p>
+      \[
+        \eta_t = \eta_{\max}\,\frac{t}{T_w} \;\;(t \le T_w), \qquad
+        \eta_t = \frac{\eta_{\max}}{2}\Big(1 + \cos\frac{\pi (t - T_w)}{T - T_w}\Big) \;\;(t &gt; T_w).
+      \]
+
+      <h3>How many steps does conditioning cost?</h3>
+      <p>Near a minimum, \(J\) is close to a quadratic. Put the minimum at the origin, so \(J(\theta) = \tfrac12 \theta^\top H \theta\) with eigenvalues \(0 &lt; \mu = \lambda_{\min} \le \dots \le \lambda_{\max} = L\).</p>
+      <div class="theorem" id="thm-gd-rate">
+        <p class="box-label">Theorem 8.2</p>
+        <h3>Gradient descent on a quadratic</h3>
+        <p>Along eigenvector \(i\), each step multiplies the error by \(1 - \eta\lambda_i\). The method converges from every start exactly when \(0 &lt; \eta &lt; 2/L\). The best single step length and its worst-case factor are</p>
+        \[
+          \eta^\star = \frac{2}{\mu + L}, \qquad \max_i |1 - \eta^\star \lambda_i| = \frac{\kappa - 1}{\kappa + 1}.
+        \]
+      </div>
+      <details class="proof" id="proof-gd-rate">
+        <summary><span class="box-label">Proof 8.2</span><span class="proof-name">Diagonalise, then balance the two extreme directions</span></summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="ch02.html#proof-spectral">spectral theorem</a>
+          </p>
+          <p><span class="link-label">Used by</span>
+            <a rel="used-by" href="#proof-heavy-ball">momentum’s rate</a>
+          </p>
+        </div>
+          <ol class="steps">
+            <li>The gradient is \(H\theta\), so \(\theta_{t+1} = (I - \eta H)\theta_t\).</li>
+            <li>Write \(H = Q\Lambda Q^\top\) and \(u_t = Q^\top \theta_t\). Then \(u_{t+1} = (I - \eta\Lambda)u_t\), and the coordinates no longer interact: \(u_{t,i} = (1 - \eta\lambda_i)^t\, u_{0,i}\).</li>
+            <li>Every coordinate decays when \(|1 - \eta\lambda_i| &lt; 1\), that is \(0 &lt; \eta &lt; 2/\lambda_i\). The tightest limit comes from \(\lambda_i = L\).</li>
+            <li>\(|1 - \eta\lambda|\) is convex in \(\lambda\), so its maximum over \([\mu, L]\) is at an endpoint. It is minimised over \(\eta\) when the endpoints tie: \(1 - \eta\mu = \eta L - 1\), which gives \(\eta^\star = 2/(\mu + L)\).</li>
+            <li>Substitute: \(1 - \dfrac{2\mu}{\mu + L} = \dfrac{L - \mu}{L + \mu} = \dfrac{\kappa - 1}{\kappa + 1}\).</li>
+          </ol>
+        </div>
+      </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>One step length, two curvatures</h3>
+        <p>Let \(J(\theta) = \tfrac12(100\,\theta_1^2 + \theta_2^2)\), so \(L = 100\), \(\mu = 1\), \(\kappa = 100\).</p>
+        <table class="math-table">
+          <thead><tr><th>\(\eta\)</th><th>sharp axis: \(1 - 100\eta\)</th><th>flat axis: \(1 - \eta\)</th><th>Result</th></tr></thead>
+          <tbody>
+            <tr><td>\(0.01 = 1/L\)</td><td>\(0\)</td><td>\(0.990\)</td><td>230 steps to cut the error tenfold</td></tr>
+            <tr><td>\(2/101 \approx 0.0198\)</td><td>\(-0.980\)</td><td>\(0.980\)</td><td>116 steps, the best possible</td></tr>
+            <tr><td>\(0.02 = 2/L\)</td><td>\(-1\)</td><td>\(0.980\)</td><td>the sharp axis oscillates for ever</td></tr>
+            <tr><td>\(0.021\)</td><td>\(-1.1\)</td><td>\(0.979\)</td><td>diverges</td></tr>
+          </tbody>
+        </table>
+        <p>The best step length is only 1% below the unstable one. That is why a well-tuned learning rate often sits close to divergence.</p>
+      </div>
+
+      <h3>What does momentum buy?</h3>
+      <p>Momentum keeps a velocity \(v_t\), a decaying sum of past gradients:</p>
+      \[
+        v_t = \rho\, v_{t-1} - \eta\, g_t, \qquad \theta_t = \theta_{t-1} + v_t, \qquad v_0 = 0.
+      \]
+      <div class="theorem" id="thm-momentum">
+        <p class="box-label">Theorem 8.3</p>
+        <h3>Momentum is a geometrically weighted sum of past gradients</h3>
+        <p>With \(v_0 = 0\), the velocity is</p>
+        \[ v_t = -\eta\sum_{k=0}^{t-1}\rho^k g_{t-k}. \]
+        <p>A constant gradient \(g\) gives \(v_t \to -\eta g/(1-\rho)\). A gradient that flips sign every step gives \(\lVert v_t\rVert \to \eta\lVert g\rVert/(1+\rho)\).</p>
+      </div>
       <details class="proof" id="proof-momentum">
         <summary>
-          <span class="box-label">Proof 8.1</span>
-          <span class="proof-name">Momentum is an exponential moving average of past gradients</span>
+          <span class="box-label">Proof 8.3</span>
+          <span class="proof-name">Unroll the recurrence</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -119,95 +301,351 @@
             <a rel="used-by" href="#proof-adam-bias">Adam’s bias correction</a>
           </p>
         </div>
-        <p>The heavy-ball update with velocity decay \(\rho \in [0, 1)\) is \(v_t = \rho v_{t-1} - \eta g_t\) and \(\theta_t = \theta_{t-1} + v_t\), with \(v_0 = 0\).</p>
         <ol class="steps">
-          <li>Unrolling the recurrence gives \(v_t = -\eta \sum_{s=1}^t \rho^{t-s} g_s\).</li>
-          <li>The weights on the gradients form a geometric series. The most recent gradient has weight 1 inside the sum, and the gradient from \(k\) steps ago has weight \(\rho^k\). The velocity is an exponential moving average, up to the factor \(-\eta\), of the gradients seen so far.</li>
-          <li>If the gradients were a constant vector \(g\), the velocity would converge to \(-\eta g / (1 - \rho)\). Momentum multiplies the effective step by \(1/(1-\rho)\) in a direction that persists, and it cancels, rather than amplifies, a direction whose gradient oscillates in sign. The mini-batch noise of <a href="ch05.html#proof-sgd-unbiased">Proof 5.7</a> is exactly the kind of oscillation the average suppresses, provided the noise is not itself biased.</li>
+          <li>Substitute the recurrence into itself until \(v_0 = 0\) appears:
+            \[ v_t = -\eta \sum_{k=0}^{t-1} \rho^{k}\, g_{t-k}. \]
+            The gradient from \(k\) steps ago has weight \(\rho^k\).</li>
+          <li>The weights add up to \((1 - \rho^t)/(1 - \rho)\), which is not 1. This is a weighted <em>sum</em>. Multiplying by \((1-\rho)\) would turn it into a moving average, which is the form Adam uses.</li>
+          <li><strong>Persistent gradient.</strong> If \(g_t = g\) always, then \(v_t \to -\eta g/(1 - \rho)\).</li>
+          <li><strong>Alternating gradient.</strong> If \(g_t = (-1)^t g\), the sum alternates too, and \(\lVert v_t \rVert \to \eta \lVert g \rVert/(1 + \rho)\).</li>
         </ol>
         </div>
       </details>
-      <p>Nesterov momentum evaluates the gradient at the point where the current velocity would land, then corrects. One common form, with the same \(\rho\) and \(\eta\) as the heavy-ball update, is</p>
+      <p>At \(\rho = 0.9\), a persistent direction is amplified by \(1/(1-\rho) = 10\), and an alternating one is damped by \(1/(1+\rho) \approx 0.53\). The ratio between them is 19.</p>
+      <div class="theorem" id="thm-heavy-ball">
+        <p class="box-label">Theorem 8.4</p>
+        <h3>Momentum replaces \(\kappa\) by \(\sqrt{\kappa}\)</h3>
+        <p>On the quadratic above, choose</p>
+        \[
+          \eta = \frac{4}{(\sqrt{L} + \sqrt{\mu})^2}, \qquad \sqrt{\rho} = \frac{\sqrt\kappa - 1}{\sqrt\kappa + 1}.
+        \]
+        <p>Then the error shrinks asymptotically by a factor \(\sqrt{\rho}\) per step, up to a factor that grows at most linearly in \(t\).</p>
+      </div>
+      <details class="proof" id="proof-heavy-ball">
+        <summary><span class="box-label">Proof 8.4</span><span class="proof-name">A two-term recurrence with complex roots</span></summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="#proof-gd-rate">the eigenbasis reduction</a>
+          </p>
+        </div>
+          <ol class="steps">
+            <li>Work in one eigendirection with curvature \(\lambda\). Since \(v_{t} = \theta_{t} - \theta_{t-1}\), eliminate the velocity:
+              \[ \theta_{t+1} = (1 + \rho - \eta\lambda)\,\theta_t - \rho\, \theta_{t-1}. \]</li>
+            <li>Trying \(\theta_t = z^t\) gives \(z^2 - (1 + \rho - \eta\lambda)z + \rho = 0\). The product of its roots is \(\rho\).</li>
+            <li>If the discriminant is not positive, the roots are a conjugate pair (or a repeated root), so both have modulus exactly \(\sqrt\rho\), <em>whatever</em> \(\lambda\) is. That happens when
+              \[ (1 - \sqrt\rho)^2 \le \eta\lambda \le (1 + \sqrt\rho)^2 . \]</li>
+            <li>We need this for every \(\lambda \in [\mu, L]\). Put the endpoints at the limits: \(\sqrt{\eta\mu} = 1 - \sqrt\rho\) and \(\sqrt{\eta L} = 1 + \sqrt\rho\). Adding them gives \(\eta\), and dividing them gives \(\sqrt\rho\), as stated.</li>
+            <li>At the two endpoints the root is repeated, so the solution there is \((a + bt)\rho^{t/2}\). That is the linear factor in the statement.</li>
+          </ol>
+        </div>
+      </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>The same valley, with momentum</h3>
+        <p>With \(\kappa = 100\): \(\sqrt\rho = 9/11 \approx 0.818\), so \(\rho \approx 0.669\), and \(\eta = 4/121 \approx 0.033\). That step length is above the limit of \(0.02\) for plain gradient descent, and momentum keeps it stable. Starting from \((1, 1)\), the cost falls below \(10^{-6}\) of its initial value after 58 steps, against 346 for the best plain step.</p>
+      </div>
+      <figure class="diagram">
+        <svg viewBox="0 0 680 290" role="img" aria-label="Relative cost against step number on a log scale. Gradient descent with step 1 over L and with the best step both fall slowly. Momentum rises first and then falls far faster.">
+          <line class="grid" x1="64" x2="524" y1="24.0" y2="24.0"/><text x="56" y="28.0" text-anchor="end" font-size="12">100</text>
+          <line class="grid" x1="64" x2="524" y1="68.0" y2="68.0"/><text x="56" y="72.0" text-anchor="end" font-size="12">1</text>
+          <line class="grid" x1="64" x2="524" y1="112.0" y2="112.0"/><text x="56" y="116.0" text-anchor="end" font-size="12">10⁻²</text>
+          <line class="grid" x1="64" x2="524" y1="156.0" y2="156.0"/><text x="56" y="160.0" text-anchor="end" font-size="12">10⁻⁴</text>
+          <line class="grid" x1="64" x2="524" y1="200.0" y2="200.0"/><text x="56" y="204.0" text-anchor="end" font-size="12">10⁻⁶</text>
+          <line class="grid" x1="64" x2="524" y1="244.0" y2="244.0"/><text x="56" y="248.0" text-anchor="end" font-size="12">10⁻⁸</text>
+          <text x="64" y="264" text-anchor="middle" font-size="12">0</text>
+          <text x="179" y="264" text-anchor="middle" font-size="12">25</text>
+          <text x="294" y="264" text-anchor="middle" font-size="12">50</text>
+          <text x="409" y="264" text-anchor="middle" font-size="12">75</text>
+          <text x="524" y="264" text-anchor="middle" font-size="12">100</text>
+          <text x="294" y="284" text-anchor="middle" font-size="12">step</text>
+          <polyline class="plot-line lemma" stroke-dasharray="6 4" points="64.0,68.0 68.6,112.3 73.2,112.5 77.8,112.7 82.4,112.9 87.0,113.1 91.6,113.2 96.2,113.4 100.8,113.6 105.4,113.8 110.0,114.0 114.6,114.2 119.2,114.4 123.8,114.6 128.4,114.8 133.0,115.0 137.6,115.2 142.2,115.4 146.8,115.6 151.4,115.7 156.0,115.9 160.6,116.1 165.2,116.3 169.8,116.5 174.4,116.7 179.0,116.9 183.6,117.1 188.2,117.3 192.8,117.5 197.4,117.7 202.0,117.9 206.6,118.0 211.2,118.2 215.8,118.4 220.4,118.6 225.0,118.8 229.6,119.0 234.2,119.2 238.8,119.4 243.4,119.6 248.0,119.8 252.6,120.0 257.2,120.2 261.8,120.4 266.4,120.5 271.0,120.7 275.6,120.9 280.2,121.1 284.8,121.3 289.4,121.5 294.0,121.7 298.6,121.9 303.2,122.1 307.8,122.3 312.4,122.5 317.0,122.7 321.6,122.8 326.2,123.0 330.8,123.2 335.4,123.4 340.0,123.6 344.6,123.8 349.2,124.0 353.8,124.2 358.4,124.4 363.0,124.6 367.6,124.8 372.2,125.0 376.8,125.2 381.4,125.3 386.0,125.5 390.6,125.7 395.2,125.9 399.8,126.1 404.4,126.3 409.0,126.5 413.6,126.7 418.2,126.9 422.8,127.1 427.4,127.3 432.0,127.5 436.6,127.7 441.2,127.8 445.8,128.0 450.4,128.2 455.0,128.4 459.6,128.6 464.2,128.8 468.8,129.0 473.4,129.2 478.0,129.4 482.6,129.6 487.2,129.8 491.8,130.0 496.4,130.1 501.0,130.3 505.6,130.5 510.2,130.7 514.8,130.9 519.4,131.1 524.0,131.3"/>
+          <polyline class="plot-line proof" points="64.0,68.0 68.6,68.4 73.2,68.8 77.8,69.1 82.4,69.5 87.0,69.9 91.6,70.3 96.2,70.7 100.8,71.1 105.4,71.4 110.0,71.8 114.6,72.2 119.2,72.6 123.8,73.0 128.4,73.4 133.0,73.7 137.6,74.1 142.2,74.5 146.8,74.9 151.4,75.3 156.0,75.6 160.6,76.0 165.2,76.4 169.8,76.8 174.4,77.2 179.0,77.6 183.6,77.9 188.2,78.3 192.8,78.7 197.4,79.1 202.0,79.5 206.6,79.8 211.2,80.2 215.8,80.6 220.4,81.0 225.0,81.4 229.6,81.8 234.2,82.1 238.8,82.5 243.4,82.9 248.0,83.3 252.6,83.7 257.2,84.1 261.8,84.4 266.4,84.8 271.0,85.2 275.6,85.6 280.2,86.0 284.8,86.3 289.4,86.7 294.0,87.1 298.6,87.5 303.2,87.9 307.8,88.3 312.4,88.6 317.0,89.0 321.6,89.4 326.2,89.8 330.8,90.2 335.4,90.5 340.0,90.9 344.6,91.3 349.2,91.7 353.8,92.1 358.4,92.5 363.0,92.8 367.6,93.2 372.2,93.6 376.8,94.0 381.4,94.4 386.0,94.8 390.6,95.1 395.2,95.5 399.8,95.9 404.4,96.3 409.0,96.7 413.6,97.0 418.2,97.4 422.8,97.8 427.4,98.2 432.0,98.6 436.6,99.0 441.2,99.3 445.8,99.7 450.4,100.1 455.0,100.5 459.6,100.9 464.2,101.3 468.8,101.6 473.4,102.0 478.0,102.4 482.6,102.8 487.2,103.2 491.8,103.5 496.4,103.9 501.0,104.3 505.6,104.7 510.2,105.1 514.8,105.5 519.4,105.8 524.0,106.2"/>
+          <polyline class="plot-line accent" points="64.0,68.0 68.6,52.1 73.2,46.4 77.8,44.0 82.4,43.1 87.0,43.1 91.6,43.8 96.2,44.9 100.8,46.3 105.4,48.1 110.0,50.0 114.6,52.1 119.2,54.3 123.8,56.7 128.4,59.2 133.0,61.8 137.6,64.4 142.2,67.1 146.8,69.9 151.4,72.7 156.0,75.6 160.6,78.5 165.2,81.5 169.8,84.5 174.4,87.5 179.0,90.6 183.6,93.7 188.2,96.8 192.8,100.0 197.4,103.2 202.0,106.4 206.6,109.6 211.2,112.8 215.8,116.1 220.4,119.4 225.0,122.6 229.6,125.9 234.2,129.3 238.8,132.6 243.4,135.9 248.0,139.3 252.6,142.7 257.2,146.1 261.8,149.4 266.4,152.8 271.0,156.3 275.6,159.7 280.2,163.1 284.8,166.5 289.4,170.0 294.0,173.4 298.6,176.9 303.2,180.4 307.8,183.8 312.4,187.3 317.0,190.8 321.6,194.3 326.2,197.8 330.8,201.3 335.4,204.8 340.0,208.3 344.6,211.9 349.2,215.4 353.8,218.9 358.4,222.4 363.0,226.0 367.6,229.5 372.2,233.1 376.8,236.6 381.4,240.2 386.0,243.8"/>
+          <text x="532" y="140" font-size="13">descent, η = 1/L</text>
+          <text x="532" y="108" font-size="13">descent, best η</text>
+          <text x="396" y="240" font-size="13">momentum</text>
+        </svg>
+        <figcaption>Cost divided by its starting value, computed for the example (condition number 100, start at (1, 1)). The slope of each line is its rate. The dashed line leads early because it removes the sharp axis in one step. Momentum rises first, then wins by orders of magnitude.</figcaption>
+      </figure>
+      <p>Three cautions before carrying this over to a network:</p>
+      <ul class="clean">
+        <li><strong>It overshoots.</strong> In the figure the cost first rises to about 14 times its starting value. Momentum is not a descent method.</li>
+        <li><strong>It amplifies noise.</strong> With stochastic gradients the effective step length is about \(\eta/(1-\rho)\). Raising \(\rho\) from \(0.9\) to \(0.99\) without lowering \(\eta\) multiplies it by ten.</li>
+        <li><strong>The theorem is about quadratics.</strong> It explains the behaviour near a minimum. It is not a rate for training a deep network.</li>
+      </ul>
+      <p><strong>Nesterov momentum</strong> evaluates the gradient where the velocity is about to land:</p>
       \[
         v_t = \rho v_{t-1} - \eta\, \nabla J(\theta_{t-1} + \rho v_{t-1}), \qquad \theta_t = \theta_{t-1} + v_t.
       \]
-      <p>The gradient is taken at a lookahead point, so the correction knows the slope where the momentum was about to arrive. On a smooth convex function this is the version with the sharper convergence bound. On a nonconvex network loss the two updates are close. They are not close in code: batch normalisation makes the lookahead a different batch statistic, and mixing the two formulas by applying \(\rho\) twice is a common bug. Prefer the form a codebase has tested over a transcription of the convex proof.</p>
+      <p>For smooth convex functions, with a suitable schedule for \(\rho\), this gives an error of order \(1/t^2\), compared with \(1/t\) for gradient descent. Plain heavy-ball momentum has no such guarantee on general convex functions.</p>
 
       <h2 id="sec-init"><span class="sec-num">8.4</span> Parameter initialisation strategies</h2>
-      <p>Initialisation chooses the point where the first gradient is evaluated. Zero weights make every hidden unit in a layer identical, and identical units receive identical gradients, so the symmetry never breaks. Random weights break it. The scale of the randomness decides whether the forward activations explode or vanish before any learning happens, which is the same product of Jacobians that Chapter 10 studies over time.</p>
+      <p>Initialisation has to do two jobs: make the units different, and keep the signal at a usable size through every layer.</p>
+      <p><strong>Breaking symmetry.</strong> Suppose two units in a layer start with identical incoming and identical outgoing weights. They compute the same activation and receive the same gradient, so they stay identical after every update. Zero initialisation is the extreme case. Random weights prevent it; biases can safely start at zero.</p>
+      <p><strong>Setting the scale.</strong> Consider \(z_i = \sum_{j=1}^{n_{\text{in}}} W_{ij} h_j\), where the weights are independent with mean zero and variance \(v\), and are independent of \(h\).</p>
+      <div class="theorem" id="thm-variance">
+        <p class="box-label">Theorem 8.5</p>
+        <h3>Signal size through a random layer</h3>
+        \[
+          \operatorname{Var}(z_i) = n_{\text{in}}\, v\; \mathbb{E}[h_j^2],
+        \]
+        <p>where \(\mathbb{E}[h_j^2]\) is the average second moment of the inputs. If \(z\) is symmetric about zero, passing it through a ReLU halves the second moment:</p>
+        \[
+          \mathbb{E}[\operatorname{ReLU}(z)^2] = \tfrac12 \operatorname{Var}(z).
+        \]
+      </div>
       <details class="proof" id="proof-xavier">
         <summary>
-          <span class="box-label">Proof 8.2</span>
-          <span class="proof-name">Preserving variance through a linear layer fixes the initial scale</span>
+          <span class="box-label">Proof 8.5</span>
+          <span class="proof-name">Preserving the second moment fixes the initial scale</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
           <p><span class="link-label">Uses</span>
             <a rel="uses" href="ch03.html#proof-variance">variance identity</a>
           </p>
+          <p><span class="link-label">See</span>
+            <a rel="see" href="ch10.html#proof-attention-scale">attention scaling</a>
+          </p>
         </div>
-        <p>Let \(z = \sum_{i=1}^{n} W_i h_i\), with the \(W_i\) independent, mean zero, variance \(v\), and the \(h_i\) independent of \(W\), mean zero, variance \(\sigma^2\), and \(n\) the fan-in.</p>
         <ol class="steps">
-          <li>\(\mathbb{E}[z] = 0\). The <a href="ch03.html#proof-variance">variance identity</a> then says \(\operatorname{Var}(z) = \mathbb{E}[z^2]\). Independence of each \(W_i\) from \(h_i\), and independence across \(i\), splits the square into \(n\) terms: \(\mathbb{E}[z^2] = n\, v\, \sigma^2\).</li>
-          <li>Asking \(\operatorname{Var}(z) = \operatorname{Var}(h_i)\) forces \(v = 1/n\). Drawing \(W_i\) from a Gaussian or a uniform distribution with that variance keeps the forward variance stable across layers, at this linearised, centred calculation.</li>
-          <li>The backward signal is a product with the transpose, whose fan-in is the forward fan-out. Preserving backward variance wants \(v = 1/n_{\mathrm{out}}\). The compromise \(v = 2/(n_{\mathrm{in}} + n_{\mathrm{out}})\) is the Glorot scale. A rectifier zeros half the linearised units, so the forward factor \(n\) is replaced by \(n/2\) and the forward-only scale becomes \(v = 2/n_{\mathrm{in}}\), the He scale.</li>
+          <li>\(\mathbb{E}[z_i] = \sum_j \mathbb{E}[W_{ij}]\,\mathbb{E}[h_j] = 0\), so the <a href="ch03.html#proof-variance">variance identity</a> gives \(\operatorname{Var}(z_i) = \mathbb{E}[z_i^2]\).</li>
+          <li>Expand the square. For \(j \ne k\), \(\mathbb{E}[W_{ij}W_{ik}h_jh_k] = \mathbb{E}[W_{ij}]\,\mathbb{E}[W_{ik}]\,\mathbb{E}[h_jh_k] = 0\). Only the diagonal survives: \(\operatorname{Var}(z_i) = \sum_j v\,\mathbb{E}[h_j^2] = n_{\text{in}}\,v\,\mathbb{E}[h_j^2]\).
+            This needs the <em>second moment</em> of \(h\), not its variance. The difference matters, because ReLU outputs do not have mean zero.</li>
+          <li><strong>ReLU.</strong> If \(z\) is symmetric about zero, the positive half contributes half of \(\mathbb{E}[z^2]\) and the negative half is set to zero, so \(\mathbb{E}[\operatorname{ReLU}(z)^2] = \tfrac12\operatorname{Var}(z)\).</li>
+          <li><strong>Forward condition.</strong> Combine steps 2 and 3. One ReLU layer multiplies the second moment by \(\tfrac12 n_{\text{in}} v\). Setting this to 1 gives the <strong>He</strong> scale \(v = 2/n_{\text{in}}\). For a unit that is linear near zero, such as tanh, the factor is \(n_{\text{in}} v\), and \(v = 1/n_{\text{in}}\).</li>
+          <li><strong>Backward condition.</strong> Back-propagation multiplies by \(W^\top\), so each gradient entry is a sum of \(n_{\text{out}}\) terms. Treating the weights as independent of the incoming gradient, which is an approximation, the same calculation asks for \(v = 1/n_{\text{out}}\) in the linear case.</li>
+          <li>Both conditions hold only if \(n_{\text{in}} = n_{\text{out}}\). The <strong>Glorot</strong> scale \(v = 2/(n_{\text{in}} + n_{\text{out}})\) is the compromise.</li>
         </ol>
         </div>
       </details>
-      <p>Biases can start at zero. A positive bias on a rectifier is sometimes used to keep units in the active side early in training. Batch normalisation, which recentres and rescales a layer’s pre-activations, makes the initial scale less delicate and does not remove the need for a non-zero random start: symmetry breaking is still required before the normaliser has statistics worth using.</p>
+      <p>A small error in the scale compounds with depth. Over \(\ell\) ReLU layers the second moment is multiplied by \((\tfrac12 n v)^\ell\):</p>
+      <table class="math-table">
+        <thead><tr><th>Variance \(v\)</th><th>Factor per layer</th><th>After 50 layers, theory</th><th>Simulated median</th></tr></thead>
+        <tbody>
+          <tr><td>\(1/n\)</td><td>\(0.5\)</td><td>\(8.9 \times 10^{-16}\)</td><td>\(7.5 \times 10^{-16}\)</td></tr>
+          <tr><td>\(2/n\) (He)</td><td>\(1\)</td><td>\(1\)</td><td>\(0.99\)</td></tr>
+          <tr><td>\(3/n\)</td><td>\(1.5\)</td><td>\(6.4 \times 10^{8}\)</td><td>\(5.7 \times 10^{8}\)</td></tr>
+        </tbody>
+      </table>
+      <p class="table-note">Simulation: width 512, Gaussian weights, no biases, standard normal input, 20 random networks.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Fan-in 3, fan-out 5</h3>
+        <ul class="clean">
+          <li>Forward scale, linear unit: \(v = \tfrac13\), so the forward factor is \(3 \cdot \tfrac13 = 1\).</li>
+          <li>Glorot: \(v = \tfrac{2}{8} = \tfrac14\). The forward factor is \(\tfrac34\) and the backward factor is \(\tfrac54\). Neither is exactly preserved.</li>
+          <li>He: \(v = \tfrac23\). The forward factor is \(\tfrac12 \cdot 3 \cdot \tfrac23 = 1\) for a ReLU layer, and \(2\) for a linear one, so this scale is wrong for tanh.</li>
+        </ul>
+      </div>
+      <p><strong>Residual layers</strong> change the calculation. In \(h^{(\ell+1)} = h^{(\ell)} + F(h^{(\ell)})\), a branch that adds a fraction \(c\) of the incoming second moment makes the signal grow like \((1 + c)^{\ell}\), provided the branch is uncorrelated with its input. Starting each branch at zero, or scaling its weights down by about \(1/\sqrt{\text{depth}}\), keeps that growth bounded.</p>
 
       <h2 id="sec-adaptive"><span class="sec-num">8.5</span> Algorithms with adaptive learning rates</h2>
-      <p>A single \(\eta\) is a blunt instrument when different parameters have different curvatures and different gradient scales. Adaptive methods give each coordinate a step length built from the history of gradients in that coordinate.</p>
-      <p>AdaGrad accumulates the sum of squared gradients and divides the step by the square root of that sum. Coordinates that have already moved a lot, or that are noisy, take shorter steps. The sum never forgets, so the rate tends to die on a long run. RMSProp replaces the sum by an exponential moving average of squared gradients, with decay \(\rho\). The rate can shrink and recover.</p>
+      <p>One \(\eta\) has to serve every coordinate. Adaptive methods divide each coordinate by an estimate of its own gradient size. All of them have the form</p>
+      \[
+        \theta_{t} = \theta_{t-1} - \eta\; \frac{m_t}{\sqrt{s_t} + \varepsilon} \qquad \text{(elementwise)},
+      \]
+      <p>and they differ in how \(m_t\) and \(s_t\) are built.</p>
+      <table class="math-table">
+        <thead><tr><th>Method</th><th>Numerator \(m_t\)</th><th>Denominator \(s_t\)</th><th>Consequence</th></tr></thead>
+        <tbody>
+          <tr><td>AdaGrad</td><td>\(g_t\)</td><td>\(s_{t-1} + g_t^2\)</td><td>never forgets, so steps keep shrinking</td></tr>
+          <tr><td>RMSProp</td><td>\(g_t\)</td><td>\(\beta_2 s_{t-1} + (1-\beta_2) g_t^2\)</td><td>forgets, so steps can recover</td></tr>
+          <tr><td>Adam</td><td>\(\beta_1 m_{t-1} + (1-\beta_1) g_t\)</td><td>\(\beta_2 s_{t-1} + (1-\beta_2) g_t^2\)</td><td>adds momentum and needs bias correction</td></tr>
+        </tbody>
+      </table>
+      <div class="theorem" id="thm-adam-bias">
+        <p class="box-label">Theorem 8.6</p>
+        <h3>Adam’s moment estimates start too small, and the correction removes the bias</h3>
+        <p>If the gradients share a mean \(\bar g\), then \(\mathbb{E}[m_t] = (1-\beta_1^t)\,\bar g\). So \(\hat m_t = m_t/(1-\beta_1^t)\) is unbiased for \(\bar g\). The same holds for \(s_t\) with \(\beta_2\) and \(g_t^2\).</p>
+      </div>
       <details class="proof" id="proof-adam-bias">
         <summary>
-          <span class="box-label">Proof 8.3</span>
-          <span class="proof-name">Adam’s moment estimates are biased at the start, and the correction removes the bias</span>
+          <span class="box-label">Proof 8.6</span>
+          <span class="proof-name">The geometric weights sum to \(1 - \beta^t\)</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
           <p><span class="link-label">Uses</span>
-            <a rel="uses" href="#proof-momentum">momentum as a moving average</a>
+            <a rel="uses" href="#proof-momentum">momentum as a weighted sum</a>
           </p>
         </div>
-        <p>Let \(m_t = \beta_1 m_{t-1} + (1-\beta_1) g_t\) and \(s_t = \beta_2 s_{t-1} + (1-\beta_2) g_t^{\odot 2}\), with \(m_0 = s_0 = 0\) and \(\beta_1, \beta_2 \in [0, 1)\). The squares are elementwise.</p>
         <ol class="steps">
-          <li>The same unrolling as in <a href="#proof-momentum">Proof 8.1</a> gives \(m_t = (1-\beta_1)\sum_{k=1}^t \beta_1^{t-k} g_k\). If every \(g_k\) had the same mean \(\mu\), then \(\mathbb{E}[m_t] = \mu\,(1 - \beta_1^t)\). The factor in front of the geometric series sums to \(1 - \beta_1^t\), not to 1.</li>
-          <li>Therefore \(m_t\) estimates \(\mu\) scaled by \(1 - \beta_1^t\). Dividing by that factor, \(\hat m_t = m_t / (1 - \beta_1^t)\), is unbiased for \(\mu\) under the constant-mean assumption. The same arithmetic with \(\beta_2\) corrects \(s_t\).</li>
-          <li>Adam steps \(-\eta\, \hat m_t / (\sqrt{\hat s_t} + \varepsilon)\). Early in training the uncorrected \(m_t\) and \(s_t\) are shrunk toward zero because they started at zero. The correction inflates them back. Later, \(\beta^t\) is negligible and the correction is almost 1. The \(\varepsilon\) in the denominator only matters in coordinates that have never seen a gradient.</li>
+          <li>Unroll \(m_t = \beta_1 m_{t-1} + (1-\beta_1)g_t\) from \(m_0 = 0\), as in <a href="#proof-momentum">Theorem 8.3</a>:
+            \[ m_t = (1-\beta_1)\sum_{k=0}^{t-1} \beta_1^{k}\, g_{t-k}. \]</li>
+          <li>Assume the gradients share a mean \(\bar g\) over this window. The weights sum to \((1-\beta_1)\dfrac{1-\beta_1^t}{1-\beta_1} = 1 - \beta_1^t\), so \(\mathbb{E}[m_t] = (1 - \beta_1^t)\,\bar g\).</li>
+          <li>Hence \(\hat m_t = m_t/(1-\beta_1^t)\) is unbiased. The same argument applied to \(g_t^2\) gives \(\hat s_t = s_t/(1-\beta_2^t)\).</li>
+          <li>If the mean drifts during the window, \(\hat m_t\) is a weighted average of recent means, and it is unbiased only for that average. The ratio \(\hat m_t/\sqrt{\hat s_t}\) is not unbiased for anything simple, since the expectation of a ratio is not the ratio of expectations.</li>
         </ol>
         </div>
       </details>
-      <p>Adaptive methods are not uniformly more reliable than well-tuned momentum SGD. They move quickly when gradient scales differ across layers, and they can generalise worse on some vision losses if the effective regularisation of a large constant learning rate is part of what made SGD succeed. The learning rate \(\eta\) is still a hyperparameter. Adaptivity rescales coordinates; it does not choose the overall pace.</p>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>The first Adam step, with and without correction</h3>
+        <p>Take \(\beta_1 = 0.9\), \(\beta_2 = 0.999\), and a first gradient \(g_1 = 2\). Ignore \(\varepsilon\).</p>
+        <ul class="clean">
+          <li><strong>Raw moments:</strong> \(m_1 = 0.1 \cdot 2 = 0.2\) and \(s_1 = 0.001 \cdot 4 = 0.004\).</li>
+          <li><strong>Corrected:</strong> \(\hat m_1 = 2\) and \(\hat s_1 = 4\). The step has size \(\eta \cdot 2/\sqrt4 = \eta\).</li>
+          <li><strong>Uncorrected:</strong> \(\eta \cdot 0.2/\sqrt{0.004} \approx 3.16\,\eta\). The step is too <em>large</em>, because \(\sqrt{s_1}\) is biased down by more than \(m_1\). With a constant gradient the excess is about \(6.5\) at step 10.</li>
+        </ul>
+        <p>The corrected first step is \(-\eta \operatorname{sign}(g_1)\) in every coordinate. This explains why Adam is insensitive to the scale of the loss.</p>
+      </div>
+      <p><strong>What \(\varepsilon\) does.</strong> Without it, multiplying the loss by \(c &gt; 0\) leaves every Adam step unchanged. With it, a coordinate whose typical gradient is comparable to \(\varepsilon\) or smaller takes a shorter step. So \(\varepsilon\) matters for every coordinate with small gradients, and it is a real hyperparameter when gradients are small or precision is low.</p>
+
+      <h3>Weight decay is not an \(L^2\) penalty here</h3>
+      <p>For plain SGD the two are the same: adding \(\tfrac{\alpha}{2}\lVert\theta\rVert^2\) to the cost gives</p>
+      \[
+        \theta - \eta(g + \alpha\theta) = (1 - \eta\alpha)\theta - \eta g .
+      \]
+      <p>In Adam the penalty’s gradient \(\alpha\theta\) passes through the division by \(\sqrt{\hat s_t}\), so weights with large gradients are decayed <em>less</em>. AdamW keeps the decay outside the division.</p>
+      <div class="definition" id="alg-adamw">
+        <p class="box-label">Algorithm</p>
+        <h3>AdamW</h3>
+        <p>Inputs: \(\eta_t\), \(\beta_1 = 0.9\), \(\beta_2 = 0.999\), \(\varepsilon = 10^{-8}\), decay \(\alpha\). Start with \(m_0 = s_0 = 0\). For \(t = 1, 2, \dots\)</p>
+        <ol class="steps">
+          <li>\(g_t \leftarrow\) mini-batch gradient at \(\theta_{t-1}\)</li>
+          <li>\(m_t \leftarrow \beta_1 m_{t-1} + (1-\beta_1)\,g_t\)</li>
+          <li>\(s_t \leftarrow \beta_2 s_{t-1} + (1-\beta_2)\,g_t \odot g_t\)</li>
+          <li>\(\hat m_t \leftarrow m_t/(1-\beta_1^t), \qquad \hat s_t \leftarrow s_t/(1-\beta_2^t)\)</li>
+          <li>\(\theta_t \leftarrow (1 - \eta_t\alpha)\,\theta_{t-1} - \eta_t\, \hat m_t \oslash (\sqrt{\hat s_t} + \varepsilon)\)</li>
+        </ol>
+      </div>
+      <p><strong>When to prefer which.</strong> Adaptive methods help when gradient scales differ widely between parameters, which is typical of transformers and embeddings. Well-tuned momentum SGD remains competitive on many convolutional vision models. Adam also has no general convergence guarantee: there are simple convex problems on which it fails to converge (Reddi, Kale and Kumar, 2018).</p>
 
       <h2 id="sec-second"><span class="sec-num">8.6</span> Approximate second-order methods</h2>
-      <p>Newton’s method multiplies the gradient by the inverse Hessian. On the quadratic of <a href="ch04.html#proof-newton">Proof 4.6</a> one step is enough, and the inverse automatically takes a long step in a flat direction. A deep network’s Hessian is the size of \(\theta\) by \(\theta\). Forming it is impossible, and it is not positive definite at saddles, so the raw Newton step can point uphill.</p>
-      <p>The product \(Hv\) never needs the matrix. Differentiate the scalar \(v^\top \nabla J(\theta)\) in \(\theta\), or equivalently differentiate \(\nabla J(\theta + \alpha v)\) in the scalar \(\alpha\) at \(\alpha = 0\). Either way the result is \(Hv\), and reverse-mode automatic differentiation computes it for a few times the cost of \(\nabla J\), independent of the dimension of \(\theta\). Conjugate gradients then solve \(H d = \nabla J\) by a short sequence of such products, and the step is \(\theta \leftarrow \theta - d\). The same product is how one checks the escape direction of a saddle: \(v^\top H v &lt; 0\).</p>
-      <p>BFGS and its limited-memory form, L-BFGS, build a low-rank picture of the inverse Hessian from secant pairs \((\theta_t - \theta_{t-1},\, g_t - g_{t-1})\). L-BFGS wants those pairs to satisfy the curvature inequality \((\theta_t - \theta_{t-1})^\top (g_t - g_{t-1}) &gt; 0\). Mini-batch noise ruins them, so L-BFGS is most at home on a full-batch loss or a large batch. A damping term that adds \(\alpha I\) to the Hessian, or that trusts the quadratic model only inside a small region, keeps a Newton-like step from following a negative curvature direction to infinity. Those are real algorithms for moderate models. For the widest networks, the methods of 8.5 win because each step stays at the cost of the gradient.</p>
+      <p>Newton’s method minimises the local quadratic model exactly. Setting the gradient of that model to zero gives</p>
+      \[
+        \theta \leftarrow \theta - H^{-1}\nabla J(\theta).
+      \]
+      <p>Each eigendirection is rescaled by its own \(1/\lambda_i\), so the condition number disappears. On a positive definite quadratic one step finishes, which is <a href="ch04.html#proof-newton">Theorem 4.6</a>. Two things block it in a deep network:</p>
+      <ul class="clean">
+        <li><strong>Cost.</strong> With \(d = 10^6\) parameters, \(H\) has \(10^{12}\) entries, or 4 TB in single precision. Factorising it takes on the order of \(d^3\) operations.</li>
+        <li><strong>Negative curvature.</strong> Where \(\lambda_i &lt; 0\), dividing by \(\lambda_i\) reverses the sign, and the step moves <em>towards</em> the saddle along that direction.</li>
+      </ul>
+      <p><strong>Hessian-vector products avoid the first problem.</strong> For any fixed \(u\),</p>
+      \[
+        Hu = \frac{d}{d\alpha}\nabla J(\theta + \alpha u)\Big|_{\alpha = 0} = \nabla_\theta\big(u^\top \nabla J(\theta)\big).
+      \]
+      <p>The right-hand side is the gradient of a scalar. Automatic differentiation computes it at a small constant multiple of the cost of \(\nabla J\), and \(H\) is never formed. Conjugate gradients then solve \(Hd = \nabla J\) using only such products. Conjugate gradients assume \(H\) is positive definite, so in practice one damps or changes the matrix:</p>
+      <ul class="clean">
+        <li><strong>Damping</strong> solves with \(H + \gamma I\). This is positive definite once \(\gamma &gt; -\lambda_{\min}\), and for large \(\gamma\) the step becomes gradient descent with step length \(1/\gamma\).</li>
+        <li><strong>Gauss–Newton</strong> replaces \(H\) by \(A^\top H_\ell A\), averaged over examples. Here \(A\) is the Jacobian of the network output in \(\theta\) and \(H_\ell\) is the Hessian of the loss in that output. It is positive semi-definite whenever the loss is convex in the output, since \(u^\top A^\top H_\ell A u = (Au)^\top H_\ell (Au) \ge 0\).</li>
+      </ul>
+      <p><strong>Quasi-Newton methods</strong> learn curvature from successive gradients. With \(\delta_t = \theta_t - \theta_{t-1}\) and \(y_t = \nabla J(\theta_t) - \nabla J(\theta_{t-1})\), BFGS maintains a dense \(d \times d\) estimate of \(H^{-1}\) that maps \(y_t\) to \(\delta_t\). L-BFGS stores only the last few pairs, which needs memory proportional to \(d\). Both need \(\delta_t^\top y_t &gt; 0\) to stay positive definite. Mini-batch noise can break that condition, so they suit full-batch or large-batch problems.</p>
 
       <h2 id="sec-meta"><span class="sec-num">8.7</span> Optimisation strategies and meta-algorithms</h2>
-      <p>Several ideas sit around the update rule rather than inside it.</p>
-      <p><strong>Batch normalisation</strong> recentres and rescales the pre-activations of a layer on each batch, then applies a learned scale and shift. On a batch of vectors \(h^{(1)}, \ldots, h^{(m)}\), write \(\mu\) and \(\sigma^2\) for the coordinatewise mean and variance. The layer emits</p>
+      <h3>Normalisation</h3>
+      <p>Batch normalisation standardises each feature over the batch \(\mathcal B\), then restores a learned scale and shift:</p>
       \[
-        y^{(i)} = \gamma \odot \frac{h^{(i)} - \mu}{\sqrt{\sigma^2 + \varepsilon}} + \beta,
+        \operatorname{BN}(h^{(i)}) = \gamma \odot \frac{h^{(i)} - \mu_{\mathcal B}}{\sqrt{\sigma_{\mathcal B}^2 + \varepsilon}} + \beta,
       \]
-      <p>with learned \(\gamma\) and \(\beta\), and a small \(\varepsilon\) so a dead coordinate does not divide by zero. The weights that produced \(h\) can no longer set the mean and variance of what the next layer sees: those are fixed by \(\mu\), \(\sigma\), \(\gamma\), and \(\beta\). What they can still set is the shape of \(h\) after that normalisation. The batch statistics are a second input. The gradient of one example depends on the other examples, because \(\mu\) and \(\sigma^2\) do. At test time the batch is replaced by a running average collected during training, so the train-time function and the test-time function differ. A batch of size 1 has no variance to estimate. The method and the batch size have to be chosen together, and a comparison between two runs with different batch sizes is not a comparison of the same function.</p>
-      <p><strong>Coordinate descent and layer-wise methods</strong> optimise a subset of variables while the others are held fixed. They are natural when one block has a closed form, as in some dictionary-learning updates, and awkward when every layer’s useful setting depends on the layers above it. Greedy pretraining, Chapter 15, is a layer-wise procedure used as an initialisation rather than as the final optimisation.</p>
-      <p><strong>Continuation and curriculum.</strong> A smoothed version of the loss, or an easier subset of the data, can be optimised first, and the solution used to start the harder problem. The bet is that the easy problem’s minimiser lies in the basin one wanted for the hard problem. When that is false, continuation deposits the run in a confident wrong basin. Curriculum learning — showing easier examples earlier — is the same bet about the order of the data.</p>
-      <p><strong>Averaging the weights</strong> along the trajectory, or averaging the predictions of checkpoints, reduces the jitter of a noisy optimiser. It is a cheap ensemble of the kind Chapter 7 analysed, available because SGD already visited those parameters.</p>
+      \[
+        \mu_{\mathcal B} = \frac1B\sum_{i} h^{(i)}, \quad \sigma_{\mathcal B}^2 = \frac1B\sum_{i} (h^{(i)} - \mu_{\mathcal B})^2 .
+      \]
+      <p>Its clearest effect on optimisation is exact, and easy to derive.</p>
+      <div class="theorem" id="thm-scale-invariance">
+        <p class="box-label">Theorem 8.7</p>
+        <h3>Normalised weights have a self-adjusting step length</h3>
+        <p>Suppose the cost depends on \(W\) only through \(\operatorname{BN}(Wx)\), and ignore \(\varepsilon\). Then for every \(a &gt; 0\),</p>
+        \[
+          J(aW) = J(W), \qquad \nabla J(aW) = \tfrac1a \nabla J(W), \qquad \langle W, \nabla J(W)\rangle = 0 .
+        \]
+      </div>
+      <details class="proof" id="proof-scale-invariance">
+        <summary><span class="box-label">Proof 8.7</span><span class="proof-name">Differentiate the invariance twice</span></summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">See</span>
+            <a rel="see" href="#proof-descent-lemma">the step-length limit</a>
+          </p>
+        </div>
+          <ol class="steps">
+            <li>Scaling \(W\) by \(a\) scales both \(h - \mu_{\mathcal B}\) and \(\sigma_{\mathcal B}\) by \(a\), and the ratio is unchanged. So \(J(aW) = J(W)\).</li>
+            <li>Differentiate both sides in \(W\): \(a\,\nabla J(aW) = \nabla J(W)\).</li>
+            <li>Differentiate both sides in \(a\) at \(a = 1\): \(\langle \nabla J(W), W\rangle = 0\).</li>
+          </ol>
+        </div>
+      </details>
+      <p>Two consequences follow. Only the direction \(W/\lVert W\rVert\) matters, and a gradient step moves it with an <strong>effective step length</strong> of \(\eta/\lVert W\rVert^2\). And because the gradient is orthogonal to \(W\), each step lengthens it: \(\lVert W - \eta \nabla J\rVert^2 = \lVert W\rVert^2 + \eta^2\lVert\nabla J\rVert^2\). Training therefore slows its own effective step. Weight decay on a normalised layer does not limit what the layer can compute. It acts by keeping the effective step length from shrinking.</p>
+      <p>Where the statistics come from decides when each normaliser is safe to use:</p>
+      <table class="math-table">
+        <thead><tr><th></th><th>Batch normalisation</th><th>Layer normalisation</th></tr></thead>
+        <tbody>
+          <tr><td>Averages over</td><td>examples, separately for each feature</td><td>features, separately for each example</td></tr>
+          <tr><td>One example’s output depends on the others</td><td>yes, in training</td><td>no</td></tr>
+          <tr><td>Test-time function</td><td>uses stored running averages, so it differs from training</td><td>identical to training</td></tr>
+          <tr><td>Batch of size 1</td><td>fails for fully connected layers: the variance is zero</td><td>works</td></tr>
+          <tr><td>Common use</td><td>convolutional networks</td><td>transformers and recurrent networks</td></tr>
+        </tbody>
+      </table>
 
-      <div class="remark">
-        <p class="box-label">Closed book</p>
-        <h3>Redo these without the page</h3>
+      <h3>Other strategies around the update</h3>
+      <ul class="clean">
+        <li><strong>Weight averaging.</strong> Averaging iterates from the later part of training reduces the noise floor of section 8.3 without reducing \(\eta\). It helps when the averaged points lie in one basin, where the cost is close to convex.</li>
+        <li><strong>Coordinate descent</strong> minimises over one block of variables with the others held fixed. It suits problems where each block has an easy solution, such as the dictionary learning of Chapter 13. It is slow when blocks interact strongly.</li>
+        <li><strong>Continuation and curriculum learning</strong> start from a smoothed cost or easier examples and then move to the real problem. The bet is that the easy solution lies in a good basin of the hard one. Nothing guarantees that.</li>
+        <li><strong>Greedy pretraining</strong> trains one layer at a time to obtain a starting point. Chapter 15 covers it.</li>
+      </ul>
+
+      <h3>Reading a loss curve</h3>
+      <table class="math-table">
+        <thead><tr><th>Symptom</th><th>Likely cause</th><th>First test</th></tr></thead>
+        <tbody>
+          <tr><td>Loss becomes NaN or explodes early</td><td>\(\eta &gt; 2/L\) in a sharp direction</td><td>Divide \(\eta\) by 3; add warm-up</td></tr>
+          <tr><td>Flat from the first step</td><td>Vanishing signal, or a bug</td><td>Print activation and gradient norms per layer; overfit one batch</td></tr>
+          <tr><td>Falls, then plateaus with noise</td><td>Noise floor \(L\eta s^2/B\)</td><td>Lower \(\eta\): the loss should drop within a few hundred steps</td></tr>
+          <tr><td>Long plateau, then a sudden drop</td><td>Saddle, or a slow direction</td><td>Check \(u^\top Hu\) along the recent update</td></tr>
+          <tr><td>Training loss falls, validation loss rises</td><td>Generalisation gap</td><td>Chapter 7. A better optimiser will not fix it</td></tr>
+        </tbody>
+      </table>
+
+      <div class="remark" id="sec-summary">
+        <p class="box-label">Summary</p>
+        <h3>The chapter in five lines</h3>
         <ul>
-          <li>On \(J = \tfrac12(100\theta_1^2 + \theta_2^2)\), find the step sizes \(\eta = 1/50\) and \(\eta = 1/100\) and the multiplier on each axis. Check \(0.99^{230} \approx 0.1\) yourself.</li>
-          <li>State the two Robbins–Monro sums and which one a constant step fails. On a smooth strongly convex problem, the mean squared radius of the noise ball scales with \(\eta\), not to zero.</li>
-          <li>Write the heavy-ball update and the Nesterov lookahead. Unroll the heavy ball into a geometric average of past gradients.</li>
-          <li>Show \(Hv = \frac{d}{d\alpha}\nabla J(\theta + \alpha v)\) at \(\alpha = 0\), and write the batch-normalisation map, including which statistics are frozen at test time. A batch of size 1 has no variance.</li>
+          <li>Curvature caps the step: \(\eta &lt; 2/L\).</li>
+          <li>Conditioning sets the number of steps: proportional to \(\kappa\) for gradient descent and to \(\sqrt\kappa\) for tuned momentum, on a quadratic.</li>
+          <li>Noise sets the floor: proportional to \(\eta/B\).</li>
+          <li>Initialisation keeps the signal at scale 1: \(v = 2/n_{\text{in}}\) for ReLU.</li>
+          <li>Adam rescales coordinates; AdamW keeps weight decay out of that rescaling.</li>
         </ul>
       </div>
 
-      <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 8, <a href="https://www.deeplearningbook.org/contents/optimization.html">deeplearningbook.org/contents/optimization.html</a>.</p>
+      <h2 id="sec-exercises">Exercises</h2>
+      <p>Work each one on paper before you open the solution.</p>
+      <details class="proof" id="ex-rates">
+        <summary><span class="box-label">Exercise 1</span><span class="proof-name">For \(H = \operatorname{diag}(9, 1)\), find the best \(\eta\) for gradient descent, its rate, and the heavy-ball \(\eta\) and \(\rho\).</span></summary>
+        <div class="proof-body"><p>\(\eta^\star = 2/(1+9) = 0.2\), with rate \((9-1)/(9+1) = 0.8\). For momentum \(\sqrt\kappa = 3\), so \(\sqrt\rho = \tfrac{2}{4} = \tfrac12\), \(\rho = \tfrac14\) and \(\eta = 4/(3+1)^2 = \tfrac14\). That \(\eta\) exceeds the gradient-descent limit \(2/9 \approx 0.22\).</p></div>
+      </details>
+      <details class="proof" id="ex-depth">
+        <summary><span class="box-label">Exercise 2</span><span class="proof-name">A 20-layer ReLU network is initialised with \(v = 1/n\). By what factor does the second moment change? What if \(v = 2/n\)?</span></summary>
+        <div class="proof-body"><p>Each layer multiplies it by \(\tfrac12 n v\). With \(v = 1/n\) the total is \(2^{-20} \approx 9.5 \times 10^{-7}\). With \(v = 2/n\) it is \(1\).</p></div>
+      </details>
+      <details class="proof" id="ex-adam">
+        <summary><span class="box-label">Exercise 3</span><span class="proof-name">With \(\varepsilon = 10^{-8}\), what is Adam’s first step when \(g_1 = 1\), and when \(g_1 = 10^{-8}\)?</span></summary>
+        <div class="proof-body"><p>After correction the step is \(\eta\, |g_1|/(|g_1| + \varepsilon)\). For \(g_1 = 1\) this is almost exactly \(\eta\). For \(g_1 = 10^{-8}\) it is \(\eta/2\). Small gradients are where \(\varepsilon\) acts.</p></div>
+      </details>
+      <details class="proof" id="ex-decay">
+        <summary><span class="box-label">Exercise 4</span><span class="proof-name">Two weights equal 1, with constant gradients \(10\) and \(0.1\), and \(\alpha = 0.01\). Compare the decay each receives under Adam with an \(L^2\) penalty and under AdamW.</span></summary>
+        <div class="proof-body"><p>With the penalty inside the gradient, the decay part of the step is \(\eta\alpha/|g + \alpha|\): about \(0.0010\,\eta\) for the first weight and \(0.091\,\eta\) for the second, a factor of 91. AdamW applies \(\eta\alpha = 0.01\,\eta\) to both.</p></div>
+      </details>
+      <details class="proof" id="ex-floor">
+        <summary><span class="box-label">Exercise 5</span><span class="proof-name">Minimise the bound \(\frac{2\Delta}{\eta T} + \frac{L\eta s^2}{B}\) over \(\eta\). How does the result scale with \(T\)?</span></summary>
+        <div class="proof-body"><p>The two terms are equal at the minimum, so \(\eta = \sqrt{2\Delta B/(L s^2 T)}\), and the bound is \(2\sqrt{2\Delta L s^2/(BT)}\). It falls like \(1/\sqrt{T}\), slower than the \(1/T\) of exact gradients. This needs \(T\) large enough that \(\eta \le 1/L\).</p></div>
+      </details>
+
+      <h2 id="sec-reading">Further reading</h2>
+      <ul class="clean">
+        <li>Bottou, Curtis and Nocedal (2018), <em>Optimization Methods for Large-Scale Machine Learning</em>: the stochastic analysis of 8.3 in full.</li>
+        <li>Polyak (1964) and Nesterov (1983): the two forms of momentum.</li>
+        <li>Dauphin et al. (2014): evidence on saddle points in high dimension.</li>
+        <li>Glorot and Bengio (2010); He et al. (2015): the two initialisation scales.</li>
+        <li>Kingma and Ba (2015); Reddi, Kale and Kumar (2018); Loshchilov and Hutter (2019): Adam, a counterexample to its convergence, and AdamW.</li>
+        <li>Ioffe and Szegedy (2015); Ba, Kiros and Hinton (2016): batch and layer normalisation.</li>
+      </ul>
+
+      <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 8, <a href="https://www.deeplearningbook.org/contents/optimization.html">deeplearningbook.org/contents/optimization.html</a>. The five theorems on step length, rates, signal size and scale invariance, AdamW and layer normalisation go beyond that plan.</p>
       <nav class="pager" aria-label="Chapter">
         <a href="ch07.html">← Chapter 7</a>
         <a href="ch09.html">Chapter 9 →</a>

@@ -58,6 +58,7 @@
     <nav class="toc" aria-label="On this page">
       <p>Chapter 10</p>
       <ol>
+        <li><a href="#def-notation">Notation</a></li>
         <li><a href="#sec-unfold">10.1 Unfolding graphs</a></li>
         <li><a href="#sec-rnn">10.2 Recurrent neural networks</a></li>
         <li><a href="#sec-birnn">10.3 Bidirectional RNNs</a></li>
@@ -70,6 +71,9 @@
         <li><a href="#sec-lstm">10.10 Gated RNNs</a></li>
         <li><a href="#sec-opt-long">10.11 Optimisation for long dependencies</a></li>
         <li><a href="#sec-memory">10.12 Explicit memory</a></li>
+        <li><a href="#sec-transformer">10.13 Transformers</a></li>
+        <li><a href="#sec-exercises">Exercises</a></li>
+        <li><a href="#sec-reading">Further reading</a></li>
       </ol>
     </nav>
     <main id="content">
@@ -77,7 +81,25 @@
       <h1>Sequence modelling: recurrent and recursive nets</h1>
       <p class="lede">A sequence has a length one does not want to bake into the parameter count. Recurrence reuses one transition at every time step. The cost of that reuse is a product of Jacobians, and most of this chapter is about keeping a signal alive through that product.</p>
 
+      <div class="note">
+        <p class="box-label">Before and after</p>
+        <p><strong>You need</strong> back-propagation (<a href="ch06.html#proof-backprop">Theorem 6.4</a>), singular values, and the softmax. Section 10.13 also uses residual connections and layer normalisation from Chapter 8.</p>
+        <p><strong>You will be able to</strong> derive the Jacobian product through time, explain what an LSTM cell changes, and write a transformer block with every shape and its cost.</p>
+      </div>
+
+      <div class="definition" id="def-notation">
+        <p class="box-label">Notation</p>
+        <h3>Letters for this chapter</h3>
+        <ul class="clean">
+          <li>\(x^{(t)}\) is the input at time \(t\), and \(h^{(t)}\) is the state. \(T\) is the length of the sequence that was unfolded.</li>
+          <li>\(\theta\) is shared across time. In the vanilla layer, \(W\) multiplies the previous state, \(U\) multiplies the current input, and \(V\) reads the state out.</li>
+          <li>\(c^{(t)}\) is an LSTM cell. \(f^{(t)}\) and \(i^{(t)}\) are the forget and input gates. A gate is a vector of sigmoids, so \(\sigma\) keeps the meaning it has had since Chapter 3.</li>
+          <li>A leak rate is \(\alpha \in (0, 1]\), so a leaky state keeps the fraction \(1 - \alpha\) each step. A gradient clip threshold is \(\tau\). In section 10.13, \(n\) is the number of tokens, \(d\) the model width, and \(d_k\) the width of a query or key.</li>
+        </ul>
+      </div>
+
       <h2 id="sec-unfold"><span class="sec-num">10.1</span> Unfolding computational graphs</h2>
+      <p class="question">Why does one shared transition become a feedforward graph as deep as the sequence?</p>
       <p>A dynamical system \(h^{(t)} = f(h^{(t-1)}, x^{(t)}; \theta)\) uses the same \(\theta\) at every \(t\). Unfolding writes a separate copy of \(f\) for each time, with the copies tied. The unfolded graph is an ordinary feedforward graph, often very deep, and back-propagation on it is ordinary back-propagation through a long chain. The depth is the sequence length. That is why a recurrence is both a compact parameterisation and an optimisation problem whose depth one does not choose.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 170" role="img" aria-label="One shared transition copied at each time, with an input entering every copy">
@@ -117,15 +139,21 @@
       </div>
 
       <h2 id="sec-rnn"><span class="sec-num">10.2</span> Recurrent neural networks</h2>
+      <p class="question">What is added when a shared matrix is differentiated through time, and what product does the state gradient still have to cross?</p>
       <p>The vanilla recurrent layer is an affine function of the previous state and the current input, passed through a nonlinearity:</p>
       \[
         h^{(t)} = g\big(W h^{(t-1)} + U x^{(t)} + b\big), \qquad o^{(t)} = V h^{(t)} + c.
       \]
       <p>The output \(o^{(t)}\) is turned into a distribution over tokens by a softmax when the task is to predict the next symbol. Teacher forcing feeds the ground-truth symbol as \(x^{(t)}\) during training, and feeds the model’s own sample at test time. The two regimes differ. A model trained only on the true prefix can be brittle on its own mistakes, because those prefixes were never the inputs it was trained to continue.</p>
+      <div class="theorem" id="thm-bptt">
+        <p class="box-label">Theorem 10.1</p>
+        <h3>Back-propagation through time multiplies one Jacobian per step</h3>
+        <p>Let \(z^{(t)} = W h^{(t-1)} + U x^{(t)} + b\) and \(h^{(t)} = g(z^{(t)})\), and let a scalar loss \(L^{(T)}\) depend on the network only through \(h^{(T)}\).</p>
+      </div>
       <details class="proof" id="proof-bptt">
         <summary>
           <span class="box-label">Proof 10.1</span>
-          <span class="proof-name">Back-propagation through time multiplies one Jacobian per step</span>
+          <span class="proof-name">Chain rule through the states, then add over the tied copies</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -133,7 +161,6 @@
             <a rel="used-by" href="#proof-vanish">vanishing and exploding products</a>
           </p>
         </div>
-        <p>Let \(z^{(t)} = W h^{(t-1)} + U x^{(t)} + b\) and \(h^{(t)} = g(z^{(t)})\), and let a scalar loss \(L^{(T)}\) depend on the network only through \(h^{(T)}\).</p>
         <ol class="steps">
           <li>The chain rule through the states gives \(\nabla_{h^{(t)}} L^{(T)} = \big(\partial h^{(t+1)} / \partial h^{(t)}\big)^\top \nabla_{h^{(t+1)}} L^{(T)}\), and unfolding from \(T\) back to \(t\) produces the product \(\nabla_{h^{(t)}} L^{(T)} = \Big(\prod_{k=t}^{T-1} \partial h^{(k+1)} / \partial h^{(k)}\Big)^\top \nabla_{h^{(T)}} L^{(T)}\).</li>
           <li>Each factor \(\partial h^{(k+1)} / \partial h^{(k)} = \operatorname{diag}\big(g'(z^{(k+1)})\big)\, W\). For a rectifier, the diagonal is a mask of zeros and ones. For a tanh unit, every diagonal entry lies in \((0, 1]\).</li>
@@ -171,6 +198,7 @@
       <p>Many-to-one is a label for a whole recording or a whole sentence. One-to-many starts from a class, or from an encoder state, and emits a sequence whose each step is conditioned on what has already been emitted. Many-to-many scores an aligned target at every time, as in a framewise tag. When the input length and the output length are different numbers, the aligned picture is the wrong graph, and the encoder–decoder below is the one that fits. Teacher forcing belongs to any of these that consume their own previous output: the training input is the true previous token, and the test input is the token the model just produced. A loss that looks excellent under the true prefix can collapse as soon as one early mistake puts the recurrence on a prefix it never trained on.</p>
 
       <h2 id="sec-birnn"><span class="sec-num">10.3</span> Bidirectional RNNs</h2>
+      <p class="question">When is a label allowed to depend on the future, and when is that dependence illegal?</p>
       <p>A forward recurrence at time \(t\) has seen \(x^{(1)}, \ldots, x^{(t)}\). Many labelling tasks — a phoneme given the whole utterance, a tag given the whole sentence — are allowed to see the future. A backward recurrence runs the same kind of transition from the end of the sequence toward the start. The prediction at \(t\) reads both states. The two directions do not share the job of causality. A bidirectional net is the wrong model for a system that must act before the sequence ends. It is the natural model for an annotation of a complete sequence.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 150" role="img" aria-label="A forward chain and a backward chain meet at each label">
@@ -207,9 +235,10 @@
         </svg>
         <figcaption>Each label at time \(t\) may read the forward state, which has seen the past, and the backward state, which has seen the future. A system that must act at \(t\) does not have the lower chain.</figcaption>
       </figure>
-      <p>The two recurrent matrices are different parameters. Tying them would force the same dynamics to run against the sequence and with it, which is a stronger assumption than “the future is informative.” The output at \(t\) is usually an affine map of the concatenation of the two states, then a softmax. Training is ordinary back-propagation through time on each direction, and the two products in Proof 10.1 do not mix: a forward state is never a parent of a backward state. They meet only at the loss.</p>
+      <p>The two recurrent matrices are different parameters. Tying them would force the same dynamics to run against the sequence and with it, which is a stronger assumption than “the future is informative.” The output at \(t\) is usually an affine map of the concatenation of the two states, then a softmax. Training is ordinary back-propagation through time on each direction, and the two products in <a href="#proof-bptt">Theorem 10.1</a> do not mix: a forward state is never a parent of a backward state. They meet only at the loss.</p>
 
       <h2 id="sec-encdec"><span class="sec-num">10.4</span> Encoder–decoder sequence-to-sequence architectures</h2>
+      <p class="question">How does a source token reach a target token when the two sequences have different lengths?</p>
       <p>Translation and other sequence-to-sequence tasks have an input length and an output length that differ, with no natural alignment given in advance. An encoder recurrence reads the input and compresses it into a state. A decoder recurrence starts from that state and produces the output one token at a time, each token conditioned on the tokens already produced and on the encoder state. The whole system is one computational graph, trained by the sum of token log-likelihoods.</p>
       <p>A single fixed vector between encoder and decoder is a narrow bottleneck. Attention, in the form that became standard just as this architecture settled, lets the decoder weight every encoder state at every output step, instead of rereading one vector. The weighting is a softmax over scores between the decoder state and the encoder states. It is a learned, differentiable alignment. The training loss does not change. The path by which a source token reaches a target token gets shorter than “through one vector at the end of the encoder.”</p>
       <figure class="diagram">
@@ -238,6 +267,7 @@
       <p>Write the encoder states \(h^{(1)}, \ldots, h^{(S)}\) and the decoder state \(s^{(t)}\) before emitting the \(t\)-th target token. A score \(a(s^{(t)}, h^{(s)})\) is a small network or a dot product. The weights are \(\alpha^{(t)} = \operatorname{softmax}(a(s^{(t)}, h^{(1)}), \ldots, a(s^{(t)}, h^{(S)}))\), and the context is \(\sum_s \alpha^{(t)}_s h^{(s)}\). The decoder then reads the context together with \(s^{(t)}\). The softmax is the same map as in Chapter 6, so the weights are positive and sum to one, and the gradient of a target log-likelihood flows back to every encoder state that received weight. Alignment is not a separate latent to be summed over. It is this set of weights, recomputed at every output step.</p>
 
       <h2 id="sec-deep-rnn"><span class="sec-num">10.5</span> Deep recurrent networks</h2>
+      <p class="question">Which product does a stack add on top of the product through time?</p>
       <p>One transition can be a deep feedforward map, or several recurrent layers can be stacked, each taking the previous layer’s state sequence as its input sequence. Depth in the stack is a different axis from depth through time. The stack builds a hierarchy of timescales when the upper layers move more slowly, and it is ordinary depth when each layer is updated every step. The gradient must cross both axes. Skipping a state forward in time, or reading a lower layer directly from a higher one, is the recurrent version of a skip connection.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 130" role="img" aria-label="Three recurrent layers. Time runs to the right. Depth runs upward.">
@@ -259,9 +289,10 @@
         </svg>
         <figcaption>A loss at the top right depends on a product along time and a product up the stack. A skip from the bottom layer to the output removes some of the vertical factors and none of the horizontal ones.</figcaption>
       </figure>
-      <p>Stacking is not the same as making the transition \(f\) a deep feedforward net inside one layer. In the second design there is one state sequence, and the depth is inside the map from \((h^{(t-1)}, x^{(t)})\) to \(h^{(t)}\). The hidden units of that map are not carried forward; only \(h^{(t)}\) is. In a stack, each layer has its own state and its own recurrent matrix, and layer \(\ell\) at time \(t\) reads layer \(\ell\) at time \(t-1\) and layer \(\ell-1\) at time \(t\). The upper layer can be updated every \(k\) steps rather than every step, which is a cheap way to give it a slower clock. The gradient into an early time then has a path of length about \(T/k\) through the slow layer and a path of length \(T\) through the fast one. Gating still matters on both, for the reason in Proof 10.2.</p>
+      <p>Stacking is not the same as making the transition \(f\) a deep feedforward net inside one layer. In the second design there is one state sequence, and the depth is inside the map from \((h^{(t-1)}, x^{(t)})\) to \(h^{(t)}\). The hidden units of that map are not carried forward; only \(h^{(t)}\) is. In a stack, each layer has its own state and its own recurrent matrix, and layer \(\ell\) at time \(t\) reads layer \(\ell\) at time \(t-1\) and layer \(\ell-1\) at time \(t\). The upper layer can be updated every \(k\) steps rather than every step, which is a cheap way to give it a slower clock. The gradient into an early time then has a path of length about \(T/k\) through the slow layer and a path of length \(T\) through the fast one. Gating still matters on both, for the reason in <a href="#proof-vanish">Theorem 10.2</a>.</p>
 
       <h2 id="sec-recursive"><span class="sec-num">10.6</span> Recursive neural networks</h2>
+      <p class="question">When does a tree shorten the longest path, and which pairs does the tree refuse to bring closer?</p>
       <p>A recursive network applies a shared transition on a tree rather than on a chain. A node’s state is a function of its children’s states. Unfolding follows the tree. The same transition that a recurrent net applies to a left-to-right chain is applied to subject and object, or to the two halves of a scene. The tree has to come from somewhere: a parser, a fixed balanced tree, or a latent tree inside the model. A chain is the special case of a tree in which every node has one child. The long-dependency problem does not vanish. A balanced tree shortens the longest path from \(O(T)\) to \(O(\log T)\), which is the computational reason to prefer a tree when the data have one.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 160" role="img" aria-label="Four leaves in a chain have a path of length three. The same leaves in a balanced tree have a path of length two.">
@@ -292,16 +323,25 @@
           </g>
           <text x="474" y="150" text-anchor="middle" font-size="13">2 edges</text>
         </svg>
-        <figcaption>The product in Proof 10.1 has one factor per edge from a leaf to the loss. On the chain the first leaf crosses three edges. On the balanced tree every leaf crosses two. The tree has to be known, or inferred, before this saving exists.</figcaption>
+        <figcaption>The product in <a href="#proof-bptt">Theorem 10.1</a> has one factor per edge from a leaf to the loss. On the chain the first leaf crosses three edges. On the balanced tree every leaf crosses two. The tree has to be known, or inferred, before this saving exists.</figcaption>
       </figure>
       <p>The saving is real only for the pairs the tree places near each other. A balanced binary tree on a sentence puts the first and last words \(\lceil \log_2 T \rceil\) compositions apart, whether or not those two words were the dependent pair. A linguistic tree shortens the subject–verb path and can lengthen a path the grammar treats as remote. Choosing the tree is choosing which long products one is willing to keep. A latent tree, inferred inside the model, moves that choice into the parameters and into an inference problem of the kind Chapter 19 studies.</p>
 
       <h2 id="sec-long"><span class="sec-num">10.7</span> The challenge of long-term dependencies</h2>
-      <p>A dependency between \(x^{(t)}\) and a loss at time \(T\), with \(T \gg t\), is carried by the product in Proof 10.1. Products of many matrices tend to grow or shrink exponentially. The informal version — “gradients vanish or explode” — is a spectral statement.</p>
+      <p class="question">Why does a dependency across many steps decay or explode, even when every single step looks harmless?</p>
+      <p>A dependency between \(x^{(t)}\) and a loss at time \(T\), with \(T \gg t\), is carried by the product in <a href="#proof-bptt">Theorem 10.1</a>. Products of many matrices tend to grow or shrink exponentially. The informal version — “gradients vanish or explode” — is a spectral statement.</p>
+      <div class="theorem" id="thm-vanish">
+        <p class="box-label">Theorem 10.2</p>
+        <h3>Repeated Jacobians shrink or grow exponentially</h3>
+        <p><strong>General bound.</strong> If \(|g'| \le \gamma\) and \(W\) has largest singular value \(\sigma_1\), then</p>
+        \[ \Big\lVert \frac{\partial h^{(T)}}{\partial h^{(t)}} \Big\rVert_2 \le (\gamma\sigma_1)^{T-t}. \]
+        <p>If \(\gamma\sigma_1 &lt; 1\), gradients must vanish.</p>
+        <p><strong>Exact linear case.</strong> For \(h^{(t)} = Wh^{(t-1)}\) with \(W = Q\Lambda Q^\top\) symmetric, the component along \(q_i\) is multiplied by \(\lambda_i^{T-t}\).</p>
+      </div>
       <details class="proof" id="proof-vanish">
         <summary>
           <span class="box-label">Proof 10.2</span>
-          <span class="proof-name">A linear recurrence multiplies errors by \(\lambda^{T-t}\)</span>
+          <span class="proof-name">The norm of a product is at most the product of norms</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -313,21 +353,37 @@
             <a rel="used-by" href="#proof-lstm-additive">why a gated cell adds instead of multiplies</a>
           </p>
         </div>
-        <p>Ignore the input and the nonlinearity for a step, and take \(h^{(t)} = W h^{(t-1)}\) with \(W\) symmetric, so the <a href="ch02.html#proof-spectral">spectral theorem</a> supplies \(W = Q \Lambda Q^\top\).</p>
         <ol class="steps">
-          <li>Then \(h^{(T)} = W^{T-t} h^{(t)} = Q \Lambda^{T-t} Q^\top h^{(t)}\). In the eigenbasis, coordinate \(i\) is multiplied by \(\lambda_i^{T-t}\).</li>
-          <li>If every \(|\lambda_i| &lt; 1\), every coordinate of the influence of \(h^{(t)}\) on \(h^{(T)}\) decays exponentially in the gap \(T - t\). If some \(|\lambda_i| &gt; 1\), that coordinate grows exponentially and the forward state overflows unless the inputs are tiny.</li>
-          <li>By <a href="#proof-bptt">Proof 10.1</a> the backward factor is the same product, transposed. The gradient of a late loss with respect to an early state decays or explodes with the same rates. A nonlinearity with derivative bounded by a number \(\gamma\) multiplies the rate by at most \(\gamma\) at each step, which makes vanishing more likely for a sigmoid or a tanh and does not remove the exponential.</li>
-          <li>Keeping all \(|\lambda_i|\) near 1 is a knife-edge. Orthogonal \(W\) has \(|\lambda_i| = 1\) and preserves norms in the linear case. A tanh wrapped around an orthogonal map still multiplies by \(\tanh' \le 1\), so the product vanishes as soon as the units leave the linear region of the tanh. Spectral control of \(W\) is not, by itself, a solution for a saturating recurrence.</li>
+          <li>By <a href="#proof-bptt">Theorem 10.1</a> the Jacobian is a product of \(T - t\) factors \(\operatorname{diag}(g'(z^{(k)}))\,W\).</li>
+          <li>The operator norm of a product is at most the product of the norms. The diagonal factor has norm at most \(\gamma\), and \(\lVert W \rVert_2 = \sigma_1\) by <a href="ch02.html#proof-svd">Theorem 2.5</a>. This gives the bound.</li>
+          <li>In the linear symmetric case, \(W^{T-t} = Q\Lambda^{T-t}Q^\top\), so each eigendirection is scaled by \(\lambda_i^{T-t}\). It decays if \(|\lambda_i| &lt; 1\) and grows if \(|\lambda_i| &gt; 1\).</li>
+          <li>The bound is one-sided. \(\gamma\sigma_1 &gt; 1\) <em>allows</em> explosion and does not force it. For tanh, \(\gamma = 1\), and the actual slopes are below 1 away from zero. So even an orthogonal \(W\), with \(\sigma_1 = 1\), loses gradient once units leave the linear region.</li>
         </ol>
         </div>
       </details>
 
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>The same factor, many times</h3>
+        <p>A scalar recurrence multiplies the gradient by \(\lambda\) at every step.</p>
+        <table class="math-table">
+          <thead><tr><th>Steps</th><th>\(\lambda = 0.5\)</th><th>\(\lambda = 0.9\)</th><th>\(\lambda = 1\)</th><th>\(\lambda = 1.5\)</th></tr></thead>
+          <tbody>
+            <tr><td>10</td><td>\(9.8\times10^{-4}\)</td><td>\(0.35\)</td><td>\(1\)</td><td>\(58\)</td></tr>
+            <tr><td>20</td><td>\(9.5\times10^{-7}\)</td><td>\(0.12\)</td><td>\(1\)</td><td>\(3{,}325\)</td></tr>
+            <tr><td>40</td><td>\(9.1\times10^{-13}\)</td><td>\(0.015\)</td><td>\(1\)</td><td>\(1.1\times10^{7}\)</td></tr>
+          </tbody>
+        </table>
+        <p>No single step looks dangerous. In half precision, whose smallest positive number is about \(6\times10^{-8}\), the first column becomes zero at 25 steps.</p>
+      </div>
+
       <h2 id="sec-echo"><span class="sec-num">10.8</span> Echo state networks</h2>
+      <p class="question">What is gained by refusing to train the recurrent matrix, and what can the readout never invent?</p>
       <p>An echo state network draws the recurrent matrix at random, scales it so that the spectral radius sits near the stable side of 1, and trains only the map from the state trajectory to the target. The random recurrence is a dynamical system with a fading memory. Fitting the readout is a linear regression, the problem Chapter 4 solved in closed form. The restriction is the point: one gives up on learning the transition, and in exchange one never back-propagates through the product. The reservoir has to be large, because its features were not chosen for the task. When the task needs a transition the random draw does not contain, no readout can invent it.</p>
-      <p>The echo-state condition is what makes the reservoir a feature map rather than a chaotic system of its own. For a contraction, two trajectories driven by the same input and started from different \(h^{(0)}\) forget their initial conditions, so the state at time \(t\) is a function of the recent input. Scaling \(W\) to spectral radius \(\rho < 1\) is a convenient sufficient control in the linear case, and only a heuristic once a tanh wraps the recurrence. The readout \(o^{(t)} = V h^{(t)}\) is then fit by least squares against the target, often with a ridge penalty because \(h^{(t)}\) is high-dimensional and collinear. The normal equations of Chapter 4 apply with the reservoir states as the design matrix. No gradient enters \(W\). If the best linear readout still cannot track the target, the missing function is in the reservoir, and drawing a larger random \(W\) is a gamble that the required feature is somewhere in a bigger random basis. It is not a search for that feature.</p>
+      <p>The echo-state condition is what makes the reservoir a feature map rather than a chaotic system of its own. For a contraction, two trajectories driven by the same input and started from different \(h^{(0)}\) forget their initial conditions, so the state at time \(t\) is a function of the recent input. Scaling \(W\) to spectral radius \(\rho < 1\) guarantees forgetting in the linear case, and is only a heuristic for a tanh network. A sufficient condition there is that the largest singular value of \(W\) is below 1. The readout \(o^{(t)} = V h^{(t)}\) is then fit by least squares against the target, often with a ridge penalty because \(h^{(t)}\) is high-dimensional and collinear. The normal equations of Chapter 4 apply with the reservoir states as the design matrix. No gradient enters \(W\). If the best linear readout still cannot track the target, the missing function is in the reservoir, and drawing a larger random \(W\) is a gamble that the required feature is somewhere in a bigger random basis. It is not a search for that feature.</p>
 
       <h2 id="sec-leaky"><span class="sec-num">10.9</span> Leaky units and other strategies for multiple time scales</h2>
+      <p class="question">How does a fixed leak choose a timescale, and why can the data not retune that choice at the step where it matters?</p>
       <p>A leaky unit mixes the new candidate state with the old one, \(h^{(t)} = (1 - \alpha) h^{(t-1)} + \alpha\, \tilde h^{(t)}\), with \(\alpha \in (0, 1]\) fixed or learned. The linearised memory of a past input decays as \((1-\alpha)^{T-t}\) rather than as a wild product of data-dependent Jacobians. Choosing \(\alpha\) chooses a timescale. Several groups of units with different leak rates give the model several timescales without a deep stack. Skip connections through time — adding \(h^{(t-d)}\) into the update at \(t\), for a delay \(d\) — are the same idea in discrete form. They shorten some paths and leave the one-step path in place.</p>
       <div class="example">
         <p class="box-label">Example</p>
@@ -336,6 +392,7 @@
       </div>
 
       <h2 id="sec-lstm"><span class="sec-num">10.10</span> The long short-term memory and other gated RNNs</h2>
+      <p class="question">Which path through the cell has derivative 1 for as long as the forget gate stays open?</p>
       <p>A gate is a sigmoid vector, depending on the current input and the previous state, multiplied elementwise onto a path in the transition. The long short-term memory cell keeps a state \(c^{(t)}\) that is not passed through a squashing nonlinearity. A forget gate scales the old cell, an input gate scales a candidate update, and an output gate scales what is exposed as the hidden state.</p>
       \[
         c^{(t)} = f^{(t)} \odot c^{(t-1)} + i^{(t)} \odot \tilde c^{(t)}.
@@ -356,10 +413,17 @@
         </svg>
         <figcaption>With the forget gate open and the input gate shut, the cell is copied. The derivative along that path is 1, not a fresh factor of the recurrent matrix.</figcaption>
       </figure>
+      <div class="theorem" id="thm-lstm-additive">
+        <p class="box-label">Theorem 10.3</p>
+        <h3>An open forget gate carries the cell state by addition, not by \(W^{T-t}\)</h3>
+        <p>Treat the gates as constants. Along the cell path,</p>
+        \[ \frac{\partial c^{(T)}}{\partial c^{(t)}} = \operatorname{diag}\Big(\prod_{k=t+1}^{T} f^{(k)}\Big). \]
+        <p>With the forget gate at 1, this is the identity. The recurrent matrix \(W\) does not appear.</p>
+      </div>
       <details class="proof" id="proof-lstm-additive">
         <summary>
           <span class="box-label">Proof 10.3</span>
-          <span class="proof-name">An open forget gate carries the cell state by addition, not by \(W^{T-t}\)</span>
+          <span class="proof-name">Differentiate the cell update</span>
         </summary>
         <div class="proof-body">
         <div class="proof-links">
@@ -368,16 +432,22 @@
           </p>
         </div>
         <ol class="steps">
-          <li>Suppose the forget gate is the constant vector \(1\) and the input gate is the constant vector \(0\) over a stretch of time. The update collapses to \(c^{(T)} = c^{(t)}\). The Jacobian \(\partial c^{(T)} / \partial c^{(t)}\) is the identity, not \(W^{T-t}\).</li>
-          <li><a href="#proof-vanish">Proof 10.2</a> needed a product of the recurrent matrix to move information, and that product is what vanished. The cell path moves information by copying. The derivative along that path is 1 for as long as the forget gate stays open.</li>
-          <li>When the forget gate is a constant \(\phi \in (0, 1)\), the cell is multiplied by \(\phi\) each step and the memory decays as a leaky unit, at a rate the gate can learn. A gate near 0 erases the cell in one step. The gates themselves are functions of the data, so this identity is the special case that explains the path. It is not a claim that training sets the gates to these constants.</li>
+          <li>Differentiate \(c^{(k)} = f^{(k)} \odot c^{(k-1)} + i^{(k)} \odot \tilde c^{(k)}\) in \(c^{(k-1)}\), holding the gates and candidate fixed: the result is \(\operatorname{diag}(f^{(k)})\). Multiplying over the steps gives the product in the statement. If every \(f^{(k)} = 1\), it is the identity.</li>
+          <li><a href="#proof-vanish">Theorem 10.2</a> needed a product of the recurrent matrix to move information, and that product is what vanished. The cell path moves information by copying. The derivative along that path is 1 for as long as the forget gate stays open.</li>
+          <li>If the forget gate is a constant \(\phi \in (0, 1)\), memory decays as \(\phi^{T-t}\). At \(\phi = 0.99\), 37% survives 100 steps. This is why forget-gate biases are usually initialised to a positive value, so that the gate starts open. In a real LSTM the gates also depend on \(h^{(k-1)}\), which adds further paths to the gradient that do contain weight matrices.</li>
           <li>A gated recurrent unit folds the cell and the hidden state together and uses an update gate in the same additive role. The algebra that matters is the same: a path whose derivative does not contain a fresh factor of \(W\) at every time.</li>
         </ol>
         </div>
       </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>A cell that is copied, and a cell that leaks</h3>
+        <p>Start from \(c^{(0)} = 5\). With forget gate \(1\) and input gate \(0\), the update is \(c^{(t)} = c^{(t-1)}\), so \(c^{(10)} = 5\) and the Jacobian across those ten steps is \(1\). The vanilla factor \(1/1024\) from the previous section does not appear. With forget gate \(\tfrac12\) and input gate \(0\), \(c^{(t)} = \tfrac12 c^{(t-1)}\), so \(c^{(3)} = 5/8\). The gate has chosen the leak. A forget gate that sits at \(0\) for one step sets the cell to whatever the input gate adds, and the past is gone. The identity explains the path. It does not say that training will leave the forget gate open.</p>
+      </div>
       <p>Gates do not make long dependencies free. A forget gate that learns to sit near zero still erases the past, and a loss that can be reduced using only recent tokens will happily do that. What the cell removes is the structural bias toward exponential decay that a vanilla recurrence has even when the loss wants a long memory.</p>
 
       <h2 id="sec-opt-long"><span class="sec-num">10.11</span> Optimisation for long-term dependencies</h2>
+      <p class="question">Which failure does clipping stop, and which failure is already zero before the clip can see it?</p>
       <p>Clipping the gradient holds the exploding side of Proof 10.2 at bay: if \(\lVert g \rVert\) exceeds a threshold, replace \(g\) by \(\tau g / \lVert g \rVert\). The direction of a useful large signal is kept; the step length is not allowed to throw the parameters into overflow. Clipping does nothing for a vanished gradient, which is already numerically zero. Regularising the singular values of the transition, initialising \(W\) as orthogonal, and preferring gated cells are attempts on the vanishing side. Truncated back-propagation through time stops the product after a fixed number of steps. It makes the update cheaper and biased: dependencies longer than the truncation do not contribute to the gradient, even if the forward state still carries them.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 140" role="img" aria-label="A gradient longer than the threshold is rescaled onto the circle. Its direction is unchanged.">
@@ -386,18 +456,24 @@
           <line class="accent" x1="200" y1="74" x2="236" y2="56" stroke-width="2.2"/>
           <text x="300" y="24" font-size="13">raw gradient</text>
           <text x="248" y="64" font-size="13">clipped</text>
-          <text x="420" y="78" font-size="14">same direction, length \(\tau\)</text>
+          <text x="420" y="78" font-size="14">same direction, length τ</text>
         </svg>
         <figcaption>Clipping replaces \(g\) by \(\tau g / \lVert g \rVert\) when \(\lVert g \rVert &gt; \tau\). A short gradient is left alone. A gradient that has already underflowed to zero is still zero after the rescaling.</figcaption>
       </figure>
       <div class="example">
         <p class="box-label">Example</p>
-        <h3>A product that overflows, and a window that forgets</h3>
-        <p>Take a scalar recurrence \(h^{(t)} = 1.5\, h^{(t-1)}\) and a loss on \(h^{(40)}\). The factor \(1.5^{40}\) is about \(1.1 \times 10^{7}\). A unit gradient at the loss arrives at the first state already large enough to kick a learning rate of \(10^{-3}\) into a nonsense step. Clipping at \(\tau = 1\) keeps that direction and throws away the magnitude. The same recurrence with multiplier \(0.5\) delivers \(0.5^{40} \approx 9 \times 10^{-13}\), which is zero in single precision long before the clip could notice. Truncation at 20 steps would also have reported zero for the early state, and it would have reported zero even in the exploding case, because the early factors were never multiplied in. Truncation is a modelling choice about which dependencies count. Clipping is a numerical guard on the ones that were counted.</p>
+        <h3>Clipping and truncation do different things</h3>
+        <p>Use the 40-step column of the earlier table, with learning rate \(10^{-3}\).</p>
+        <ul class="clean">
+          <li><strong>Exploding, \(\lambda = 1.5\).</strong> The gradient is about \(10^7\), so an unclipped step has length \(10^4\). Clipping at \(\tau = 1\) keeps the direction and limits the step to \(10^{-3}\).</li>
+          <li><strong>Vanishing, \(\lambda = 0.5\).</strong> The gradient is about \(10^{-12}\). Single precision can represent it, but it is negligible beside the gradients from nearby steps, which are of order 1. Clipping changes nothing.</li>
+          <li><strong>Truncating at 20 steps.</strong> The early state receives no gradient in either case. Truncation decides which dependencies count, while clipping only limits the size of the ones that do.</li>
+        </ul>
       </div>
 
       <h2 id="sec-memory"><span class="sec-num">10.12</span> Explicit memory</h2>
-      <p>A gated cell is a memory of fixed size, mixed into the state at every step. An explicit memory is an array the network reads and writes through an attention-like weighting, as in the encoder–decoder alignment. The array can be larger than the state, and a write can leave an entry untouched for a long time, which is a forget gate applied to a chosen slot rather than to the whole state. Neural Turing machines and memory networks are this pattern: a controller recurrence, a content-addressed store, and a differentiable read and write so that the log-likelihood still provides a gradient. The store is an architectural answer to the product in Proof 10.1. Information that sits in a slot and is not multiplied by \(W\) every step does not have to survive that product.</p>
+      <p class="question">What can sit still for many steps without being multiplied by the recurrent matrix on every one of them?</p>
+      <p>A gated cell is a memory of fixed size, mixed into the state at every step. An explicit memory is an array the network reads and writes through an attention-like weighting, as in the encoder–decoder alignment. The array can be larger than the state, and a write can leave an entry untouched for a long time, which is a forget gate applied to a chosen slot rather than to the whole state. Neural Turing machines and memory networks are this pattern: a controller recurrence, a content-addressed store, and a differentiable read and write so that the log-likelihood still provides a gradient. The store is an architectural answer to the product in <a href="#proof-bptt">Theorem 10.1</a>. Information that sits in a slot and is not multiplied by \(W\) every step does not have to survive that product.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 130" role="img" aria-label="A small controller reads and writes a larger array of slots. Untouched slots stay as they were.">
           <rect class="fill-soft accent" x="36" y="44" width="120" height="40" rx="8" stroke-width="1.5"/>
@@ -420,16 +496,173 @@
       </figure>
       <p>A read is a weighted sum of slots, with weights from a content score (similarity of a query to each slot) or from a location the controller names. A write is an erase followed by an add, each gated by the same kind of weighting. Because the weighting is a softmax, the whole read and write is differentiable, and the loss on the controller’s output trains the addressing. The practical failure is an addressing distribution that collapses onto one slot and never learns to keep a second piece of information, or a write that erases the slot it just needed. The architecture removes the product \(W^{T-t}\). It does not remove the need for the loss to care about the long dependency.</p>
 
-      <div class="remark">
-        <p class="box-label">Closed book</p>
-        <h3>Redo these without the page</h3>
-        <ul>
-          <li>Write the gradient through a linear recurrence as a product of Jacobians, and replace that product by \(\lambda^{T-t}\) when each Jacobian is multiplication by \(\lambda\). Compare \(1.5^{40}\) with \(0.5^{40}\).</li>
-          <li>For a leak \(\alpha\), compute \(\alpha^{20}\) at \(0.5\), \(0.95\), and \(0.995\). A gate that is merely “close to one” is not a gate that remembers.</li>
-          <li>Show that a forget gate held at \(1\) adds the cell state instead of multiplying it, which is why the product in Proof 10.2 no longer forces the early gradient to vanish.</li>
-          <li>Teacher forcing trains on the true prefix and tests on the model’s own tokens. Name the prefix training never saw, and why a low loss under the true prefix need not survive the first mistake.</li>
+      <h2 id="sec-transformer"><span class="sec-num">10.13</span> Self-attention and the transformer</h2>
+      <p class="question">How can every token reach every other token in one step, and what does that cost?</p>
+      <p>A recurrence passes information one step at a time, so a signal from \(n\) tokens back crosses \(n\) Jacobians, and the steps cannot run in parallel. <strong>Self-attention</strong> connects every pair of tokens directly. The path length becomes 1, and all positions are computed at once.</p>
+      <h3>Scaled dot-product attention</h3>
+      <p>Stack the \(n\) token vectors as rows of \(X \in \mathbb{R}^{n\times d}\). Three learned matrices produce queries, keys and values:</p>
+      \[ Q = XW_Q, \quad K = XW_K, \quad V = XW_V, \]
+      \[ W_Q, W_K \in \mathbb{R}^{d\times d_k},\; W_V \in \mathbb{R}^{d\times d_v}. \]
+      <div class="definition" id="def-attention">
+        <p class="box-label">Definition</p>
+        <h3>Self-attention</h3>
+        \[ \operatorname{Attn}(X) = A\,V, \qquad A = \operatorname{softmax}\Big(\frac{QK^\top}{\sqrt{d_k}}\Big), \]
+        <p>with the softmax applied to each row. Row \(i\) in full:</p>
+        \[ A_{ij} = \frac{\exp(q_i^\top k_j/\sqrt{d_k})}{\sum_{l=1}^n \exp(q_i^\top k_l/\sqrt{d_k})}, \qquad \text{output}_i = \sum_{j=1}^n A_{ij}\,v_j. \]
+        <p>Token \(i\) asks a question \(q_i\), compares it with each key \(k_j\), and returns a weighted average of the values \(v_j\).</p>
+      </div>
+      <div class="theorem" id="thm-attention-scale">
+        <p class="box-label">Theorem 10.4</p>
+        <h3>Why divide by \(\sqrt{d_k}\)</h3>
+        <p>If the entries of \(q\) and \(k\) are independent with mean 0 and variance 1, then</p>
+        \[ \mathbb{E}[q^\top k] = 0, \qquad \operatorname{Var}(q^\top k) = d_k. \]
+        <p>Dividing by \(\sqrt{d_k}\) keeps the scores at variance 1 for every width.</p>
+      </div>
+      <details class="proof" id="proof-attention-scale">
+        <summary>
+          <span class="box-label">Proof 10.4</span>
+          <span class="proof-name">Variances of independent products add</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">Uses</span>
+            <a rel="uses" href="ch03.html#proof-variance">variance identity</a>
+            <a rel="uses" href="ch06.html#proof-softmax-grad">the softmax Jacobian</a>
+          </p>
+          <p><span class="link-label">See</span>
+            <a rel="see" href="ch08.html#proof-xavier">initial weight scale</a>
+          </p>
+        </div>
+        <ol class="steps">
+          <li>\(q^\top k = \sum_{i=1}^{d_k}q_ik_i\). By independence each term has mean \(\mathbb{E}[q_i]\,\mathbb{E}[k_i] = 0\).</li>
+          <li>Its variance is \(\mathbb{E}[q_i^2k_i^2] = \mathbb{E}[q_i^2]\,\mathbb{E}[k_i^2] = 1\). The terms are uncorrelated, so the variances add to \(d_k\).</li>
+          <li>This matters because of the softmax Jacobian, \(\operatorname{diag}(a) - aa^\top\). If the scores are large, \(a\) is nearly one-hot and this matrix is nearly zero. With \(d_k = 512\), unscaled scores have standard deviation about 23, so attention would start saturated and learn slowly.</li>
+        </ol>
+        </div>
+      </details>
+      <div class="example">
+        <p class="box-label">Example</p>
+        <h3>Three tokens by hand</h3>
+        <p>Take \(d_k = 1\), so no scaling is needed. Let the first token’s query be \(q_1 = 1\), the keys \((0, 1, 2)\), and the values \((10, 20, 30)\).</p>
+        <ul class="clean">
+          <li><strong>Scores:</strong> \((0, 1, 2)\). <strong>Exponentials:</strong> \((1, 2.718, 7.389)\), with sum \(11.107\).</li>
+          <li><strong>Weights:</strong> \((0.090, 0.245, 0.665)\).</li>
+          <li><strong>Output:</strong> \(0.9 + 4.9 + 20.0 = 25.8\).</li>
+        </ul>
+        <p>With a causal mask, the first token may see only itself. Its weights are \((1, 0, 0)\) and its output is \(10\).</p>
+      </div>
+      <h3>Masking, heads and positions</h3>
+      <p><strong>Causal mask.</strong> A language model predicts token \(t+1\) from tokens \(1, \dots, t\). Set the score \(S_{ij} = -\infty\) for \(j &gt; i\) before the softmax, which makes those weights exactly zero. One forward pass then yields a valid prediction at every position, so a sequence of length \(n\) gives \(n\) training examples.</p>
+      <p><strong>Multiple heads.</strong> One softmax tends to concentrate on a few tokens. Use \(H\) independent heads of width \(d_k = d_v = d/H\), concatenate them, and mix:</p>
+      \[ \operatorname{MultiHead}(X) = [\operatorname{head}_1, \dots, \operatorname{head}_H]\,W_O, \qquad W_O \in \mathbb{R}^{d\times d}. \]
+      <p>The parameter count is \(4d^2\) without biases, whatever \(H\) is.</p>
+      <div class="theorem" id="thm-attention-equivariance">
+        <p class="box-label">Theorem 10.5</p>
+        <h3>Without positions, attention ignores order</h3>
+        <p>Let \(P\) be an \(n\times n\) permutation matrix. Unmasked self-attention satisfies</p>
+        \[ \operatorname{Attn}(PX) = P\operatorname{Attn}(X). \]
+      </div>
+      <details class="proof" id="proof-attention-equivariance">
+        <summary>
+          <span class="box-label">Proof 10.5</span>
+          <span class="proof-name">Track the permutation through each step</span>
+        </summary>
+        <div class="proof-body">
+        <div class="proof-links">
+          <p><span class="link-label">See</span>
+            <a rel="see" href="ch09.html#proof-conv-equivariance">convolution and translation</a>
+          </p>
+        </div>
+        <ol class="steps">
+          <li>Replacing \(X\) by \(PX\) replaces \(Q, K, V\) by \(PQ, PK, PV\), since the weight matrices act on the right.</li>
+          <li>The scores become \(PQK^\top P^\top\): rows and columns are permuted together. A row-wise softmax commutes with both, so \(A\) becomes \(PAP^\top\).</li>
+          <li>The output is \(PAP^\top PV = PAV\), because \(P^\top P = I\).</li>
+        </ol>
+        </div>
+      </details>
+      <p>So “dog bites man” and “man bites dog” would give each word the same output. Position has to be supplied. Two common ways:</p>
+      <ul class="clean">
+        <li><strong>Added encodings.</strong> Add a position vector \(p_i\) to each token, either learned or made of sines and cosines at different frequencies.</li>
+        <li><strong>Rotary encodings.</strong> Split \(q\) and \(k\) into pairs of coordinates and rotate each pair by an angle \(i\omega\) proportional to its position \(i\). If \(R_i\) is that rotation, then \((R_iq)^\top(R_jk) = q^\top R_i^\top R_jk = q^\top R_{j-i}k\). The score depends on position only through the distance \(j - i\).</li>
+      </ul>
+      <h3>The transformer block</h3>
+      <p>Attention moves information <em>between</em> tokens. A feedforward network then processes <em>each</em> token separately. Both sit inside residual connections, with layer normalisation (LN) first:</p>
+      <div class="definition" id="def-transformer-block">
+        <p class="box-label">Definition</p>
+        <h3>Pre-norm transformer block</h3>
+        \[ \begin{aligned} Y &amp;= X + \operatorname{MultiHead}(\operatorname{LN}(X)), \\ Z &amp;= Y + \operatorname{FFN}(\operatorname{LN}(Y)), \qquad \operatorname{FFN}(u) = W_2\,\phi(W_1u + b_1) + b_2. \end{aligned} \]
+        <p>Input and output are both \(n\times d\), so blocks stack. The hidden width of the FFN is usually \(4d\). A language model embeds the tokens, applies \(N\) blocks, a final LN and a linear map to the vocabulary, and trains with cross-entropy.</p>
+      </div>
+      <p>The residual path carries the gradient back without passing through any weight matrix: \(\partial Z/\partial X\) contains the identity. This is the same idea as the LSTM cell, applied over depth instead of time.</p>
+      <h3>What it costs</h3>
+      <table class="math-table">
+        <thead><tr><th></th><th>Recurrent layer</th><th>Self-attention layer</th></tr></thead>
+        <tbody>
+          <tr><td>Path length between distant tokens</td><td>\(O(n)\)</td><td>\(O(1)\)</td></tr>
+          <tr><td>Steps that must run in sequence</td><td>\(O(n)\)</td><td>\(O(1)\) in training</td></tr>
+          <tr><td>Computation</td><td>\(O(nd^2)\)</td><td>\(O(n^2d + nd^2)\)</td></tr>
+          <tr><td>Memory for scores</td><td>none</td><td>\(O(n^2)\) per head</td></tr>
+        </tbody>
+      </table>
+      <p>The quadratic term is the price. Doubling the context quadruples the attention scores.</p>
+      <p><strong>Parameters.</strong> A block has \(4d^2\) weights in attention and \(8d^2\) in the FFN, about \(12d^2\). With \(d = 768\) and 12 blocks that is 85 million, before the embeddings.</p>
+      <p><strong>Generation.</strong> To emit one token, the model needs the keys and values of all earlier tokens. They do not change, so they are stored (the <em>KV cache</em>). Each new token then costs \(O(nd)\) per layer in attention, in place of recomputing the whole prefix.</p>
+      <p><strong>What is given up.</strong> Attention has no built-in preference for nearby tokens. It usually needs more data than a convolution or a recurrence to learn such structure.</p>
+
+
+      <div class="remark" id="sec-summary">
+        <p class="box-label">Summary</p>
+        <h3>What to remember</h3>
+        <ul class="clean">
+          <li>The gradient through \(T - t\) steps is a product of \(T - t\) Jacobians, bounded by \((\gamma\sigma_1)^{T-t}\).</li>
+          <li>An LSTM cell replaces that product by a product of gates, which can stay near 1.</li>
+          <li>Clipping limits exploding gradients. It cannot restore vanished ones.</li>
+          <li>Attention is a softmax-weighted average of values, with scores divided by \(\sqrt{d_k}\).</li>
+          <li>Attention alone ignores order, so positions must be added.</li>
+          <li>Attention makes path length constant and costs \(O(n^2)\) in sequence length.</li>
         </ul>
       </div>
+
+      <h2 id="sec-exercises">Exercises</h2>
+      <p>Work each one on paper before you open the solution.</p>
+      <details class="proof" id="ex-1">
+        <summary><span class="box-label">Exercise 1</span><span class="proof-name">A leaky unit has \(\alpha = 0.5\), \(0.05\) or \(0.005\). What fraction of an impulse remains after 20 steps?</span></summary>
+        <div class="proof-body">
+          <p>\((1-\alpha)^{20}\): about \(9.5\times10^{-7}\), \(0.36\) and \(0.90\).</p>
+        </div>
+      </details>
+      <details class="proof" id="ex-2">
+        <summary><span class="box-label">Exercise 2</span><span class="proof-name">A tanh network has \(\sigma_1(W) = 0.9\). Bound the gradient after 50 steps.</span></summary>
+        <div class="proof-body">
+          <p>\(\gamma = 1\), so the bound is \(0.9^{50} \approx 0.005\). The gradient must be at least 200 times smaller.</p>
+        </div>
+      </details>
+      <details class="proof" id="ex-3">
+        <summary><span class="box-label">Exercise 3</span><span class="proof-name">A model has \(d = 512\), \(H = 8\), \(n = 1000\). Give the shape of one head’s \(Q\), of its score matrix, and the number of scores in the layer.</span></summary>
+        <div class="proof-body">
+          <p>\(Q\) is \(1000\times64\). The score matrix is \(1000\times1000\). The layer computes 8 million scores.</p>
+        </div>
+      </details>
+      <details class="proof" id="ex-4">
+        <summary><span class="box-label">Exercise 4</span><span class="proof-name">What would happen if \(W_Q = W_K\)?</span></summary>
+        <div class="proof-body">
+          <p>Without a mask, the scores \(q_i^\top q_j\) would be symmetric, so \(i\) would score \(j\) exactly as \(j\) scores \(i\). Separate matrices allow one-way relations, such as a pronoun attending to its noun.</p>
+        </div>
+      </details>
+      <details class="proof" id="ex-5">
+        <summary><span class="box-label">Exercise 5</span><span class="proof-name">Teacher forcing trains on true prefixes. Name the failure this can cause when the model generates, and one remedy.</span></summary>
+        <div class="proof-body">
+          <p>The model conditions on its own earlier mistakes, which it never saw in training, so errors can build up. Remedies include training partly on sampled prefixes, or fine-tuning on a loss computed over whole generated sequences.</p>
+        </div>
+      </details>
+
+      <h2 id="sec-reading">Further reading</h2>
+      <ul class="clean">
+        <li>Vaswani et al. (2017), <em>Attention Is All You Need</em>: the transformer.</li>
+        <li>Hochreiter and Schmidhuber (1997): the LSTM.</li>
+        <li>Pascanu, Mikolov and Bengio (2013), <em>On the difficulty of training recurrent neural networks</em>.</li>
+        <li>Su et al. (2021), <em>RoFormer</em>: rotary position encodings.</li>
+      </ul>
 
       <p class="source">Chapter plan: Goodfellow, Bengio, and Courville, <em>Deep Learning</em>, Chapter 10, <a href="https://www.deeplearningbook.org/contents/rnn.html">deeplearningbook.org/contents/rnn.html</a>.</p>
       <nav class="pager" aria-label="Chapter">
