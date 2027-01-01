@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -118,6 +119,8 @@ PROOFS = (
     "proof-reparam",
     "proof-vae",
     "proof-gan",
+    "proof-diffusion-marginal",
+    "proof-diffusion-loss",
 )
 
 
@@ -245,3 +248,24 @@ def test_reader_pages_share_a_theme_and_resolve_proof_links() -> None:
 
     linked = {proof_id for proof_id, _dest in uses | used_by | see}
     assert linked == set(PROOFS)
+
+
+def test_figure_labels_do_not_use_tex() -> None:
+    """KaTeX inserts HTML into SVG text, which browsers do not draw."""
+    label = re.compile(r"<text[^>]*>(.*?)</text>", re.DOTALL)
+    for name in PAGES:
+        for text in label.findall((READER / name).read_text(encoding="utf-8")):
+            assert "\\(" not in text, (name, text)
+
+
+def test_theorem_and_proof_numbers_match() -> None:
+    """Each proof follows its statement, and both carry the same number."""
+    pair = re.compile(
+        r'<p class="box-label">Theorem ([\d.]+)</p>(?:(?!</div>).)*</div>\s*'
+        r'<details class="proof" id="proof-[^"]+">\s*<summary>\s*<span class="box-label">Proof ([\d.]+)<',
+        re.DOTALL,
+    )
+    pairs = [match for name in PAGES for match in pair.findall((READER / name).read_text(encoding="utf-8"))]
+    assert len(pairs) == len(PROOFS)
+    for theorem, proof in pairs:
+        assert theorem == proof
